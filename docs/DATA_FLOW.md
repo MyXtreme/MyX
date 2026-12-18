@@ -3,7 +3,7 @@
 How data moves through MyXtype: from a key press to the screen, into the store, to the result card, and (planned) to the API and back.
 
 - **Client** parts describe the code at v0.2.2 (2026-12-07). They are marked **[now]**.
-- **Server** parts are the agreed direction (see `services/api/README.md`) plus proposals. They are marked **[planned]**. Nothing on the server is built yet.
+- **Server** parts are the agreed direction (see `services/api/README.md` and, for the architecture and roadmap, `docs/BACKEND.md`) plus proposals. They are marked **[planned]**. Nothing on the server is built yet.
 - **State library:** Redux Toolkit. Server data will go through **RTK Query** (decided 2026-12-08).
 
 Path shorthands used below:
@@ -359,7 +359,7 @@ sessionFinished(session)
 ### 9.2 The payload
 
 ```
-POST /v1/sessions
+POST /v1/typing/sessions
 Idempotency-Key: <header.id>
 Content-Encoding: gzip
 
@@ -373,12 +373,12 @@ Content-Encoding: gzip
 
 It never contains metrics, the analysis or insights. The server would ignore them anyway.
 
-### 9.3 The server pipeline (`api/internal/session`)
+### 9.3 The server pipeline (`api/internal/typing/ingest`)
 
 ```
 request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─► 5 replay ─► 6 plausibility
                                                                                │
-            response ◄─ 9 respond ◄─ 8 persist ◄─ 7 metrics (internal/metrics) ◄┘
+     response ◄─ 9 respond ◄─ 8 persist ◄─ 7 metrics (internal/typing/metrics) ◄┘
 ```
 
 | # | Stage | Checks | On failure |
@@ -389,7 +389,7 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 | 4 | Integrity | `elapsedMs` never decreases across `keyEvent`; snapshots increase; events lie within the run; `end − start` (wall) ≈ last elapsed (± tolerance); `endTimestamp` isn't in the future relative to receipt time (± skew); config values are in the activity's allowed sets; timed runs end at ≈ `duration`; word runs cover all words; ranked: the ticket is valid (§9.5) | 422, or `flagged` for soft issues |
 | 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier: the rebuilt `typed` must equal `body.typed`, the counters at each snapshot's `elapsedTimeMs` must equal that snapshot, and the rebuilt mistakes must equal `mistakeEvent` | 422 `inconsistent-session` |
 | 6 | Plausibility | scored heuristics, not hard rules (thresholds to tune on real data): many inter-key gaps under a human floor; near-constant gaps (very low variation, scripted input); sustained speed far above human records; paste-like bursts (many characters in the same millisecond); long runs with no pause and no variation | verdict `flagged` (stored, not ranked) |
-| 7 | Metrics | `internal/metrics` (the Go port of `core/metrics/`) → `TypingMetrics` with `schemaVersion` | 500 (a server bug; the client keeps the session queued) |
+| 7 | Metrics | `internal/typing/metrics` (the Go port of `core/metrics/`) → `TypingMetrics` with `schemaVersion` | 500 (a server bug; the client keeps the session queued) |
 | 8 | Persist | one transaction: a `sessions` row (user, raw JSONB, metrics JSONB, `schemaVersion`, verdict, ranked flag), personal bests, progress aggregates. After the commit, `ZADD` to the leaderboard if ranked and accepted | 500 |
 | 9 | Respond | `201 { sessionId, verdict, metrics, personalBest, rank }` | none |
 
@@ -407,7 +407,7 @@ A casual run's text comes from `Math.random` on the client, so the server cannot
 
 ```
 idle, ranked activity, config settled
-  └─ POST /v1/runs { activity, config } → { runId, text, issuedAt, expiresAt }
+  └─ POST /v1/typing/runs { activity, config } → { runId, text, issuedAt, expiresAt }
        ensureText / regenerateText use ticket.text instead of generateText
 upload: payload.ticket = runId
 server: the ticket exists, belongs to the user, is unused, config matches,
@@ -535,15 +535,17 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
 
 ## 14. Server jobs ("scripts") [planned]
 
+These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving in `docs/BACKEND.md` Phase 5.
+
 | Job | Trigger | Does | Why it's possible |
 |---|---|---|---|
-| Metrics recompute | a deploy that bumps the metrics `schemaVersion` | re-runs `internal/metrics` over stored raw sessions, rewrites metrics and bests, rebuilds leaderboards | raw events are stored, not just numbers |
+| Metrics recompute | a deploy that bumps the metrics `schemaVersion` | re-runs `internal/typing/metrics` over stored raw sessions, rewrites metrics and bests, rebuilds leaderboards | raw events are stored, not just numbers |
 | Leaderboard snapshot | hourly or daily | Redis sorted sets → Postgres; rotates daily and weekly boards (one key per period, with a TTL) | Redis is the fast copy, Postgres the durable one |
 | Progress rollups | nightly | per-user, per-day aggregates (average WPM, accuracy, time typed) | profile charts read one row, not every session |
 | Re-score flagged | when the heuristics change | re-runs stage 6 on flagged and recent sessions; may promote them to ranked | verdicts are data, not final |
 | Retention | monthly | drops `keyEvent` from old unranked sessions and keeps the metrics (**decision:** such sessions can no longer be recomputed) | the key log is the bulk of the storage |
 | Ticket cleanup | hourly | deletes expired, unused run tickets | none |
-| Parity check | CI, on any change to `core/metrics/` or `internal/metrics` | Go table tests over `packages/typing-core/test/fixtures/*.session.json` → `*.metrics.json` | the fixtures are the shared contract |
+| Parity check | CI, on any change to `core/metrics/`, `core/recording/` or `internal/typing` | Go table tests over `packages/typing-core/test/fixtures/*.session.json` → `*.metrics.json` | the fixtures are the shared contract |
 
 ---
 
@@ -556,6 +558,7 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
   - `schemaVersion` covers the shape of `TypingMetrics`.
   - An unsupported `recordVersion` gets 422 `update-client`.
 - **Error shape:** `{ "code": string, "message": string }`. The client maps codes, not messages: `invalid-session`, `inconsistent-session`, `rate-limited`, `ticket-expired`, `update-client`.
+- **Route namespaces:** shared routes (`/v1/auth/*`, `/v1/me/*`) serve every MyX app. Each app's own routes live under its name: `/v1/typing/*` now, `/v1/reading/*` later.
 
 | Method and path | Body → response | Used by |
 |---|---|---|
@@ -563,12 +566,12 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
 | `POST /v1/auth/sign-in`, `POST /v1/auth/sign-out` | provider-specific | shell |
 | `GET /v1/me/preferences` | → `{ entries: { key: value }, updatedAt }` | sign-in hydrate |
 | `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204 | remote-sync listener |
-| `POST /v1/runs` | `{ activity, config }` → `{ runId, text, issuedAt, expiresAt }` | ranked idle |
-| `POST /v1/sessions` | §9.2 → `{ sessionId, verdict, metrics, personalBest, rank }` | submission listener |
-| `GET /v1/sessions?cursor=` | → `{ items: [{ id, metrics, config, createdAt }], next }` | history |
-| `GET /v1/sessions/:id` | → `{ session, metrics, verdict }` | past-run card |
-| `GET /v1/me/bests` | → bests per config | profile |
-| `GET /v1/leaderboards/:board` | → `{ entries: [{ user, wpm, accuracy, rank }], you }` | leaderboard view |
+| `POST /v1/typing/runs` | `{ activity, config }` → `{ runId, text, issuedAt, expiresAt }` | ranked idle |
+| `POST /v1/typing/sessions` | §9.2 → `{ sessionId, verdict, metrics, personalBest, rank }` | submission listener |
+| `GET /v1/typing/sessions?cursor=` | → `{ items: [{ id, metrics, config, createdAt }], next }` | history |
+| `GET /v1/typing/sessions/:id` | → `{ session, metrics, verdict }` | past-run card |
+| `GET /v1/typing/bests` | → the signed-in user's bests per config | profile |
+| `GET /v1/typing/leaderboards/:board` | → `{ entries: [{ user, wpm, accuracy, rank }], you }` | leaderboard view |
 
 ---
 
@@ -637,4 +640,6 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
 | Submission flow | `apps/myxtype/src/features/submission/` (`submissionSlice.ts`, `pendingSessions.ts`, `submissionListeners.ts`) |
 | Preference hydrate | `packages/shell/src/state/preferencesHydrated.ts` + a remote-sync listener |
 | HTTP contract | `services/api/api/openapi.yaml` |
-| Server pipeline | `services/api/internal/session/`, `internal/metrics/`, `internal/leaderboard/`, `internal/store/` |
+| Server binaries | `services/api/cmd/api/` (core API), `cmd/worker/` (jobs, §14), `cmd/realtime/` (live races) |
+| Server pipeline | `services/api/internal/typing/` (`metrics/`, `recording/`, `text/` port + `ingest/`), `internal/identity/`, `internal/profile/`, `internal/leaderboard/`, `internal/platform/` |
+| Architecture and roadmap | `docs/BACKEND.md` |

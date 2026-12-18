@@ -12,7 +12,7 @@ pnpm + Turborepo monorepo. Each MyX experience is its own app; everything
 the apps repeat is a shared `@myx/*` package, consumed as TypeScript source.
 
 ```
-apps/myxtype/          MyXtype (typing). Future: myxread, myxrecall, myxevoke
+apps/myxtype/          MyXtype (typing). Future: myxread, myxevoke
 packages/typing-core/  typing domain: model, recording, metrics, insights (no React)
 packages/ui/           presentational components + design tokens/themes CSS
 packages/hooks/        generic React hooks (DOM, focus, disclosure, listbox...)
@@ -20,8 +20,10 @@ packages/input/        keyboard input manager
 packages/shell/        MyX frame (nav/footer), layout + preferences Redux state
 packages/utils/        pure helpers: math, search, stats, formatting
 tooling/               shared tsconfig and ESLint config
-services/api/          Go + PostgreSQL + Redis API (planned)
+services/api/          Go core API, worker and realtime + PostgreSQL + Redis (planned)
 ```
+
+Backend architecture, database and phased roadmap: `docs/BACKEND.md`.
 
 Commands (from the root): `pnpm dev`, `pnpm check` (typecheck, lint, test,
 build), or `pnpm turbo run <task> --filter <package>`. Run `pnpm check`
@@ -80,5 +82,6 @@ before finishing a task.
 
 ## Current focus
 
-Stabilise MyXtype V1 (results UX, activity configs, polish) while keeping
-the packages ready for the next apps and the backend.
+Finish the MyXtype V1 polish and start the backend: `docs/BACKEND.md`
+Phases 0–1 (Go foundation, typing-core parity port). V1 ships with
+accounts, synced preferences and verified history (Phases 0–4).

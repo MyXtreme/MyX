@@ -1,7 +1,7 @@
 # MyX
 
 A family of focused skill apps that share one look, one shell and one set
-of building blocks. **MyXtype** (typing) is the first; MyXread follow.
+of building blocks. **MyXtype** (typing) is the first; MyXread and MyXevoke follow.
 
 ## Workspace
 
@@ -15,7 +15,7 @@ of building blocks. **MyXtype** (typing) is the first; MyXread follow.
 | `packages/shell`       | `@myx/shell`                          | The MyX frame, layout and preferences state, store parts                   |
 | `packages/utils`       | `@myx/utils`                          | Pure helpers                                                               |
 | `tooling/*`            | `@myx/tsconfig`, `@myx/eslint-config` | Shared configs                                                             |
-| `services/api`         | —                                     | Go API (planned, see its README)                                           |
+| `services/api`         | —                                     | Go core API, worker and realtime server (planned; see `docs/BACKEND.md`)   |
 
 Packages are consumed as TypeScript source; there is no package build step.
 
@@ -35,5 +35,6 @@ Components only render. Each one gets its values and callbacks from a single
 view hook. The hook orchestrates: it reads Redux state through selectors,
 uses generic hooks, and calls pure helpers that each do one job. Domain
 calculations live in `@myx/typing-core`, whose `metrics/` part is the one
-the API will recompute on the server. See `docs/CLAUDE.md` for the rules and
-`docs/Project_Vision.md` for the product direction.
+the API will recompute on the server. See `docs/CLAUDE.md` for the rules,
+`docs/Project_Vision.md` for the product direction and `docs/BACKEND.md`
+for the backend architecture and roadmap.

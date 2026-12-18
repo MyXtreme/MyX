@@ -1,37 +1,57 @@
 # MyX API (planned)
 
-Go + PostgreSQL + Redis. Not implemented yet; this is the agreed shape.
+Go + PostgreSQL + Redis. Not implemented yet; this is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
 
 ## Responsibilities
 
-- Accounts and profiles; synced preferences (the client's
-  `PreferenceStorage` gets an API-backed implementation).
-- Typing results: the client uploads the **raw `TypingSession`** (events),
-  never computed metrics. The API validates it and recomputes the metrics
-  itself, so a client cannot alter its numbers.
-- Progress history and leaderboards.
+- Accounts and profiles; synced preferences (the client's `PreferenceStorage` gets an API-backed counterpart).
+- Typing results: the client uploads the **raw `TypingSession`** (events), never computed metrics. The API validates it, replays it and recomputes the metrics itself, so a client cannot alter its numbers.
+- History, personal bests, progress aggregates and leaderboards.
+- Live races (the realtime binary) and the practice coach's skill profiles (the worker).
+
+## One Go module, several binaries
+
+| Binary | What it runs | Phase |
+|---|---|---|
+| `cmd/api` | the core HTTP API for every MyX app | 0 |
+| `cmd/worker` | River jobs: outbox delivery, rollups, recompute, snapshots, skill profiles | 5 |
+| `cmd/realtime` | the WebSocket race server | 6 |
+
+Each binary deploys on its own. They share code through `internal/`, so the Go port of `@myx/typing-core` exists once.
 
 ## Planned layout
 
 ```
-cmd/api/              entry point
-internal/session/     upload, validation, anti-tamper checks
-internal/metrics/     Go port of @myx/typing-core/src/metrics
-internal/leaderboard/ Redis sorted sets, periodic snapshots to Postgres
-internal/store/       PostgreSQL access (sqlc or pgx)
-api/openapi.yaml      the HTTP contract shared with the apps
+cmd/api/  cmd/worker/  cmd/realtime/
+internal/platform/     config, logging, DB pool, Redis, HTTP middleware, session auth, outbox
+internal/identity/     accounts, password hashing (argon2id), auth sessions
+internal/profile/      profiles, synced preferences
+internal/typing/       Go port of @myx/typing-core: metrics/, recording/, text/
+                       + ingest/ (the upload pipeline), history, personal bests
+internal/leaderboard/  Redis sorted sets, periodic snapshots to Postgres
+internal/competition/  races, race tickets, results (core's side of realtime)
+internal/coach/        skill profiles, drill generation
+internal/content/      library catalog (MyXread)
+migrations/            goose SQL migrations
+api/openapi.yaml       the HTTP contract shared with the apps
 ```
+
+Module rules:
+
+- Each module owns one Postgres schema, with its own DB role. No SQL against another module's schema.
+- Modules call each other through Go interfaces only, so any module can later become its own service.
+- Queries are written for sqlc, next to their module, and are always parameterised.
 
 ## Parity with the client
 
-`packages/typing-core/test/fixtures/*.session.json` are real recorded
-sessions with their expected `*.metrics.json`. The Go metrics package must
-reproduce every metrics file from its session file exactly; run them as
-table tests. When the TypeScript metrics change on purpose, the fixtures
-change in the same commit, and the Go port follows.
+`packages/typing-core/test/fixtures/*.session.json` are real recorded sessions with their expected `*.metrics.json`. `internal/typing` must reproduce every metrics file from its session file exactly, and its replay must rebuild `typed`, every timeline snapshot and the mistakes. Run them as table tests. When the TypeScript metrics change on purpose, the fixtures change in the same commit, and the Go port follows.
 
 ## Storage roles
 
-- PostgreSQL: users, sessions (raw events as JSONB + computed metrics),
-  progress aggregates.
-- Redis: leaderboards (sorted sets), rate limits, short-lived caches.
+- **PostgreSQL:** one schema per module (`identity`, `profile`, `typing`, `platform`, `competition`, `coach`, `content`).
+  - `typing.sessions` stays narrow (ids, config, metrics JSONB, `schemaVersion`, verdict).
+  - The compressed raw events live in `typing.session_raw`, so history lists never load them.
+- **Redis:** rate limits, leaderboards (sorted sets), single-use run and race tickets, the race room directory and pub/sub. Read caching only after measuring. Everything in Redis can be rebuilt from Postgres.
+- **Object storage (later):** raw key logs once the database grows, and library book bodies behind a CDN.
+- **Logs:** `slog` JSON on stdout → Loki/Grafana, with OpenTelemetry metrics and traces.
+- **Analytics:** Postgres tables partitioned by month first, then ClickHouse if analytical queries slow down normal traffic. No Cassandra.

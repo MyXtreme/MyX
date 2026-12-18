@@ -1,0 +1,367 @@
+# MyX backend: architecture, data and roadmap
+
+The shape of the backend that serves every MyX app, how its data is stored, and the order to build it in.
+
+- **Status:** planned. Nothing on the server is built yet. V1 of MyXtype ships with Phases 0–4 (§8).
+- **Related docs:**
+  - [DATA_FLOW.md](DATA_FLOW.md) describes the client ↔ API flows: the upload and trust pipeline, preference sync, the HTTP contract and the jobs. "DATA_FLOW §n" below points to its sections.
+  - [services/api/README.md](../services/api/README.md) describes the Go module layout.
+
+---
+
+## 1. Decisions at a glance
+
+| Topic | Decision | Why |
+|---|---|---|
+| Service shape | A modular Go **core**, plus a separate **realtime** service for live races. The **coach** starts as a core module | Apps share the backend through one API contract, which doesn't need separate deployments. Only realtime has a different runtime profile from the start (§2) |
+| Main database | **PostgreSQL**, one schema per module | Relational data, transactions, read-heavy load, JSONB, full-text search, pgvector later (§5) |
+| Fast shared state | **Redis**, arriving with the features that need it | Rate limits, leaderboards, single-use tickets, race rooms; read caching only after measuring (§5.5) |
+| Jobs and events | Transactional **outbox** + **River** (a Postgres-backed job queue for Go) | No extra infrastructure; NATS JetStream only when two services consume the same events |
+| Logs | `slog` JSON → Loki/Grafana, with OpenTelemetry metrics and traces | Operational logs don't need a database |
+| Analytics | Postgres tables partitioned by month, then **ClickHouse** | Append-only data with aggregate queries |
+| Cassandra | **Not used** | Built for write volumes and cluster sizes far beyond MyX; poor for ad-hoc queries (§5.6) |
+| Auth | Email and password (argon2id), server-side sessions in an `httpOnly` cookie | No tokens in localStorage; OAuth can be added later (§2.4) |
+| AI | Rules and statistics first, a small ML model next, an LLM only for language tasks | Weaknesses can be found without an LLM; Python only if serving a model needs it (§7) |
+
+---
+
+## 2. Architecture
+
+```
+ MyXtype · MyXread · …   one shared myxApi in @myx/shell (auth, me, prefs);
+        │                each app injects its own endpoints
+        │ HTTPS /v1/*                        │ WSS /rt/*
+        ▼                                    ▼
+ ┌──────────────── Edge: Caddy (TLS, routing, body-size caps) ────────────────┐
+        ▼                                    ▼
+ core  (Go, modular monolith)         realtime (Go service)
+  identity · profile · typing ·        lobbies, rooms (one goroutine per room),
+  leaderboard · competition ·          live replay, progress broadcast
+  content · coach
+        │ outbox events ──► worker (Go: jobs, rollups, skill profiles)
+        │                         ┄┄► coach service (FastAPI): only if self-hosted ML needs Python
+        ▼                         ┄┄► hosted LLM API: later, for conversation and generated text
+ PostgreSQL (one cluster, one schema per module) · Redis · object storage (later)
+```
+
+### 2.1 Why a modular core, not one service per domain
+
+Several apps reuse the same backend through one shared API contract:
+
+- Shared routes serve every app: `/v1/auth/*`, `/v1/me`, `/v1/me/preferences`.
+- Each app's own routes live under its name: `/v1/typing/*`, later `/v1/reading/*`.
+
+That reuse does not need separate deployments. A part becomes its own service only when it has a different runtime or scaling profile:
+
+- **realtime** does from the start: long-lived WebSockets and in-memory room state.
+- **coach** has to earn it (§7). It begins as a core module.
+- Any other module can be split out later if it needs its own scaling or release pace (Phase 9).
+
+### 2.2 Module rules
+
+- Each module is `internal/<module>`, with its own Postgres **schema** and its own DB role.
+- A module never writes SQL against another module's schema. Modules call each other only through Go interfaces. That interface is the cut line if a module later becomes a service.
+- One Go module builds several binaries: `cmd/api`, `cmd/worker` and `cmd/realtime`. They share `internal/typing`, the Go port of `@myx/typing-core`, because realtime replays keystrokes too. Each binary deploys on its own: separate services, no copied code.
+
+### 2.3 Communication between services
+
+| Kind | How |
+|---|---|
+| Inside core | plain Go calls through module interfaces |
+| Between services (core, realtime, coach) | internal HTTP/JSON with timeouts; gRPC optional later |
+| Asynchronous side effects | a transactional `outbox` table, written in the same transaction as the change and delivered by River jobs. NATS JetStream once two separate services consume the same events |
+| Browser → core | session cookie |
+| Browser → realtime | a short-lived **signed race ticket** (PASETO, or a JWT signed with Ed25519) issued by core. Realtime verifies it without a DB call; single use is enforced in Redis (`SET NX` on the ticket id) |
+| Service → service | a shared secret or mTLS on the private network |
+
+### 2.4 Auth (identity module)
+
+- Email and password. Only an **argon2id** hash is stored, never the password, not even encrypted.
+- Server-side `auth_sessions`; the table stores a hash of each token, not the token.
+- Session cookie: `httpOnly`, `Secure`, `SameSite=Lax`. Unsafe methods also need a CSRF header (DATA_FLOW §13).
+- Email verification and password reset use one-time tokens that are hashed and expire.
+- OAuth (Google, GitHub) later, as `identity.oauth_accounts`.
+
+---
+
+## 3. Live races (realtime service)
+
+1. `POST /v1/typing/races`, or a matchmaking queue. Core creates the race and its passage, and signs one ticket per participant.
+2. The client opens a WSS connection with its ticket. A **room actor** runs one goroutine that owns the room state and reads an inbox channel. One Go process holds thousands of rooms.
+3. **Clock sync:** about 5 ping/pong rounds. The client keeps the sample with the lowest round trip, then the server sends `startAt`.
+4. Clients stream keystroke batches about every 50–100 ms: `{ seq, events: [{ key, elapsedMs }] }`. The server replays each batch through the Go `resolveWordKey` and counters. It broadcasts **its own** progress figures about 10 times a second, so other players never see what a client merely claims.
+5. Claimed times must agree with arrival times: a key cannot be claimed earlier than the server received it, beyond a set tolerance. The server decides the finish order.
+6. At the end, each full session goes through the same ingestion pipeline as a solo run (DATA_FLOW §9.3), marked `ranked`, with the race id.
+
+Start with one instance and in-memory rooms. For several instances, add a Redis room directory and pub/sub, or route connections by race id.
+
+---
+
+## 4. Fairness and anti-cheat
+
+The client is never trusted. Everything it sends is checked again on the server.
+
+| Threat | Defense |
+|---|---|
+| Edited metrics, forged results | Upload raw events only. The server replays them and recomputes the metrics (DATA_FLOW §9.3, stages 3–7) |
+| The user edits their own outgoing traffic | TLS stops third parties, not the user. Signing on the client doesn't help, because the key ships inside the client. The only defense is that the server trusts nothing and replays everything |
+| Bots and scripted input | Plausibility scoring (stage 6). In races, also claimed timing against arrival timing. A flagged run is stored but not ranked |
+| Re-sending an old good run | Single-use, expiring tickets; the server issues the passage; idempotency key (DATA_FLOW §9.5) |
+| Clock manipulation | Metrics use elapsed time; wall-clock time is checked against receipt time; in races the server clock is the truth |
+| SQL injection | Only sqlc-generated, parameterised queries; no SQL built from strings |
+| Oversized or malformed payloads | Body and array size caps, strict OpenAPI schema, `recordVersion` |
+| Brute force, credential stuffing | argon2id; rate limits per IP and per account; growing backoff |
+| XSS stealing sessions | `httpOnly` cookies, a Content Security Policy, sanitised display names |
+
+---
+
+## 5. Database
+
+### 5.1 Read or write?
+
+| Workload | Kind | How often | Is the user waiting? |
+|---|---|---|---|
+| Boot and sign-in: me, preferences, bests, recent history | read | every app open | **yes** |
+| Leaderboards | read | very hot | **yes** |
+| Library catalog and passages (MyXread) | read | hot, and growing | **yes** |
+| History list, past run | read | occasional | yes |
+| Session upload | insert only, about 10 KB gzipped | once per run | **no**: the outbox sends it, and local results already show (DATA_FLOW §9.1) |
+| Preference change, reading position | small upsert | debounced | no |
+| Live race keystrokes | **no database**: realtime's memory | 10–20 per second per player | **yes, milliseconds** |
+| Logs and analytics events | append-only | high | no |
+
+- By request count the database is **read-heavy**, likely 10 to 50 reads per write.
+- By bytes, session uploads are most of what is written.
+- The time-critical paths are the sign-in reads and the live race, and the race never touches the database.
+- Writes are latency-tolerant on purpose, through the client outbox.
+
+### 5.2 Why PostgreSQL
+
+- The data is relational (users → sessions → bests → races → participants) and needs transactions: a session, its bests and its aggregates commit together.
+- JSONB fits raw events and preference documents.
+- Read-heavy work suits it: indexes and the buffer cache serve hot rows from RAM, and read replicas can come later.
+- Built-in full-text search (`tsvector`, `pg_trgm`) is enough for the library at first.
+- `pgvector` can later hold the coach's embeddings in the same database.
+- Mature Go tooling: `pgx` (driver), `sqlc` (typed queries), `goose` (migrations).
+
+### 5.3 Schemas
+
+| Schema | Main tables | Phase |
+|---|---|---|
+| `identity` | `users`, `auth_sessions`, `email_tokens` (later `oauth_accounts`) | 2 |
+| `profile` | `profiles`, `preferences(user_id, key, value jsonb, updated_at)` | 3 |
+| `typing` | `sessions`, `session_raw`, `personal_bests`, later `daily_progress`, `run_tickets` | 4–5 |
+| `platform` | `outbox` (River adds its own tables) | 5 |
+| `competition` | `races`, `race_participants` | 6 |
+| `coach` | `skill_profiles` | 7 |
+| `content` | works, passages, reading progress | 8 |
+
+Preference keys stay separate documents (`shell.preferences`, `myxtype.typingPrefs`), so one app's preferences never overwrite another's (DATA_FLOW §12).
+
+### 5.4 Keeping reads fast
+
+- **Keep raw key logs out of hot tables.** `typing.sessions` stays narrow: ids, config, metrics, verdict. The compressed raw log goes in `typing.session_raw`, so history lists never load it. Later the raw logs move to object storage (S3 or R2; MinIO locally), keyed by session id.
+- **Keyset pagination:** `WHERE (created_at, id) < $cursor`, with an index on `(user_id, created_at DESC)`.
+- **Precompute** `personal_bests` and `daily_progress`, so a profile reads a few rows instead of every session.
+- **Partition** sessions by month only once the table reaches tens of millions of rows.
+
+**Storage estimate**, measured on the golden fixtures:
+
+- A 5-second run is about 10 KB of JSON, or 1.1 KB gzipped.
+- A 60-second run is about 6–12 KB compressed.
+- 1,000 daily users × 30 runs is about 300 MB a day, roughly 110 GB a year.
+
+At that size, retention (DATA_FLOW §14) and object storage matter more than the choice of database.
+
+### 5.5 Redis
+
+Redis arrives with the features that need it, not only as a late optimisation. It is never the only copy of anything: every Redis structure can be rebuilt from Postgres.
+
+| Use | Phase |
+|---|---|
+| Rate limits (in-process first, Redis once there are several instances) | 2 → 5 |
+| Leaderboards (sorted sets, one key per period, snapshotted to Postgres) | 5 |
+| Single-use run and race tickets | 5–6 |
+| Race room directory, pub/sub across realtime instances | 6 |
+| Cache-aside for hot reads (profile, catalog) | 9, only after measuring |
+
+### 5.6 Logs and analytics (and why not Cassandra)
+
+Cassandra is built for very high write volume across many nodes, with access patterns fixed in advance. It needs at least 3 nodes plus JVM and compaction tuning, and it handles ad-hoc queries poorly. "Logs" here are two different things, and neither needs it:
+
+- **Operational logs** (what the services did): JSON on stdout from Go `slog` → Loki/Grafana, plus OpenTelemetry metrics and traces.
+- **Domain events** for analytics and AI training (per-run features, per-bigram statistics, practice outcomes): a Postgres table partitioned by month first, then ClickHouse once analytical queries start to slow down normal traffic.
+
+---
+
+## 6. Repo layout
+
+```
+services/
+  api/                Go module: cmd/{api,worker,realtime}
+                      internal/{platform,identity,profile,typing,leaderboard,competition,coach,content}
+                      migrations/, api/openapi.yaml
+  coach/              FastAPI, only if Phase 7 needs Python at runtime
+deploy/               docker-compose.yml, Caddyfile
+```
+
+See [services/api/README.md](../services/api/README.md) for what each package holds.
+
+---
+
+## 7. The coach and AI
+
+The coach powers the **practice** activity: it finds the user's weak spots and builds drills for them.
+
+**Start with the data, not the model (Phase 7a, Go, no ML):**
+
+- After each accepted session, the worker updates a per-user **skill profile** in `coach.skill_profiles`:
+  - error rate and latency per key and per bigram;
+  - mistake types (from `mistakeEvent` and the keystroke classifier);
+  - hesitation (pauses);
+  - how accuracy holds up over a run.
+- Each value is smoothed so recent runs count more.
+- A rule-based drill generator builds practice text weighted toward the weak keys and bigrams.
+- Raw sessions are stored, so any later model can be trained on the whole history.
+
+**An LLM is not needed for skill modelling.** Finding weaknesses and choosing drills works well with clearly formatted features (the profile above) and a simple model:
+
+- smoothed statistics or Bayesian estimates per key and bigram;
+- logistic regression or gradient boosting to predict errors;
+- a bandit to choose which drill to try next.
+
+**An LLM fits language tasks, later:**
+
+- talking with the user about their results ("you slow down on *th* after punctuation");
+- writing natural practice text that contains the target bigrams;
+- writing adjusted tests.
+
+Give the LLM the skill-profile summary, not raw keystrokes. A hosted LLM API can be called straight from the Go coach module, so this needs no Python either.
+
+**Python only to train models, or to serve one that needs Python at runtime:**
+
+- Go is weak for *training* but fine for *inference*. A logistic regression is a dot product over stored coefficients. Larger models can be exported to ONNX and run through ONNX Runtime's Go bindings.
+- Recommended path: train offline in Python notebooks, export the coefficients or an ONNX file, and run them in Go.
+- Add a FastAPI service (`services/coach`) only if serving really needs Python libraries.
+- Deployment weight: a slim FastAPI image with scikit-learn or ONNX Runtime stays at a few hundred MB. PyTorch makes it far heavier, especially with GPU support; keep it out of the serving image unless a large model is self-hosted.
+
+**Rules for any coach service:**
+
+- Core calls it with a timeout and falls back to the 7a rules, so practice never breaks.
+- "Adjusts to the user" means the profile is an **input** to a shared model and is updated after every session. There is no separate fine-tuned model per user.
+
+---
+
+## 8. Roadmap
+
+A phase starts when the previous phase's *done when* holds. New infrastructure arrives only with the feature that needs it. Phases 0 and 1 can run side by side: the port needs no database.
+
+### V1: MyXtype with a backend
+
+**Phase 0: foundation**
+
+- Build:
+  - The Go module in `services/api`: `cmd/api` with `/healthz`, config from env, `slog` JSON logs, graceful shutdown.
+  - `deploy/docker-compose.yml` with Postgres 18 and Redis.
+  - goose migrations and sqlc.
+  - An `openapi.yaml` skeleton, with TypeScript types generated by `openapi-typescript`.
+  - CI: `go vet`, `go test`, golangci-lint.
+  - A `services/api/package.json` (and `services/*` in `pnpm-workspace.yaml`) so `pnpm check` also runs `go test`.
+- Done when: `docker compose up` and `curl /healthz` work, and CI is green.
+- Learn: Go project layout, migrations, containers.
+
+**Phase 1: parity port**
+
+- Build:
+  - `internal/typing`: the Go port of `core/metrics/` and `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`), plus the `core/text/` helpers they call.
+  - Table tests over the golden fixtures in `packages/typing-core/test/fixtures`.
+  - Client, in its own commit: `recordVersion` in the `TypingSession` header (DATA_FLOW §17).
+- Done when: every `*.session.json` reproduces its `*.metrics.json` exactly, and replay rebuilds `typed`, every snapshot and the mistakes.
+- Learn: deterministic code. Watch rounding: `keyCapture.ts` and `timeline.ts` use `Math.round`, and JS `Math.round(-0.5)` gives `-0` where Go `math.Round(-0.5)` gives `-1`.
+
+**Phase 2: identity**
+
+- Build:
+  - The `identity` schema.
+  - Sign-up, sign-in, sign-out and `GET /v1/me`, with argon2id, the session cookie, CSRF and an in-process rate limiter.
+  - Client: the `myxApi` base in `packages/shell/src/api/myxApi.ts`, `getMe`, and sign-in UI in the shell (DATA_FLOW §13).
+  - Email: the link goes to the log in development, and through a transactional email provider in production.
+- Done when: you can sign up, reload and still be signed in, and a brute-force attempt gets 429.
+
+**Phase 3: profile and preferences sync**
+
+- Build:
+  - The `profile` schema; `GET` and `PUT /v1/me/preferences`.
+  - Client: `preferencesHydrated` and the remote-sync listener (DATA_FLOW §12).
+- Done when: a theme changed in browser A shows up in browser B after sign-in.
+
+**Phase 4: session ingestion and history (the trust pipeline)**
+
+- Build:
+  - The `typing` schema: `sessions`, `session_raw`, `personal_bests`.
+  - `POST /v1/typing/sessions`: DATA_FLOW §9.3 stages 1–5 and 7–9, a first stage 6 with 2–3 simple rules, and idempotency.
+  - Client: the submission slice and outbox (DATA_FLOW §9.1).
+  - History with keyset pagination, and the past-run card.
+- Done when:
+  - a run gets the "verified" badge;
+  - an offline run uploads on reconnect;
+  - a tampered payload gets 422.
+
+**V1 release: deploy and observe**
+
+- Build:
+  - Caddy at the edge.
+  - Managed Postgres, or a VPS with automated backups.
+  - OpenTelemetry → Grafana (metrics, logs, traces).
+- Done when: the app is live with accounts, sync and verified history, and a backup has been restored successfully at least once.
+
+### After V1
+
+**Phase 5: worker, Redis, leaderboards, solo ranked**
+
+- Build:
+  - `cmd/worker` on River, fed by outbox events such as `session.accepted` that update bests, `daily_progress` and the leaderboard.
+  - Redis: rate limits move here; daily, weekly and all-time leaderboards as sorted sets; run tickets for solo `compete` (DATA_FLOW §9.5).
+  - The DATA_FLOW §14 jobs: snapshot, rollups, ticket cleanup.
+- Done when: a ranked run shows up on the board, and after wiping Redis the board is rebuilt from the Postgres snapshot.
+
+**Phase 6: realtime races (the first real microservice)**
+
+- Build:
+  - `cmd/realtime`, as described in §3.
+  - The `competition` schema.
+- Done when:
+  - two browsers race each other;
+  - a modified client that claims progress it never typed gets no credit and is flagged;
+  - a client that drops mid-race leaves the room working.
+- Learn: concurrency, WebSockets, distributed state, auth between services.
+
+**Phase 7: practice coach**
+
+- Build 7a (§7): skill profiles in the worker, a rule-based drill generator, and the `practice` activity.
+- Then, in this order:
+  1. a small ML model, run in Go;
+  2. an LLM for feedback and generated text;
+  3. a FastAPI service only if needed.
+- Done when (7a): practice serves drills built from the user's own weak spots, and their profile visibly improves over time.
+
+**Phase 8: library (MyXread)**
+
+- Build:
+  - The `content` schema, with `tsvector` search.
+  - Book bodies in object storage behind a CDN, at immutable URLs that contain a content hash.
+  - Reading progress as debounced upserts.
+  - The library also supplies typing passages (quotes) and the text for ranked tickets.
+- Done when: you can search, open a book, and resume at the same position on another device.
+
+**Phase 9: scale only when a measurement says so**
+
+| Change | Trigger |
+|---|---|
+| Redis cache-aside | p95 read latency goes over its target |
+| Read replica | reads drive the primary's CPU |
+| Partition sessions | the table passes tens of millions of rows |
+| Raw logs to object storage | database size or backup time grows uncomfortable |
+| ClickHouse | analytics queries slow down normal traffic |
+| NATS JetStream | two or more services consume the same events |
+| Split a module out of core | it needs its own scaling or release pace |

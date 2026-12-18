@@ -4,7 +4,7 @@ This document is the current source of truth for the project. It reflects the pr
 
 ## Project Purpose
 
-MyX is a family of skill-development apps that share one identity, one shell and one set of building blocks. **MyXtype** (typing) is the first app; **MyXread**, **MyXrecall** and **MyXevoke** follow as their own apps in the same repository.
+MyX is a family of skill-development apps that share one identity, one shell and one set of building blocks. **MyXtype** (typing) is the first app; **MyXread** and **MyXevoke** follow as their own apps in the same repository.
 
 The project began as a single app holding unrelated skills (typing, reading, memory). That structure is retired: each experience is now its own app, and what they have in common (theme, small components, settings, profile, input handling, preferences) is a shared package instead of being rebuilt in every app.
 
@@ -43,7 +43,7 @@ The project does not aim to copy the complexity of large mature platforms. Inste
 - React, TypeScript (strict), Vite, CSS Modules
 - Redux Toolkit for application state
 - Vitest (unit, golden-fixture and jsdom flow tests)
-- Planned backend: Go, PostgreSQL, Redis (`services/api`)
+- Backend (planned, starting now): a modular Go core API with a worker and a realtime race service, PostgreSQL and Redis (`services/api`; see `docs/BACKEND.md`)
 
 ## Architecture Philosophy
 
@@ -156,17 +156,26 @@ The highest priority is to stabilize and polish the core Typing experience.
 3. Improve the results experience
 4. Complete activity configuration
 5. Polish UI and interactions
-6. Deploy Version 1
+6. Build the backend foundation: accounts, synced preferences, server-verified results and history (`docs/BACKEND.md`, Phases 0–4)
+7. Deploy Version 1
 
 ## Scope for Version 1
 
-Version 1 is MyXtype's core typing experience. Out of scope for it: AI personalization, analytics infrastructure, and the other MyX apps' features.
+Version 1 is MyXtype's core typing experience together with its backend: accounts, synced preferences, server-verified results and history.
 
-The backend is now planned rather than excluded (see Backend Direction). Small preferences are already kept locally through a storage interface the API can later back.
+Out of scope for it: live races, leaderboards, the AI coach, analytics infrastructure, and the other MyX apps' features.
+
+Small preferences are already kept locally through a storage interface; V1 adds the API-backed sync on top of it.
 
 ## Backend Direction
 
-A Go API with PostgreSQL and Redis will hold users, progress history and leaderboards. Sensitive computation moves to the server: clients upload the raw session events, and the server recomputes the metrics with a Go port of `@myx/typing-core/metrics`, checked against the shared golden fixtures. Client-side numbers remain for instant feedback only.
+The backend is a modular Go **core** API that serves every MyX app through one shared contract: shared routes for accounts and preferences, and each app's own routes under its name. A **realtime** Go service runs live races. The practice **coach** starts as a module inside the core and becomes its own service (FastAPI) only if serving a model ever needs Python.
+
+PostgreSQL holds users, sessions, progress history and bests, with one schema per module. Redis holds leaderboards, rate limits and short-lived tickets.
+
+Sensitive computation moves to the server: clients upload the raw session events, and the server replays them and recomputes the metrics with a Go port of `@myx/typing-core`, checked against the shared golden fixtures. Client-side numbers remain for instant feedback only.
+
+The full architecture, database analysis and phased roadmap are in `docs/BACKEND.md`.
 
 Upcoming typing activities (practice, race/compete, explore) build on the activity definitions and on this backend.
 
