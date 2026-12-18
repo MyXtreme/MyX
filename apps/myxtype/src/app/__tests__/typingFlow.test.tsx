@@ -37,7 +37,14 @@ const press = (key: string, gapMs = 120) =>
     vi.advanceTimersByTime(gapMs);
   });
 
-describe("typing flow", () => {
+// Every keystroke re-renders the whole App (charts included) inside its own
+// act(): the input handler needs that render before the next key, so the keys
+// cannot be batched. A run is ~2-3 s alone but several times that when turbo
+// runs the workspace's test suites in parallel, so these flow suites get a
+// longer budget than Vitest's 5 s default. Other suites keep the default.
+const FLOW_TIMEOUT_MS = 30_000;
+
+describe("typing flow", { timeout: FLOW_TIMEOUT_MS }, () => {
   it("types a 25-word test to the result card and retries it", () => {
     const store = makeStore(memoryPreferences());
     render(
