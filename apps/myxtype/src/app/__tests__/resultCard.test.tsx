@@ -78,7 +78,14 @@ function finishWordTest() {
   return { store, storage };
 }
 
-describe("result card", () => {
+// Every keystroke re-renders the whole App (charts included) inside its own
+// act(): the input handler needs that render before the next key, so the keys
+// cannot be batched. A run is ~2-3 s alone but several times that when turbo
+// runs the workspace's test suites in parallel, so these flow suites get a
+// longer budget than Vitest's 5 s default. Other suites keep the default.
+const FLOW_TIMEOUT_MS = 30_000;
+
+describe("result card", { timeout: FLOW_TIMEOUT_MS }, () => {
   it("switches between the graph and the passage with the hero tabs", () => {
     const { store } = finishWordTest();
     const tabs = screen.getByRole("tablist", { name: "Result" });

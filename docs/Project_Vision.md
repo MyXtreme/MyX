@@ -43,7 +43,7 @@ The project does not aim to copy the complexity of large mature platforms. Inste
 - React, TypeScript (strict), Vite, CSS Modules
 - Redux Toolkit for application state
 - Vitest (unit, golden-fixture and jsdom flow tests)
-- Backend (planned, starting now): a modular Go core API with a worker and a realtime race service, PostgreSQL and Redis (`services/api`; see `docs/BACKEND.md`)
+- Backend (planned, starting now): a modular Go core API with a worker and a realtime race service, PostgreSQL and Redis (`services/core`; see `docs/BACKEND.md`)
 
 ## Architecture Philosophy
 

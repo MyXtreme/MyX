@@ -1,4 +1,4 @@
-# MyX API (planned)
+# MyX Core (planned)
 
 Go + PostgreSQL + Redis. Not implemented yet; this is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
 

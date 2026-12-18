@@ -20,7 +20,7 @@ packages/input/        keyboard input manager
 packages/shell/        MyX frame (nav/footer), layout + preferences Redux state
 packages/utils/        pure helpers: math, search, stats, formatting
 tooling/               shared tsconfig and ESLint config
-services/api/          Go core API, worker and realtime + PostgreSQL + Redis (planned)
+services/core/         Go core API, worker and realtime + PostgreSQL + Redis (planned)
 ```
 
 Backend architecture, database and phased roadmap: `docs/BACKEND.md`.

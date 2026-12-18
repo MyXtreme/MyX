@@ -15,7 +15,7 @@ of building blocks. **MyXtype** (typing) is the first; MyXread and MyXevoke foll
 | `packages/shell`       | `@myx/shell`                          | The MyX frame, layout and preferences state, store parts                   |
 | `packages/utils`       | `@myx/utils`                          | Pure helpers                                                               |
 | `tooling/*`            | `@myx/tsconfig`, `@myx/eslint-config` | Shared configs                                                             |
-| `services/api`         | —                                     | Go core API, worker and realtime server (planned; see `docs/BACKEND.md`)   |
+| `services/core`        | —                                     | Go core API, worker and realtime server (planned; see `docs/BACKEND.md`)   |
 
 Packages are consumed as TypeScript source; there is no package build step.
 

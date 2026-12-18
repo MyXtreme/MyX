@@ -3,7 +3,7 @@
 How data moves through MyXtype: from a key press to the screen, into the store, to the result card, and (planned) to the API and back.
 
 - **Client** parts describe the code at v0.2.2 (2026-12-07). They are marked **[now]**.
-- **Server** parts are the agreed direction (see `services/api/README.md` and, for the architecture and roadmap, `docs/BACKEND.md`) plus proposals. They are marked **[planned]**. Nothing on the server is built yet.
+- **Server** parts are the agreed direction (see `services/core/README.md` and, for the architecture and roadmap, `docs/BACKEND.md`) plus proposals. They are marked **[planned]**. Nothing on the server is built yet.
 - **State library:** Redux Toolkit. Server data will go through **RTK Query** (decided 2026-12-08).
 
 Path shorthands used below:
@@ -13,7 +13,7 @@ Path shorthands used below:
 | `myxtype/` | `apps/myxtype/src/` |
 | `core/` | `packages/typing-core/src/` |
 | `shell/` | `packages/shell/src/` |
-| `api/` | `services/api/` |
+| `api/` | `services/core/` |
 
 ---
 
@@ -35,7 +35,7 @@ Path shorthands used below:
 │           (animation, measuring, caret)       │                                      │
 └───────────────────────────────────────────────┼──────────────────────────────────────┘
                      raw TypingSession (JSON)*   │  HTTPS
-┌───────────────────────────────────────────────┼─────── services/api (Go)* ───────────┐
+┌───────────────────────────────────────────────┼─────── services/core (Go)* ──────────┐
 │  auth · rate limit · validation + anti-cheat · metrics (Go port) · history · ranks   │
 │  PostgreSQL: users, sessions (raw + metrics), aggregates                             │
 │  Redis: leaderboards, rate limits, caches        jobs: recompute, snapshots, ...     │
@@ -551,7 +551,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 ## 15. The client ↔ API contract [planned]
 
-- **Source of truth:** `services/api/api/openapi.yaml`. TypeScript request and response types are generated from it, not written by hand.
+- **Source of truth:** `services/core/api/openapi.yaml`. TypeScript request and response types are generated from it, not written by hand.
 - **Versions:**
   - The URL prefix (`/v1`) covers breaking API changes.
   - `recordVersion` covers the shape of `TypingSession`.
@@ -639,7 +639,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | MyXtype endpoints | `apps/myxtype/src/store/api.ts` |
 | Submission flow | `apps/myxtype/src/features/submission/` (`submissionSlice.ts`, `pendingSessions.ts`, `submissionListeners.ts`) |
 | Preference hydrate | `packages/shell/src/state/preferencesHydrated.ts` + a remote-sync listener |
-| HTTP contract | `services/api/api/openapi.yaml` |
-| Server binaries | `services/api/cmd/api/` (core API), `cmd/worker/` (jobs, §14), `cmd/realtime/` (live races) |
-| Server pipeline | `services/api/internal/typing/` (`metrics/`, `recording/`, `text/` port + `ingest/`), `internal/identity/`, `internal/profile/`, `internal/leaderboard/`, `internal/platform/` |
+| HTTP contract | `services/core/api/openapi.yaml` |
+| Server binaries | `services/core/cmd/api/` (core API), `cmd/worker/` (jobs, §14), `cmd/realtime/` (live races) |
+| Server pipeline | `services/core/internal/typing/` (`metrics/`, `recording/`, `text/` port + `ingest/`), `internal/identity/`, `internal/profile/`, `internal/leaderboard/`, `internal/platform/` |
 | Architecture and roadmap | `docs/BACKEND.md` |
