@@ -287,6 +287,8 @@ importers:
         specifier: ^3.2.7
         version: 3.2.7(@types/node@24.19.4)(jsdom@26.1.0)(lightningcss@1.33.0)
 
+  services/core: {}
+
   tooling/eslint:
     dependencies:
       '@eslint/js':

@@ -10,11 +10,19 @@ jobs:
   check:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v5
-      - uses: actions/setup-node@v5
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
         with:
-          node-version: 22
+          node-version: 26
           cache: "pnpm"
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/core/go.mod
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          working-directory: services/core
       - run: pnpm install --frozen-lockfile
+      - run: docker run --rm -v "$PWD:/src" -w /src sqlc/sqlc diff
+        working-directory: services/core
       - run: pnpm turbo run typecheck lint test build
