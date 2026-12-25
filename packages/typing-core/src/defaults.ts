@@ -50,6 +50,7 @@ const emptySummary = (): TypingSession["body"]["summary"] => ({
 export const DEFAULT_TYPING_SESSION: TypingSession = {
   header: {
     recordVersion: RECORD_VERSION,
+    activity: "measure",
     id: null,
     startTimestamp: null,
     endTimestamp: null,
@@ -75,6 +76,7 @@ export function createEmptySession(
   return {
     header: {
       recordVersion: RECORD_VERSION,
+      activity: "measure",
       id: null,
       startTimestamp: null,
       endTimestamp: null,

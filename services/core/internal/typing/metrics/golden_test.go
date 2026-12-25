@@ -64,6 +64,20 @@ func TestValidateSessionProblems(t *testing.T) {
 		{NoKeystrokes, func(s *model.TypingSession) { s.Body.Summary.Gross.TotalKeyPresses = 0 }},
 		{IncompleteData, func(s *model.TypingSession) { s.Body.Text = nil }},
 		{NoSamples, func(s *model.TypingSession) { s.Body.TimeLine = nil }},
+		{UnsupportedVersion, func(s *model.TypingSession) { s.Header.RecordVersion = 0 }},
+		{InvalidActivity, func(s *model.TypingSession) { s.Header.Activity = "" }},
+		{InvalidReason, func(s *model.TypingSession) { s.Header.Reason = model.EndTime }},
+		{InvalidConfiguration, func(s *model.TypingSession) { s.Header.Configuration = model.TypingConfiguration{} }},
+		{NoKeystrokes, func(s *model.TypingSession) { s.Body.KeyEvent = nil }},
+		{IncompleteData, func(s *model.TypingSession) { s.Body.PauseEvent = nil }},
+		{BadTimeline, func(s *model.TypingSession) { // a hole in the middle
+			s.Body.TimeLine = append(s.Body.TimeLine[:1], s.Body.TimeLine[5:]...)
+		}},
+		{BadTimeline, func(s *model.TypingSession) { // padded with extra snapshots
+			last := s.Body.TimeLine[len(s.Body.TimeLine)-1]
+			s.Body.TimeLine = append(s.Body.TimeLine, last, last, last)
+		}},
+		{InvalidEvent, func(s *model.TypingSession) { s.Body.KeyEvent[0].Action = "paste" }},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.want), func(t *testing.T) {

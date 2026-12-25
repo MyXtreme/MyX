@@ -365,7 +365,7 @@ Idempotency-Key: <header.id>
 Content-Encoding: gzip
 
 {
-  "session": { "header": { "recordVersion", ... }, "body": { "text", "typed", "keyEvent", "mistakeEvent",
+  "session": { "header": { "recordVersion", "activity", ... }, "body": { "text", "typed", "keyEvent", "mistakeEvent",
                                             "pauseEvent", "timeLine", "summary" } },
   "client":  { "app": "myxtype", "appVersion": "0.2.2" },
   "ticket":  "<runId>" | null
@@ -386,7 +386,7 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 |---|---|---|---|
 | 1 | Edge | session cookie → user id; rate limit (a Redis token bucket per user and IP); body size cap (for example 1 MB); idempotency: same `id` and same user → return the stored result | 401 / 429 / 413; a known id returns the stored result, or 409 for another user |
 | 2 | Shape | JSON matches `openapi.yaml`; array length caps; `recordVersion` is supported | 422 `invalid-session`, or `update-client` |
-| 3 | Structure | the Go port of `validateSession` (same rules as §8) | 422 `invalid-session` |
+| 3 | Structure | `metrics.ValidateSession`: the client's `validateSession` rules (§8), made stricter. Every field must be present (only `pauseEvent` and `mistakeEvent` may be empty), the reason must fit the configuration, snapshots must cover the run about once a second, and each event must be well formed | 422 `invalid-session` |
 | 4 | Integrity | `elapsedMs` never decreases across `keyEvent`; snapshots increase; events lie within the run; `end − start` (wall) ≈ last elapsed (± tolerance); `endTimestamp` isn't in the future relative to receipt time (± skew); config values are in the activity's allowed sets; timed runs end at ≈ `duration`; word runs cover all words; ranked: the ticket is valid (§9.5) | 422, or `flagged` for soft issues |
 | 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier (`recording.Verify`): the rebuilt key events, `typed` and mistakes must equal the uploaded ones, and each snapshot must equal the counters after the keys before its `elapsedTimeMs` (keys logged in the same millisecond may fall on either side). Every key is logged, blocked, ignored and shortcut keys included, so every counter is accounted for. Only a shortcut's action is taken on trust: modifiers aren't logged, and a shortcut never changes the text | 422 `inconsistent-session` |
 | 6 | Plausibility | scored heuristics, not hard rules (thresholds to tune on real data): many inter-key gaps under a human floor; near-constant gaps (very low variation, scripted input); sustained speed far above human records; paste-like bursts (many characters in the same millisecond); long runs with no pause and no variation | verdict `flagged` (stored, not ranked) |

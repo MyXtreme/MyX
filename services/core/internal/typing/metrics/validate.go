@@ -1,7 +1,7 @@
 package metrics
 
 import (
-	"errors"
+	"slices"
 
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 )
@@ -25,16 +25,30 @@ type SessionProblem string
 // The server only ever validates finished uploads, so the TS "not-finished"
 // problem (a client UI state) has no Go counterpart.
 const (
-	NoTimestamps   SessionProblem = "no-timestamps"
-	TooShort       SessionProblem = "too-short"
-	ForceExit      SessionProblem = "force-exit"
-	NoKeystrokes   SessionProblem = "no-keystrokes"
-	IncompleteData SessionProblem = "incomplete-data"
-	NoSamples      SessionProblem = "no-samples"
+	UnsupportedVersion   SessionProblem = "unsupported-version"
+	NoTimestamps         SessionProblem = "no-timestamps"
+	TooShort             SessionProblem = "too-short"
+	ForceExit            SessionProblem = "force-exit"
+	InvalidActivity      SessionProblem = "invalid-activity"
+	InvalidReason        SessionProblem = "invalid-reason"
+	InvalidConfiguration SessionProblem = "invalid-configuration"
+	NoKeystrokes         SessionProblem = "no-keystrokes"
+	IncompleteData       SessionProblem = "incomplete-data"
+	NoSamples            SessionProblem = "no-samples"
+	BadTimeline          SessionProblem = "bad-timeline"
+	InvalidEvent         SessionProblem = "invalid-event"
 )
 
-// MinSessionMs is MIN_SESSION_MS.
-const MinSessionMs = 500
+const (
+	// MinSessionMs is MIN_SESSION_MS.
+	MinSessionMs = 500
+
+	// The client snapshots every LoopTickMs, but browsers delay timers
+	// (busy or hidden tabs), so both limits leave slack to avoid rejecting
+	// honest runs. Tune them on real data.
+	maxSnapshotGapMs = 3 * model.LoopTickMs
+	timedToleranceMs = 1500
+)
 
 // InvalidSessionError carries the problem, so the API can answer
 // 422 {"error": "invalid-session", "problem": "..."}.
@@ -46,16 +60,164 @@ func (e *InvalidSessionError) Error() string {
 	return "invalid session: " + string(e.Problem)
 }
 
-// errNotPorted makes the stub below fail loudly instead of passing.
-var errNotPorted = errors.New("ValidateSession: not ported yet")
-
-// ValidateSession ports validateSession: whether a session can be analysed,
-// and why not. On success it returns the FinishedSession; on failure an
-// *InvalidSessionError, checked in the same order as the TS.
+// ValidateSession reports whether an uploaded session is complete and well
+// formed enough to analyse. It is stricter than the client's
+// validateSession: the server can't assume the recorder worked or that
+// nothing was lost or removed on the way.
 //
-// TODO(port): packages/typing-core/src/metrics/validateSession.ts.
-// Go returns (value, error) where TS returns a tagged union
-// `{valid: true, ...} | {valid: false, ...}`.
+// Only pauseEvent and mistakeEvent may be empty, and even they must be
+// present ([], not missing or null). Whether the events agree with each
+// other is recording.Verify's job, and whether they look human is the
+// anti-cheat's.
+//
+// The error is always an *InvalidSessionError.
 func ValidateSession(s model.TypingSession) (FinishedSession, error) {
-	return FinishedSession{}, errNotPorted
+	if problem := findProblem(s); problem != "" {
+		return FinishedSession{}, &InvalidSessionError{Problem: problem}
+	}
+	return FinishedSession{
+		TypingSession:  s,
+		ID:             *s.Header.ID,
+		StartTimestamp: *s.Header.StartTimestamp,
+		EndTimestamp:   *s.Header.EndTimestamp,
+		Text:           *s.Body.Text,
+		Typed:          *s.Body.Typed,
+	}, nil
+}
+
+// findProblem returns the first problem, or "" when there is none. The
+// order matters: later checks rely on earlier ones (pointers are non-nil).
+func findProblem(s model.TypingSession) SessionProblem {
+	h, b := s.Header, s.Body
+
+	if h.RecordVersion != model.RecordVersion {
+		return UnsupportedVersion
+	}
+	if h.StartTimestamp == nil || h.EndTimestamp == nil {
+		return NoTimestamps
+	}
+	if *h.EndTimestamp-*h.StartTimestamp < MinSessionMs {
+		return TooShort
+	}
+	switch h.Activity {
+	case model.Measure, model.Practice, model.Compete, model.Explore:
+	default:
+		return InvalidActivity
+	}
+	if problem := checkConfiguration(h); problem != "" {
+		return problem
+	}
+	if b.Summary.Gross.TotalKeyPresses <= 0 || len(b.KeyEvent) == 0 {
+		return NoKeystrokes
+	}
+	// Typed may be "" (everything was deleted again), but not missing.
+	// A nil slice means the field was missing or null; [] decodes non-nil.
+	if h.ID == nil || *h.ID == "" || b.Text == nil || *b.Text == "" || b.Typed == nil ||
+		b.MistakeEvent == nil || b.PauseEvent == nil {
+		return IncompleteData
+	}
+	if len(b.TimeLine) == 0 {
+		return NoSamples
+	}
+	if !timelineCovers(h, b.TimeLine) {
+		return BadTimeline
+	}
+	if !eventsWellFormed(b) {
+		return InvalidEvent
+	}
+	return ""
+}
+
+// checkConfiguration checks the end reason and the settings it depends on.
+// A missing configuration decodes to zero values, so it fails here.
+// Which durations an activity offers is an integrity check, not a shape one.
+func checkConfiguration(h model.TypingSessionHeader) SessionProblem {
+	c := h.Configuration
+	switch c.CompleteOn {
+	case model.TimeEnd:
+		if c.Duration <= 0 {
+			return InvalidConfiguration
+		}
+	case model.TextEnd:
+		if c.WordRange <= 0 {
+			return InvalidConfiguration
+		}
+	default:
+		return InvalidConfiguration
+	}
+
+	switch h.Reason {
+	case model.EndExit: // the user ended it on purpose
+		return ""
+	case model.EndForceExit: // cut off from outside: not a result
+		return ForceExit
+	case model.EndTime:
+		if c.CompleteOn == model.TimeEnd {
+			return ""
+		}
+	case model.EndText:
+		if c.CompleteOn == model.TextEnd {
+			return ""
+		}
+	}
+	return InvalidReason
+}
+
+// timelineCovers reports whether the snapshots cover the whole run at about
+// one per tick: no holes, no padding, and a length that fits the duration.
+func timelineCovers(h model.TypingSessionHeader, timeline []model.TimeLineSnapshot) bool {
+	previous := int64(0)
+	for _, snap := range timeline {
+		gap := snap.ElapsedTimeMs - previous
+		if gap < 0 || gap > maxSnapshotGapMs {
+			return false
+		}
+		previous = snap.ElapsedTimeMs
+	}
+	last := previous
+
+	// One per tick, plus the one taken at stop, plus one spare.
+	if int64(len(timeline)) > last/model.LoopTickMs+2 {
+		return false
+	}
+
+	if h.Configuration.CompleteOn != model.TimeEnd {
+		return true
+	}
+	limit := int64(h.Configuration.Duration) * 1000
+	if last > limit+timedToleranceMs {
+		return false
+	}
+	// Only a run that timed out must reach the limit; an exit may stop early.
+	return h.Reason != model.EndTime || last >= limit-timedToleranceMs
+}
+
+// eventsWellFormed checks each event on its own.
+func eventsWellFormed(b model.TypingSessionBody) bool {
+	for _, k := range b.KeyEvent {
+		switch k.Action {
+		case model.ActionInsert, model.ActionDelete, model.ActionBlock,
+			model.ActionIgnore, model.ActionShortcut:
+		default:
+			return false
+		}
+		if k.Key == "" || k.ElapsedMs < 0 {
+			return false
+		}
+	}
+	for _, m := range b.MistakeEvent {
+		if !slices.Contains(model.MistakeTypes, m.Type) || m.ElapsedMs < 0 || m.Index < 0 {
+			return false
+		}
+	}
+	// The recorder closes every pause at stop, so none may be left open.
+	for _, p := range b.PauseEvent {
+		if p.Type != model.Pause && p.Type != model.AFK {
+			return false
+		}
+		if p.StartElapsedMs < 0 || p.EndElapsedMs == nil || p.DurationMs == nil || *p.DurationMs < 0 {
+			return false
+		}
+	}
+	return true
 }

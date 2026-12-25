@@ -1,5 +1,9 @@
 import { DEFAULT_TYPING_SESSION } from "../defaults";
-import type { EndReason, TypingConfiguration } from "../model/config";
+import type {
+  EndReason,
+  TypingActivity,
+  TypingConfiguration,
+} from "../model/config";
 import type { TypingSession, TypingSessionHeader } from "../model/session";
 import {
   createPauseObserver,
@@ -34,14 +38,19 @@ export function createSessionRecorder(
   if (sessionConfig) sessionHeader.configuration = sessionConfig;
 
   /**
-   * Starts a run. Pass the configuration in effect when typing begins: the
-   * user may change settings between creating the recorder and the first key.
+   * Starts a run. Pass the configuration and activity in effect when typing
+   * begins: the user may change them between creating the recorder and the
+   * first key.
    */
-  const start = (configuration?: TypingConfiguration) => {
+  const start = (
+    configuration?: TypingConfiguration,
+    activity?: TypingActivity,
+  ) => {
     if (typingSessionID !== null || recording) {
       console.warn("recorder starting for second time");
     }
     if (configuration) sessionHeader = { ...sessionHeader, configuration };
+    if (activity) sessionHeader = { ...sessionHeader, activity };
     context.clock.start();
     context.counters = createCounters();
     keys.reset();

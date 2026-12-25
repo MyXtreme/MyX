@@ -1,4 +1,8 @@
-import type { EndReason, TypingConfiguration } from "./config";
+import type {
+  EndReason,
+  TypingActivity,
+  TypingConfiguration,
+} from "./config";
 
 /**
  * The raw record of one run. This is what a client uploads: the server
@@ -94,6 +98,8 @@ export interface TypingSessionSummary {
 export interface TypingSessionHeader {
   /** RECORD_VERSION when recorded; the server rejects versions it can't replay. */
   recordVersion: number;
+  /** Why the user typed: it decides how the server treats the run. */
+  activity: TypingActivity;
   id: string | null;
   startTimestamp: number | null;
   endTimestamp: number | null;

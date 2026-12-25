@@ -11,6 +11,16 @@ package model
 // equal RECORD_VERSION in packages/typing-core/src/model/session.ts.
 const RecordVersion = 1
 
+// Activity is why the user typed (TypingActivity in model/config.ts).
+type Activity string
+
+const (
+	Measure  Activity = "measure"
+	Practice Activity = "practice"
+	Compete  Activity = "compete"
+	Explore  Activity = "explore"
+)
+
 type CompletionType string
 
 const (
@@ -142,6 +152,7 @@ type TypingSessionSummary struct {
 
 type TypingSessionHeader struct {
 	RecordVersion  int                 `json:"recordVersion"`
+	Activity       Activity            `json:"activity"`
 	ID             *string             `json:"id"`
 	StartTimestamp *int64              `json:"startTimestamp"`
 	EndTimestamp   *int64              `json:"endTimestamp"`
