@@ -66,7 +66,9 @@ export function useTypingEngine() {
       elapsedMs: recorder.elapsedMs(),
     });
     if (intent === "ignore") return;
-    if (intent === "otherKey") return recorder.countOtherKey();
+    if (intent === "otherKey") {
+      return recorder.countOtherKey(input.key, typedText.length);
+    }
     if (intent === "timeUp") return finish("timeEnd");
 
     const wordKey = resolveWordKey(text, typedText, input.key);

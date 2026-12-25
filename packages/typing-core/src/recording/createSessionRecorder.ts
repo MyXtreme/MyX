@@ -68,8 +68,8 @@ export function createSessionRecorder(
   };
 
   /** A shortcut or non-character key: counted, never typed, not activity. */
-  const countOtherKey = () => {
-    if (recording) keys.countOtherKey();
+  const countOtherKey = (key: string, cursorIndex: number) => {
+    if (recording) keys.countOtherKey(key, cursorIndex);
   };
 
   /** Ends the run with a last snapshot and returns the finished record. */

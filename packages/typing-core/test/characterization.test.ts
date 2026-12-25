@@ -72,6 +72,22 @@ const scenarios: Scenario[] = [
     ],
   },
   {
+    // Every key that leaves the input alone is still logged: a shortcut,
+    // extras past the cap (blocked) and a backspace at a locked word.
+    name: "blocked-extras-and-shortcuts",
+    text: TEXT,
+    completeOn: "textEnd",
+    keys: [
+      ...typeOut("the "),
+      { gap: 150, key: "ArrowLeft", shortcut: true },
+      ...typeOut("quick" + "x".repeat(12), 80),
+      ...Array.from({ length: 10 }, () => ({ gap: 120, key: "Backspace" })),
+      ...typeOut(" "),
+      { gap: 150, key: "Backspace" },
+      ...typeOut("brown fox jumps over the lazy dog"),
+    ],
+  },
+  {
     name: "pause-and-afk",
     text: TEXT,
     completeOn: "textEnd",

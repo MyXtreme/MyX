@@ -1,0 +1,1510 @@
+{
+  "sessionId": "00000000-0000-4000-8000-000000000001",
+  "startedAt": 1767225600000,
+  "endedAt": 1767225608410,
+  "mode": {
+    "duration": 30,
+    "wordRange": 25,
+    "completeOn": "textEnd",
+    "caretAnimation": false,
+    "difficulty": {
+      "punctuation": false,
+      "numbers": false,
+      "uppercase": false
+    }
+  },
+  "totals": {
+    "typedChars": 55,
+    "errorChars": 12,
+    "backspaces": 11,
+    "otherKeys": 1,
+    "textChars": 43,
+    "correctChars": 43
+  },
+  "speed": {
+    "visible": [
+      "wpm",
+      "rawWpm"
+    ],
+    "windows": {
+      "rollingWindowSec": 5,
+      "burstWindowSec": 3
+    },
+    "series": [
+      {
+        "t": 1,
+        "wpm": 96,
+        "strictWpm": 96,
+        "realWpm": 60,
+        "strictRealWpm": 60,
+        "rawWpm": 96,
+        "realRawWpm": 60,
+        "cpm": 480,
+        "strictCpm": 480,
+        "rawCpm": 480,
+        "kpm": 540,
+        "rollingWpm": 96,
+        "rollingRawWpm": 96,
+        "burstWpm": 96
+      },
+      {
+        "t": 2,
+        "wpm": 54,
+        "strictWpm": 48.85714285714286,
+        "realWpm": 42.631578947368425,
+        "strictRealWpm": 38.57142857142858,
+        "rawWpm": 126,
+        "realRawWpm": 90,
+        "cpm": 270,
+        "strictCpm": 244.2857142857143,
+        "rawCpm": 630,
+        "kpm": 660,
+        "rollingWpm": 54,
+        "rollingRawWpm": 126,
+        "burstWpm": 126
+      },
+      {
+        "t": 3,
+        "wpm": 36,
+        "strictWpm": 18.857142857142858,
+        "realWpm": 32.72727272727273,
+        "strictRealWpm": 17.142857142857146,
+        "rawWpm": 84,
+        "realRawWpm": 40,
+        "cpm": 180,
+        "strictCpm": 94.28571428571429,
+        "rawCpm": 420,
+        "kpm": 600,
+        "rollingWpm": 36,
+        "rollingRawWpm": 84,
+        "burstWpm": 126
+      },
+      {
+        "t": 4,
+        "wpm": 39,
+        "strictWpm": 20.28,
+        "realWpm": 30,
+        "strictRealWpm": 15.600000000000001,
+        "rawWpm": 75,
+        "realRawWpm": 30,
+        "cpm": 195,
+        "strictCpm": 101.4,
+        "rawCpm": 375,
+        "kpm": 555,
+        "rollingWpm": 39,
+        "rollingRawWpm": 75,
+        "burstWpm": 126
+      },
+      {
+        "t": 5,
+        "wpm": 48,
+        "strictWpm": 30,
+        "realWpm": 48,
+        "strictRealWpm": 30,
+        "rawWpm": 76.80000000000001,
+        "realRawWpm": 48,
+        "cpm": 240,
+        "strictCpm": 150,
+        "rawCpm": 384,
+        "kpm": 528,
+        "rollingWpm": 48,
+        "rollingRawWpm": 76.80000000000001,
+        "burstWpm": 126
+      },
+      {
+        "t": 6,
+        "wpm": 52,
+        "strictWpm": 35.578947368421055,
+        "realWpm": 50,
+        "strictRealWpm": 34.21052631578947,
+        "rawWpm": 75.99999999999999,
+        "realRawWpm": 50,
+        "cpm": 260,
+        "strictCpm": 177.89473684210526,
+        "rawCpm": 380,
+        "kpm": 500,
+        "rollingWpm": 43.2,
+        "rollingRawWpm": 72,
+        "burstWpm": 126
+      },
+      {
+        "t": 7,
+        "wpm": 56.57142857142857,
+        "strictWpm": 41.48571428571429,
+        "realWpm": 51.42857142857143,
+        "strictRealWpm": 37.714285714285715,
+        "rawWpm": 77.14285714285714,
+        "realRawWpm": 51.42857142857143,
+        "cpm": 282.85714285714283,
+        "strictCpm": 207.42857142857142,
+        "rawCpm": 385.7142857142857,
+        "kpm": 488.57142857142856,
+        "rollingWpm": 33.6,
+        "rollingRawWpm": 57.6,
+        "burstWpm": 126
+      },
+      {
+        "t": 8,
+        "wpm": 60,
+        "strictWpm": 46.153846153846146,
+        "realWpm": 60,
+        "strictRealWpm": 46.153846153846146,
+        "rawWpm": 78,
+        "realRawWpm": 60,
+        "cpm": 300,
+        "strictCpm": 230.76923076923075,
+        "rawCpm": 390,
+        "kpm": 480,
+        "rollingWpm": 69.60000000000001,
+        "rollingRawWpm": 74.4,
+        "burstWpm": 126
+      },
+      {
+        "t": 8.41,
+        "wpm": 61.35552913198573,
+        "strictWpm": 47.968868230461574,
+        "realWpm": 64.20927467300832,
+        "strictRealWpm": 50.1999783807156,
+        "rawWpm": 78.47800237812129,
+        "realRawWpm": 64.20927467300832,
+        "cpm": 306.7776456599287,
+        "strictCpm": 239.8443411523079,
+        "rawCpm": 392.39001189060644,
+        "kpm": 478.0023781212842,
+        "rollingWpm": 70.97966728280961,
+        "rollingRawWpm": 75.41589648798521,
+        "burstWpm": 126
+      }
+    ],
+    "summary": {
+      "wpm": 61.35552913198573,
+      "strictWpm": 47.968868230461574,
+      "realWpm": 64.20927467300832,
+      "strictRealWpm": 50.1999783807156,
+      "rawWpm": 78.47800237812129,
+      "realRawWpm": 64.20927467300832,
+      "cpm": 306.7776456599287,
+      "strictCpm": 239.8443411523079,
+      "rawCpm": 392.39001189060644,
+      "kpm": 478.0023781212842,
+      "rollingWpm": 70.97966728280961,
+      "rollingRawWpm": 75.41589648798521,
+      "burstWpm": 126
+    }
+  },
+  "accuracy": {
+    "standard": 100,
+    "strict": 78.18181818181819,
+    "errors": {
+      "total": 12,
+      "corrected": 12,
+      "uncorrected": 0,
+      "byType": {
+        "extra": 10
+      }
+    },
+    "mistakes": [
+      {
+        "elapsedMs": 1080,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1160,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1240,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1320,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1400,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1480,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1560,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1640,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1720,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      },
+      {
+        "elapsedMs": 1800,
+        "index": 8,
+        "type": "extra",
+        "typedCharacter": "x",
+        "expectedCharacter": ""
+      }
+    ],
+    "breakdown": {
+      "tallies": [
+        {
+          "type": "extra",
+          "events": 10,
+          "units": 10,
+          "share": 1
+        }
+      ],
+      "totalUnits": 10,
+      "totalEvents": 10,
+      "mistakesByIndex": {},
+      "dominantByIndex": {}
+    },
+    "characterStates": [
+      {
+        "index": 0,
+        "expected": "t",
+        "typed": "t",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 1,
+        "expected": "h",
+        "typed": "h",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 2,
+        "expected": "e",
+        "typed": "e",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 3,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 4,
+        "expected": "q",
+        "typed": "q",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 5,
+        "expected": "u",
+        "typed": "u",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 6,
+        "expected": "i",
+        "typed": "i",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 7,
+        "expected": "c",
+        "typed": "c",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 8,
+        "expected": "k",
+        "typed": "k",
+        "status": "correct",
+        "mistakeType": "extra",
+        "extras": ""
+      },
+      {
+        "index": 9,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 10,
+        "expected": "b",
+        "typed": "b",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 11,
+        "expected": "r",
+        "typed": "r",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 12,
+        "expected": "o",
+        "typed": "o",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 13,
+        "expected": "w",
+        "typed": "w",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 14,
+        "expected": "n",
+        "typed": "n",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 15,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 16,
+        "expected": "f",
+        "typed": "f",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 17,
+        "expected": "o",
+        "typed": "o",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 18,
+        "expected": "x",
+        "typed": "x",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 19,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 20,
+        "expected": "j",
+        "typed": "j",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 21,
+        "expected": "u",
+        "typed": "u",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 22,
+        "expected": "m",
+        "typed": "m",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 23,
+        "expected": "p",
+        "typed": "p",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 24,
+        "expected": "s",
+        "typed": "s",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 25,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 26,
+        "expected": "o",
+        "typed": "o",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 27,
+        "expected": "v",
+        "typed": "v",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 28,
+        "expected": "e",
+        "typed": "e",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 29,
+        "expected": "r",
+        "typed": "r",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 30,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 31,
+        "expected": "t",
+        "typed": "t",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 32,
+        "expected": "h",
+        "typed": "h",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 33,
+        "expected": "e",
+        "typed": "e",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 34,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 35,
+        "expected": "l",
+        "typed": "l",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 36,
+        "expected": "a",
+        "typed": "a",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 37,
+        "expected": "z",
+        "typed": "z",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 38,
+        "expected": "y",
+        "typed": "y",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 39,
+        "expected": " ",
+        "typed": " ",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 40,
+        "expected": "d",
+        "typed": "d",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 41,
+        "expected": "o",
+        "typed": "o",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      },
+      {
+        "index": 42,
+        "expected": "g",
+        "typed": "g",
+        "status": "correct",
+        "mistakeType": null,
+        "extras": ""
+      }
+    ],
+    "showUntypedCharacters": true
+  },
+  "replay": {
+    "frames": [
+      {
+        "elapsedMs": 0,
+        "caretTextIndex": 1,
+        "cursorIndex": 1,
+        "key": "t",
+        "action": "insert",
+        "text": "t"
+      },
+      {
+        "elapsedMs": 150,
+        "caretTextIndex": 2,
+        "cursorIndex": 2,
+        "key": "h",
+        "action": "insert",
+        "text": "th"
+      },
+      {
+        "elapsedMs": 300,
+        "caretTextIndex": 3,
+        "cursorIndex": 3,
+        "key": "e",
+        "action": "insert",
+        "text": "the"
+      },
+      {
+        "elapsedMs": 450,
+        "caretTextIndex": 4,
+        "cursorIndex": 4,
+        "key": " ",
+        "action": "insert",
+        "text": "the "
+      },
+      {
+        "elapsedMs": 680,
+        "caretTextIndex": 5,
+        "cursorIndex": 5,
+        "key": "q",
+        "action": "insert",
+        "text": "the q"
+      },
+      {
+        "elapsedMs": 760,
+        "caretTextIndex": 6,
+        "cursorIndex": 6,
+        "key": "u",
+        "action": "insert",
+        "text": "the qu"
+      },
+      {
+        "elapsedMs": 840,
+        "caretTextIndex": 7,
+        "cursorIndex": 7,
+        "key": "i",
+        "action": "insert",
+        "text": "the qui"
+      },
+      {
+        "elapsedMs": 920,
+        "caretTextIndex": 8,
+        "cursorIndex": 8,
+        "key": "c",
+        "action": "insert",
+        "text": "the quic"
+      },
+      {
+        "elapsedMs": 1000,
+        "caretTextIndex": 9,
+        "cursorIndex": 9,
+        "key": "k",
+        "action": "insert",
+        "text": "the quick"
+      },
+      {
+        "elapsedMs": 1080,
+        "caretTextIndex": 9,
+        "cursorIndex": 10,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickx"
+      },
+      {
+        "elapsedMs": 1160,
+        "caretTextIndex": 9,
+        "cursorIndex": 11,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxx"
+      },
+      {
+        "elapsedMs": 1240,
+        "caretTextIndex": 9,
+        "cursorIndex": 12,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxx"
+      },
+      {
+        "elapsedMs": 1320,
+        "caretTextIndex": 9,
+        "cursorIndex": 13,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxxx"
+      },
+      {
+        "elapsedMs": 1400,
+        "caretTextIndex": 9,
+        "cursorIndex": 14,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxxxx"
+      },
+      {
+        "elapsedMs": 1480,
+        "caretTextIndex": 9,
+        "cursorIndex": 15,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxxxxx"
+      },
+      {
+        "elapsedMs": 1560,
+        "caretTextIndex": 9,
+        "cursorIndex": 16,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxxxxxx"
+      },
+      {
+        "elapsedMs": 1640,
+        "caretTextIndex": 9,
+        "cursorIndex": 17,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxxxxxxx"
+      },
+      {
+        "elapsedMs": 1720,
+        "caretTextIndex": 9,
+        "cursorIndex": 18,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxxxxxxxx"
+      },
+      {
+        "elapsedMs": 1800,
+        "caretTextIndex": 9,
+        "cursorIndex": 19,
+        "key": "x",
+        "action": "insert",
+        "text": "the quickxxxxxxxxxx"
+      },
+      {
+        "elapsedMs": 2080,
+        "caretTextIndex": 9,
+        "cursorIndex": 18,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxxxxxxxxx"
+      },
+      {
+        "elapsedMs": 2200,
+        "caretTextIndex": 9,
+        "cursorIndex": 17,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxxxxxxxx"
+      },
+      {
+        "elapsedMs": 2320,
+        "caretTextIndex": 9,
+        "cursorIndex": 16,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxxxxxxx"
+      },
+      {
+        "elapsedMs": 2440,
+        "caretTextIndex": 9,
+        "cursorIndex": 15,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxxxxxx"
+      },
+      {
+        "elapsedMs": 2560,
+        "caretTextIndex": 9,
+        "cursorIndex": 14,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxxxxx"
+      },
+      {
+        "elapsedMs": 2680,
+        "caretTextIndex": 9,
+        "cursorIndex": 13,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxxxx"
+      },
+      {
+        "elapsedMs": 2800,
+        "caretTextIndex": 9,
+        "cursorIndex": 12,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxxx"
+      },
+      {
+        "elapsedMs": 2920,
+        "caretTextIndex": 9,
+        "cursorIndex": 11,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickxx"
+      },
+      {
+        "elapsedMs": 3040,
+        "caretTextIndex": 9,
+        "cursorIndex": 10,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quickx"
+      },
+      {
+        "elapsedMs": 3160,
+        "caretTextIndex": 9,
+        "cursorIndex": 9,
+        "key": "Backspace",
+        "action": "delete",
+        "text": "the quick"
+      },
+      {
+        "elapsedMs": 3310,
+        "caretTextIndex": 10,
+        "cursorIndex": 10,
+        "key": " ",
+        "action": "insert",
+        "text": "the quick "
+      },
+      {
+        "elapsedMs": 3610,
+        "caretTextIndex": 11,
+        "cursorIndex": 11,
+        "key": "b",
+        "action": "insert",
+        "text": "the quick b"
+      },
+      {
+        "elapsedMs": 3760,
+        "caretTextIndex": 12,
+        "cursorIndex": 12,
+        "key": "r",
+        "action": "insert",
+        "text": "the quick br"
+      },
+      {
+        "elapsedMs": 3910,
+        "caretTextIndex": 13,
+        "cursorIndex": 13,
+        "key": "o",
+        "action": "insert",
+        "text": "the quick bro"
+      },
+      {
+        "elapsedMs": 4060,
+        "caretTextIndex": 14,
+        "cursorIndex": 14,
+        "key": "w",
+        "action": "insert",
+        "text": "the quick brow"
+      },
+      {
+        "elapsedMs": 4210,
+        "caretTextIndex": 15,
+        "cursorIndex": 15,
+        "key": "n",
+        "action": "insert",
+        "text": "the quick brown"
+      },
+      {
+        "elapsedMs": 4360,
+        "caretTextIndex": 16,
+        "cursorIndex": 16,
+        "key": " ",
+        "action": "insert",
+        "text": "the quick brown "
+      },
+      {
+        "elapsedMs": 4510,
+        "caretTextIndex": 17,
+        "cursorIndex": 17,
+        "key": "f",
+        "action": "insert",
+        "text": "the quick brown f"
+      },
+      {
+        "elapsedMs": 4660,
+        "caretTextIndex": 18,
+        "cursorIndex": 18,
+        "key": "o",
+        "action": "insert",
+        "text": "the quick brown fo"
+      },
+      {
+        "elapsedMs": 4810,
+        "caretTextIndex": 19,
+        "cursorIndex": 19,
+        "key": "x",
+        "action": "insert",
+        "text": "the quick brown fox"
+      },
+      {
+        "elapsedMs": 4960,
+        "caretTextIndex": 20,
+        "cursorIndex": 20,
+        "key": " ",
+        "action": "insert",
+        "text": "the quick brown fox "
+      },
+      {
+        "elapsedMs": 5110,
+        "caretTextIndex": 21,
+        "cursorIndex": 21,
+        "key": "j",
+        "action": "insert",
+        "text": "the quick brown fox j"
+      },
+      {
+        "elapsedMs": 5260,
+        "caretTextIndex": 22,
+        "cursorIndex": 22,
+        "key": "u",
+        "action": "insert",
+        "text": "the quick brown fox ju"
+      },
+      {
+        "elapsedMs": 5410,
+        "caretTextIndex": 23,
+        "cursorIndex": 23,
+        "key": "m",
+        "action": "insert",
+        "text": "the quick brown fox jum"
+      },
+      {
+        "elapsedMs": 5560,
+        "caretTextIndex": 24,
+        "cursorIndex": 24,
+        "key": "p",
+        "action": "insert",
+        "text": "the quick brown fox jump"
+      },
+      {
+        "elapsedMs": 5710,
+        "caretTextIndex": 25,
+        "cursorIndex": 25,
+        "key": "s",
+        "action": "insert",
+        "text": "the quick brown fox jumps"
+      },
+      {
+        "elapsedMs": 5860,
+        "caretTextIndex": 26,
+        "cursorIndex": 26,
+        "key": " ",
+        "action": "insert",
+        "text": "the quick brown fox jumps "
+      },
+      {
+        "elapsedMs": 6010,
+        "caretTextIndex": 27,
+        "cursorIndex": 27,
+        "key": "o",
+        "action": "insert",
+        "text": "the quick brown fox jumps o"
+      },
+      {
+        "elapsedMs": 6160,
+        "caretTextIndex": 28,
+        "cursorIndex": 28,
+        "key": "v",
+        "action": "insert",
+        "text": "the quick brown fox jumps ov"
+      },
+      {
+        "elapsedMs": 6310,
+        "caretTextIndex": 29,
+        "cursorIndex": 29,
+        "key": "e",
+        "action": "insert",
+        "text": "the quick brown fox jumps ove"
+      },
+      {
+        "elapsedMs": 6460,
+        "caretTextIndex": 30,
+        "cursorIndex": 30,
+        "key": "r",
+        "action": "insert",
+        "text": "the quick brown fox jumps over"
+      },
+      {
+        "elapsedMs": 6610,
+        "caretTextIndex": 31,
+        "cursorIndex": 31,
+        "key": " ",
+        "action": "insert",
+        "text": "the quick brown fox jumps over "
+      },
+      {
+        "elapsedMs": 6760,
+        "caretTextIndex": 32,
+        "cursorIndex": 32,
+        "key": "t",
+        "action": "insert",
+        "text": "the quick brown fox jumps over t"
+      },
+      {
+        "elapsedMs": 6910,
+        "caretTextIndex": 33,
+        "cursorIndex": 33,
+        "key": "h",
+        "action": "insert",
+        "text": "the quick brown fox jumps over th"
+      },
+      {
+        "elapsedMs": 7060,
+        "caretTextIndex": 34,
+        "cursorIndex": 34,
+        "key": "e",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the"
+      },
+      {
+        "elapsedMs": 7210,
+        "caretTextIndex": 35,
+        "cursorIndex": 35,
+        "key": " ",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the "
+      },
+      {
+        "elapsedMs": 7360,
+        "caretTextIndex": 36,
+        "cursorIndex": 36,
+        "key": "l",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the l"
+      },
+      {
+        "elapsedMs": 7510,
+        "caretTextIndex": 37,
+        "cursorIndex": 37,
+        "key": "a",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the la"
+      },
+      {
+        "elapsedMs": 7660,
+        "caretTextIndex": 38,
+        "cursorIndex": 38,
+        "key": "z",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the laz"
+      },
+      {
+        "elapsedMs": 7810,
+        "caretTextIndex": 39,
+        "cursorIndex": 39,
+        "key": "y",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the lazy"
+      },
+      {
+        "elapsedMs": 7960,
+        "caretTextIndex": 40,
+        "cursorIndex": 40,
+        "key": " ",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the lazy "
+      },
+      {
+        "elapsedMs": 8110,
+        "caretTextIndex": 41,
+        "cursorIndex": 41,
+        "key": "d",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the lazy d"
+      },
+      {
+        "elapsedMs": 8260,
+        "caretTextIndex": 42,
+        "cursorIndex": 42,
+        "key": "o",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the lazy do"
+      },
+      {
+        "elapsedMs": 8410,
+        "caretTextIndex": 43,
+        "cursorIndex": 43,
+        "key": "g",
+        "action": "insert",
+        "text": "the quick brown fox jumps over the lazy dog"
+      }
+    ]
+  },
+  "consistency": {
+    "score": 37.061785562624216,
+    "variance": 1287,
+    "meanWpm": 57,
+    "peakWpm": 96,
+    "intervals": 8
+  },
+  "engagement": {
+    "pauseMs": 0,
+    "afkMs": 0,
+    "pauseCount": 0,
+    "averagePauseMs": 0
+  },
+  "progress": {
+    "reason": "textEnd",
+    "completed": true,
+    "durationMs": 8410,
+    "typedChars": 43,
+    "completion": 1
+  },
+  "derived": {
+    "uncorrectedCostWpm": 17.122473246135556,
+    "correctedCostWpm": 13.38666090152416,
+    "correctionRate": 0.2,
+    "keystrokeEfficiency": 0.8208955223880597,
+    "activeShare": 1
+  },
+  "timeline": {
+    "slices": [
+      {
+        "pointIndex": 0,
+        "startMs": 0,
+        "endMs": 1000,
+        "charStart": 0,
+        "charEnd": 9,
+        "insertTimes": [
+          0,
+          150,
+          300,
+          450,
+          680,
+          760,
+          840,
+          920,
+          1000
+        ],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      },
+      {
+        "pointIndex": 1,
+        "startMs": 1000,
+        "endMs": 2000,
+        "charStart": 8,
+        "charEnd": 9,
+        "insertTimes": [
+          1080,
+          1160,
+          1240,
+          1320,
+          1400,
+          1480,
+          1560,
+          1640,
+          1720,
+          1800
+        ],
+        "mistakes": [
+          {
+            "elapsedMs": 1080,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1160,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1240,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1320,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1400,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1480,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1560,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1640,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1720,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          },
+          {
+            "elapsedMs": 1800,
+            "index": 8,
+            "type": "extra",
+            "typedCharacter": "x",
+            "expectedCharacter": ""
+          }
+        ],
+        "units": 10,
+        "dominant": "extra"
+      },
+      {
+        "pointIndex": 2,
+        "startMs": 2000,
+        "endMs": 3000,
+        "charStart": 9,
+        "charEnd": 9,
+        "insertTimes": [],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      },
+      {
+        "pointIndex": 3,
+        "startMs": 3000,
+        "endMs": 4000,
+        "charStart": 9,
+        "charEnd": 13,
+        "insertTimes": [
+          3310,
+          3610,
+          3760,
+          3910
+        ],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      },
+      {
+        "pointIndex": 4,
+        "startMs": 4000,
+        "endMs": 5000,
+        "charStart": 13,
+        "charEnd": 20,
+        "insertTimes": [
+          4060,
+          4210,
+          4360,
+          4510,
+          4660,
+          4810,
+          4960
+        ],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      },
+      {
+        "pointIndex": 5,
+        "startMs": 5000,
+        "endMs": 6000,
+        "charStart": 20,
+        "charEnd": 26,
+        "insertTimes": [
+          5110,
+          5260,
+          5410,
+          5560,
+          5710,
+          5860
+        ],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      },
+      {
+        "pointIndex": 6,
+        "startMs": 6000,
+        "endMs": 7000,
+        "charStart": 26,
+        "charEnd": 33,
+        "insertTimes": [
+          6010,
+          6160,
+          6310,
+          6460,
+          6610,
+          6760,
+          6910
+        ],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      },
+      {
+        "pointIndex": 7,
+        "startMs": 7000,
+        "endMs": 8000,
+        "charStart": 33,
+        "charEnd": 40,
+        "insertTimes": [
+          7060,
+          7210,
+          7360,
+          7510,
+          7660,
+          7810,
+          7960
+        ],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      },
+      {
+        "pointIndex": 8,
+        "startMs": 8000,
+        "endMs": 8410,
+        "charStart": 40,
+        "charEnd": 43,
+        "insertTimes": [
+          8110,
+          8260,
+          8410
+        ],
+        "mistakes": [],
+        "units": 0,
+        "dominant": null
+      }
+    ],
+    "sliceOfChar": {
+      "0": 0,
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      "5": 0,
+      "6": 0,
+      "7": 0,
+      "8": 1,
+      "9": 3,
+      "10": 3,
+      "11": 3,
+      "12": 3,
+      "13": 4,
+      "14": 4,
+      "15": 4,
+      "16": 4,
+      "17": 4,
+      "18": 4,
+      "19": 4,
+      "20": 5,
+      "21": 5,
+      "22": 5,
+      "23": 5,
+      "24": 5,
+      "25": 5,
+      "26": 6,
+      "27": 6,
+      "28": 6,
+      "29": 6,
+      "30": 6,
+      "31": 6,
+      "32": 6,
+      "33": 7,
+      "34": 7,
+      "35": 7,
+      "36": 7,
+      "37": 7,
+      "38": 7,
+      "39": 7,
+      "40": 8,
+      "41": 8,
+      "42": 8
+    }
+  },
+  "rhythm": {
+    "segments": [
+      {
+        "type": "steady",
+        "startMs": 0,
+        "endMs": 2000,
+        "charStart": 0,
+        "charEnd": 9
+      },
+      {
+        "type": "pause",
+        "startMs": 2000,
+        "endMs": 3000,
+        "charStart": 9,
+        "charEnd": 9
+      },
+      {
+        "type": "slowdown",
+        "startMs": 3000,
+        "endMs": 4000,
+        "charStart": 9,
+        "charEnd": 13
+      },
+      {
+        "type": "steady",
+        "startMs": 4000,
+        "endMs": 6000,
+        "charStart": 13,
+        "charEnd": 26
+      },
+      {
+        "type": "acceleration",
+        "startMs": 6000,
+        "endMs": 7000,
+        "charStart": 26,
+        "charEnd": 33
+      },
+      {
+        "type": "steady",
+        "startMs": 7000,
+        "endMs": 8410,
+        "charStart": 33,
+        "charEnd": 43
+      }
+    ],
+    "shareByType": {
+      "steady": 0.643281807372176,
+      "acceleration": 0.11890606420927467,
+      "slowdown": 0.11890606420927467,
+      "erratic": 0,
+      "pause": 0.11890606420927467,
+      "afk": 0
+    },
+    "totalMs": 8410
+  }
+}

@@ -24,6 +24,8 @@ export function analyzeReplay(session: TypingSession): ReplayAnalysis {
   const frames: ReplayFrame[] = [];
 
   for (const event of keyEvent) {
+    // Blocked, ignored and shortcut keys never changed the text.
+    if (event.action !== "insert" && event.action !== "delete") continue;
     const cursorIndex = Math.max(0, Math.min(event.cursorIndex, text.length));
 
     if (event.action === "delete") {

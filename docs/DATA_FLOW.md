@@ -227,7 +227,8 @@ window keydown
           3. idle and a letter/extra? → recorder.start(config)   clock, capture, timeline, pauses
                                          dispatch(sessionStarted)
           4. input.preventDefault(); recorder.capture(key, wordKey, cursor) → blocked?
-               records keyEvent / mistakeEvent, updates counters, pushes or pops a TextDelta,
+               logs a keyEvent for every key (insert, delete, block, ignore; shortcuts too),
+               records mistakeEvent, updates counters, pushes or pops a TextDelta,
                and re-arms the pause observer
           5. not blocked → setTypedText(typed ± key)                      React state, not the store
           6. word test: completesText(...) or a space on the last word → finish("textEnd", next)
@@ -364,9 +365,9 @@ Idempotency-Key: <header.id>
 Content-Encoding: gzip
 
 {
-  "session": { "header": { ... }, "body": { "text", "typed", "keyEvent", "mistakeEvent",
+  "session": { "header": { "recordVersion", ... }, "body": { "text", "typed", "keyEvent", "mistakeEvent",
                                             "pauseEvent", "timeLine", "summary" } },
-  "client":  { "app": "myxtype", "appVersion": "0.2.2", "recordVersion": 1 },
+  "client":  { "app": "myxtype", "appVersion": "0.2.2" },
   "ticket":  "<runId>" | null
 }
 ```
@@ -387,7 +388,7 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 | 2 | Shape | JSON matches `openapi.yaml`; array length caps; `recordVersion` is supported | 422 `invalid-session`, or `update-client` |
 | 3 | Structure | the Go port of `validateSession` (same rules as §8) | 422 `invalid-session` |
 | 4 | Integrity | `elapsedMs` never decreases across `keyEvent`; snapshots increase; events lie within the run; `end − start` (wall) ≈ last elapsed (± tolerance); `endTimestamp` isn't in the future relative to receipt time (± skew); config values are in the activity's allowed sets; timed runs end at ≈ `duration`; word runs cover all words; ranked: the ticket is valid (§9.5) | 422, or `flagged` for soft issues |
-| 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier: the rebuilt `typed` must equal `body.typed`, the counters at each snapshot's `elapsedTimeMs` must equal that snapshot, and the rebuilt mistakes must equal `mistakeEvent` | 422 `inconsistent-session` |
+| 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier (`recording.Verify`): the rebuilt key events, `typed` and mistakes must equal the uploaded ones, and each snapshot must equal the counters after the keys before its `elapsedTimeMs` (keys logged in the same millisecond may fall on either side). Every key is logged, blocked, ignored and shortcut keys included, so every counter is accounted for. Only a shortcut's action is taken on trust: modifiers aren't logged, and a shortcut never changes the text | 422 `inconsistent-session` |
 | 6 | Plausibility | scored heuristics, not hard rules (thresholds to tune on real data): many inter-key gaps under a human floor; near-constant gaps (very low variation, scripted input); sustained speed far above human records; paste-like bursts (many characters in the same millisecond); long runs with no pause and no variation | verdict `flagged` (stored, not ranked) |
 | 7 | Metrics | `internal/typing/metrics` (the Go port of `core/metrics/`) → `TypingMetrics` with `schemaVersion` | 500 (a server bug; the client keeps the session queued) |
 | 8 | Persist | one transaction: a `sessions` row (user, raw JSONB, metrics JSONB, `schemaVersion`, verdict, ranked flag), personal bests, progress aggregates. After the commit, `ZADD` to the leaderboard if ranked and accepted | 500 |
@@ -596,7 +597,8 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 ## 17. Gaps to close before the first upload
 
-- [ ] Add `recordVersion` to the `TypingSession` header. This changes the golden fixtures, so do it in its own commit.
+- [x] Add `recordVersion` to the `TypingSession` header. This changes the golden fixtures, so do it in its own commit.
+- [x] Log every key in `keyEvent` (actions `block`, `ignore` and `shortcut` besides `insert` and `delete`), so the replay accounts for every counter. Before this, spam-blocked keys, ignored keys and shortcuts changed the counters without an event.
 - [ ] `preferencesHydrated` (in `@myx/shell`) + `extraReducers` per persisted slice + the remote-sync listener; add the action to the text-regeneration matcher.
 - [ ] `features/submission/`: the `submission` slice, the `pendingSessions` outbox and the listener.
 - [ ] `myxApi` base in `@myx/shell` and the MyXtype `injectEndpoints`.

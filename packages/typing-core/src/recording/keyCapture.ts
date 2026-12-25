@@ -31,7 +31,20 @@ export function createKeyCapture(context: RecordingContext) {
     streakState = initialStreakState();
   };
 
-  const countOther = () => {
+  /** Every key is logged, so a replay can rebuild every counter. */
+  const strokeAt = (key: string, cursorIndex: number) => {
+    const timestamp = context.clock.wallNow();
+    const elapsedMs = Math.round(context.clock.elapsedMs());
+    return {
+      elapsedMs,
+      stroke: (action: KeyAction, textIndex: number, correct: boolean | null) =>
+        keyEvent.push({ timestamp, elapsedMs, key, cursorIndex, textIndex, action, correct }),
+    };
+  };
+
+  /** A shortcut or non-character key: counted and logged, never typed. */
+  const countOther = (key: string, cursorIndex: number) => {
+    strokeAt(key, cursorIndex).stroke("shortcut", -1, null);
     context.counters = countOtherKey(context.counters);
   };
 
@@ -45,10 +58,7 @@ export function createKeyCapture(context: RecordingContext) {
     wordKey: WordKey,
     cursorIndex: number,
   ): boolean => {
-    const timestamp = context.clock.wallNow();
-    const elapsedMs = Math.round(context.clock.elapsedMs());
-    const stroke = (action: KeyAction, textIndex: number, correct: boolean | null) =>
-      keyEvent.push({ timestamp, elapsedMs, key, cursorIndex, textIndex, action, correct });
+    const { elapsedMs, stroke } = strokeAt(key, cursorIndex);
     const mistake = (
       type: Mistake["type"],
       index: number,
@@ -62,6 +72,7 @@ export function createKeyCapture(context: RecordingContext) {
         // A space before any letter, or text that has run out: counted like
         // any other non-typing key. A backspace that removes nothing is
         // still a backspace.
+        stroke("ignore", -1, null);
         context.counters =
           key === "Backspace"
             ? countDelete(context.counters, undefined)
@@ -89,7 +100,10 @@ export function createKeyCapture(context: RecordingContext) {
       case "extra": {
         context.counters = countInsert(context.counters, false, wordKey.blocked);
         streakState = initialStreakState();
-        if (wordKey.blocked) return true;
+        if (wordKey.blocked) {
+          stroke("block", wordKey.textIndex, false);
+          return true;
+        }
         mistake("extra", wordKey.textIndex, key, "");
         typedDeltas.push({ textChars: 1, correctChars: 0 });
         stroke("insert", wordKey.textIndex, false);
@@ -108,7 +122,10 @@ export function createKeyCapture(context: RecordingContext) {
         if (type !== null) {
           mistake(type, wordKey.textIndex, key, wordKey.expected);
         }
-        if (shouldBlock) return true;
+        if (shouldBlock) {
+          stroke("block", wordKey.textIndex, false);
+          return true;
+        }
         typedDeltas.push({ textChars: 1, correctChars: isCorrect ? 1 : 0 });
         stroke("insert", wordKey.textIndex, isCorrect);
         return false;
