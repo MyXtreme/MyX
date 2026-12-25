@@ -26,7 +26,9 @@ cmd/api/  cmd/worker/  cmd/realtime/
 internal/platform/     config, logging, DB pool, Redis, HTTP middleware, session auth, outbox
 internal/identity/     accounts, password hashing (argon2id), auth sessions
 internal/profile/      profiles, synced preferences
-internal/typing/       Go port of @myx/typing-core: metrics/, recording/, text/
+internal/typing/       Go port of @myx/typing-core: model/, text/, recording/ (with
+                       Verify, the replay check), metrics/; jsstr/ (JS string
+                       semantics), typingtest/ (golden fixture loader)
                        + ingest/ (the upload pipeline), history, personal bests
 internal/leaderboard/  Redis sorted sets, periodic snapshots to Postgres
 internal/competition/  races, race tickets, results (core's side of realtime)
