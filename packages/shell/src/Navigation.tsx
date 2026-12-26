@@ -1,6 +1,7 @@
 import clsx from "clsx";
 import { UserRound } from "lucide-react";
 import { IconButton } from "@myx/ui";
+import { AppWordmark } from "./AppWordmark";
 import { SettingsButton } from "./settings/SettingsButton";
 
 export interface NavigationProps {
@@ -17,9 +18,8 @@ export function Navigation({
 }: NavigationProps) {
   return (
     <nav className="section" id="navigation">
-      {/* TODO: add logo */}
       <div className="container">
-        <h1>MyX{appName}</h1>
+        <AppWordmark appName={appName} />
         <SettingsButton hidden={immersive} />
       </div>
       <IconButton

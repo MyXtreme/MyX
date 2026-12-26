@@ -4,6 +4,8 @@
     --color-secondary  secondary or muted elements
     --color-accent     high-contrast colour
     --color-correct / --color-incorrect  semantic right/wrong
+    --logo-in / --logo-out / --logo-crossing  the mark's strokes; every light
+                       theme shares them (see brand/README.md)
    A new theme adds a :root[data-theme="<name>"] block overriding these.
    The attribute sits on <html> (the shell sets it): tokens derived from
    these inks (tokens.css) are computed on :root and follow the theme only
@@ -18,6 +20,10 @@
 
   --color-incorrect: #e63946;
   --color-correct: #588157;
+
+  --logo-in: #8f5a30;
+  --logo-out: #33597a;
+  --logo-crossing: #1d1b1e;
 }
 
 /* Draft palettes below: tune freely, keep text contrast >= 4.5:1. */
@@ -55,4 +61,8 @@
 
   --color-incorrect: #f0606c;
   --color-correct: #8cc07f;
+
+  --logo-in: #c58f5f;
+  --logo-out: #82acd4;
+  --logo-crossing: #fff6e6;
 }
