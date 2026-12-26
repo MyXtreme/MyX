@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_RESULTS_CONFIGURATION,
   analyzeSession,
-  computeMetrics,
-  metricsOf,
   validateSession,
 } from "../src";
 import { runScenario, typeOut, type Scenario } from "./sessionDriver";
@@ -135,18 +133,13 @@ describe("analysis pipeline (golden)", () => {
         check.session,
         DEFAULT_RESULTS_CONFIGURATION,
       );
-      const metrics = metricsOf(analysis);
-      // The authoritative path must agree with the view path exactly.
-      expect(
-        computeMetrics(check.session, DEFAULT_RESULTS_CONFIGURATION.speed.windows)
-          .metrics,
-      ).toEqual(metrics);
 
       await expect(JSON.stringify(session, null, 2)).toMatchFileSnapshot(
         `./fixtures/${name}.session.json`,
       );
-      await expect(JSON.stringify(metrics, null, 2)).toMatchFileSnapshot(
-        `./fixtures/${name}.metrics.json`,
+      // The Go port must reproduce this file exactly from the session.
+      await expect(JSON.stringify(analysis.summary, null, 2)).toMatchFileSnapshot(
+        `./fixtures/${name}.summary.json`,
       );
       await expect(JSON.stringify(analysis, null, 2)).toMatchFileSnapshot(
         `./fixtures/${name}.analysis.json`,

@@ -70,10 +70,15 @@ before finishing a task.
 
 ## Typing domain
 
-- `@myx/typing-core/metrics` is **authoritative**: the Go API will recompute
-  it from the uploaded raw `TypingSession`. Keep it deterministic and
-  framework-free; never trust client-computed metrics server-side.
-- `insights/` is client-only view data (replay, timeline, rhythm).
+- Every number has one owner:
+  - **Summary** (`metrics/`, six numbers): computed in TypeScript for instant
+    feedback and in Go as the record. Change both sides together. Keep it
+    deterministic and framework-free; never trust client-computed metrics
+    server-side.
+  - **Details** ("More"): Go only
+    (`services/core/internal/typing/metrics/details.go`).
+  - **`insights/`** (graph, mistakes, replay, timeline, rhythm): client only.
+- Before adding a metric, say what the user would do with it.
 - Golden fixtures in `packages/typing-core/test/fixtures` pin the analysis
   output. A change that alters them is a metric change: make it on purpose,
   in its own commit, and review the diff.

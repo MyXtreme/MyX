@@ -1,8 +1,11 @@
 package metrics
 
 import (
+	"encoding/json"
 	"errors"
-	"sort"
+	"flag"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -11,25 +14,50 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/typing/typingtest"
 )
 
-// Phase 1 is done for metrics/ when this passes: every fixture's
-// *.metrics.json is reproduced exactly, float bits included.
-//
-// Each top-level section is its own subtest, so the output reads as a
-// checklist: `go test ./internal/typing/metrics -run Golden/.*/accuracy`.
-func TestGoldenMetrics(t *testing.T) {
+var update = flag.Bool("update", false, "rewrite testdata/*.details.json")
+
+// The summary is computed on both sides: every fixture's *.summary.json,
+// written by the TypeScript tests, is reproduced exactly, float bits
+// included.
+func TestSummaryMatchesTheClient(t *testing.T) {
 	for _, fx := range typingtest.Load(t) {
 		t.Run(fx.Name, func(t *testing.T) {
-			metrics := ComputeMetrics(finished(fx.Session), DefaultSpeedWindows)
-			got, ok := typingtest.AsJSON(t, metrics).(map[string]any)
-			if !ok {
-				t.Fatal("metrics did not encode as a JSON object")
+			got := typingtest.AsJSON(t, ComputeMetrics(finished(fx.Session)).Summary)
+			if diff := cmp.Diff(fx.Summary, got); diff != "" {
+				t.Errorf("mismatch (-client +server):\n%s", diff)
 			}
-			for _, section := range sortedKeys(fx.Metrics) {
-				t.Run(section, func(t *testing.T) {
-					if diff := cmp.Diff(fx.Metrics[section], got[section]); diff != "" {
-						t.Errorf("mismatch (-want +got):\n%s", diff)
-					}
-				})
+		})
+	}
+}
+
+// The details exist only here, so this package owns their golden files. After
+// an intended change, run `go test ./internal/typing/metrics -update` and
+// review the diff.
+func TestGoldenDetails(t *testing.T) {
+	for _, fx := range typingtest.Load(t) {
+		t.Run(fx.Name, func(t *testing.T) {
+			details := ComputeMetrics(finished(fx.Session)).Details
+			path := filepath.Join("testdata", fx.Name+".details.json")
+			if *update {
+				raw, err := json.MarshalIndent(details, "", "  ")
+				if err != nil {
+					t.Fatal(err)
+				}
+				if err := os.WriteFile(path, append(raw, '\n'), 0o644); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			raw, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatal(err)
+			}
+			var want any
+			if err := json.Unmarshal(raw, &want); err != nil {
+				t.Fatal(err)
+			}
+			if diff := cmp.Diff(want, typingtest.AsJSON(t, details)); diff != "" {
+				t.Errorf("mismatch (-want +got):\n%s", diff)
 			}
 		})
 	}
@@ -105,13 +133,4 @@ func finished(s model.TypingSession) FinishedSession {
 		Text:           *s.Body.Text,
 		Typed:          *s.Body.Typed,
 	}
-}
-
-func sortedKeys(m map[string]any) []string {
-	keys := make([]string, 0, len(m))
-	for k := range m {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	return keys
 }

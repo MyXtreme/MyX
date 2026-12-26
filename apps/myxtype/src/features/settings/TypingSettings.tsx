@@ -50,13 +50,13 @@ export function TypingSettings() {
       <SettingsSection title="Results">
         <SettingRow
           name="Rolling speed window"
-          hint="Changes how rolling speed is computed"
+          hint="Changes the graph's rolling speed line"
         >
           <Select label="Rolling speed window" {...results.rollingWindow} />
         </SettingRow>
         <SettingRow
           name="Burst speed window"
-          hint="Changes how burst speed is computed"
+          hint="Changes the graph's burst speed line"
         >
           <Select label="Burst speed window" {...results.burstWindow} />
         </SettingRow>

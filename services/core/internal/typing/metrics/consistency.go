@@ -2,48 +2,37 @@ package metrics
 
 import "math"
 
-// Intervals shorter than this say nothing about typing rhythm.
-const minIntervalMs = 500
+const (
+	// Intervals shorter than this say nothing about typing rhythm.
+	minIntervalMs = 500
+	// Nor does an interval that was almost all idle.
+	minActiveMs = 250
+)
 
-type ConsistencyAnalysis struct {
-	Score     float64 `json:"score"` // 0..100, 100 = perfectly steady
-	Variance  float64 `json:"variance"`
-	MeanWpm   float64 `json:"meanWpm"` // mean of the momentary net speeds
-	PeakWpm   float64 `json:"peakWpm"`
-	Intervals int     `json:"intervals"` // how many momentary speeds were measured
-}
-
-// AnalyzeConsistency ports analyzeConsistency: how steady the momentary net
-// speed stayed between samples.
-func AnalyzeConsistency(samples []SpeedSample) ConsistencyAnalysis {
-	var momentary []float64
-	peak := 0.0
+// consistencyOf ports consistencyOf: how even the typing was while typing,
+// 0..100, from the spread of the raw speed between samples. Raw speed, so
+// fixing a mistake doesn't lower it; idle time is left out, because pauses
+// have their own figures. nil when the run is too short to tell.
+func consistencyOf(samples []SpeedSample, idle []IdleSegment) *float64 {
+	var speeds []float64
 	for i := 1; i < len(samples); i++ {
 		from, to := samples[i-1], samples[i]
-		if to.ElapsedMs-from.ElapsedMs < minIntervalMs {
+		intervalMs := to.ElapsedMs - from.ElapsedMs
+		if intervalMs < minIntervalMs {
 			continue
 		}
-		wpm := SpeedBetween(SpeedMetricDefs[WPM], from, to)
-		momentary = append(momentary, wpm)
-		peak = math.Max(peak, wpm)
+		activeMs := intervalMs - idleMsBetween(idle, from.ElapsedMs, to.ElapsedMs)
+		if activeMs < minActiveMs {
+			continue
+		}
+		speeds = append(speeds, wordsPerMinute(typedBetween(from, to), activeMs))
 	}
 
-	// With one interval the variance is noise from rounding, not a spread.
-	mean, variance := moments(momentary)
-	if len(momentary) <= 1 {
-		variance = 0
+	mean, variance := moments(speeds)
+	if len(speeds) < 2 || mean <= 0 {
+		return nil
 	}
-	score := 100.0
-	if mean > 0 {
-		score = math.Max(0, 100*(1-math.Sqrt(variance)/mean))
-	}
-	return ConsistencyAnalysis{
-		Score:     score,
-		Variance:  variance,
-		MeanWpm:   mean,
-		PeakWpm:   peak,
-		Intervals: len(momentary),
-	}
+	return new(math.Max(0, 100*(1-math.Sqrt(variance)/mean)))
 }
 
 // moments ports @myx/utils moments: the mean and population variance. The

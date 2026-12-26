@@ -9,7 +9,7 @@ const plural = (count: number, word: string) =>
 
 /** The mistake types as bar segments; a spam streak counts once. */
 export function mistakeSegments(results: TypingAnalysis): BarSegment[] {
-  return results.accuracy.breakdown.tallies.map((tally) => {
+  return results.mistakes.breakdown.tallies.map((tally) => {
     const meta = MISTAKE_META[tally.type];
     return {
       key: tally.type,

@@ -66,9 +66,6 @@ type TypingCounters struct {
 // UncorrectedChars is the number of wrong characters still in the text.
 func (c TypingCounters) UncorrectedChars() int { return c.TextChars - c.CorrectChars }
 
-// Keystrokes counts every physical key: characters, backspaces, other keys.
-func (c TypingCounters) Keystrokes() int { return c.TypedChars + c.Backspaces + c.OtherKeys }
-
 // TimeLineSnapshot embeds the counters: Go's version of `extends`. The
 // embedded struct's fields are flattened into the same JSON object.
 type TimeLineSnapshot struct {

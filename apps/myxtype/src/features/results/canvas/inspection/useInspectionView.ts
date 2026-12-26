@@ -29,7 +29,7 @@ export function useInspectionView({
   words,
   pulseClass,
 }: InspectionOptions) {
-  const { breakdown, mistakes } = results.accuracy;
+  const { breakdown, events: mistakes } = results.mistakes;
   const frames = results.replay.frames;
   const player = useReplayPlayer(frames);
   const wrapRef = useRef<HTMLDivElement>(null);

@@ -144,6 +144,15 @@ describe("persisted preferences", () => {
     });
   });
 
+  it("falls back to the default graph lines when a saved one is gone", () => {
+    const { store } = setup({
+      "myxtype.typingPrefs": { results: { speed: { visible: ["cpm", "wpm"] } } },
+    });
+    expect(store.getState().typingPrefs.results.speed.visible).toEqual(
+      DEFAULT_TYPING_PREFS.results.speed.visible,
+    );
+  });
+
   it("restores corrupt appearance and windows field by field", () => {
     const { store } = setup({
       "myxtype.typingPrefs": {

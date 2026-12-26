@@ -5,7 +5,7 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 )
 
-// DetectTranspositions ports detectTranspositions: two consecutive incorrect
+// DetectTranspositions ports detectTranspositions (insights/): two consecutive incorrect
 // keys at neighbouring positions whose characters are each other's expected
 // ones become a "transposed" pair.
 //

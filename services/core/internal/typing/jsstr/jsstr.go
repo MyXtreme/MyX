@@ -23,15 +23,6 @@ func (s String) Go() string { return string(utf16.Decode(s)) }
 // At is text[i] in JS: one code unit, as a Go string.
 func (s String) At(i int) string { return s[i : i+1].Go() }
 
-// Len counts the UTF-16 code units of a Go string: JS "s.length".
-func Len(s string) int {
-	n := 0
-	for _, r := range s {
-		n += utf16.RuneLen(r)
-	}
-	return n
-}
-
 // IsSpace reports whether a code unit matches the JS regex class \s.
 // Go's unicode.IsSpace is a different set: it includes U+0085 and leaves
 // out U+FEFF, so it must not be used where the client used /\s/.

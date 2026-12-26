@@ -1,6 +1,6 @@
 // Package typingtest loads the golden fixtures that the TypeScript tests in
 // packages/typing-core/test write, so the Go port is checked against
-// exactly the same sessions and expected metrics.
+// exactly the same sessions and expected summaries.
 package typingtest
 
 import (
@@ -20,9 +20,9 @@ import (
 type Fixture struct {
 	Name    string
 	Session model.TypingSession
-	// Metrics is the expected *.metrics.json, decoded generically so a test
-	// can compare any part of it without a Go type for every field.
-	Metrics map[string]any
+	// Summary is the expected *.summary.json, decoded generically so that a
+	// field missing on either side shows up.
+	Summary any
 }
 
 // Dir is packages/typing-core/test/fixtures, found from this file's own
@@ -38,7 +38,7 @@ func Dir(t testing.TB) string {
 	return filepath.Join(repo, "packages", "typing-core", "test", "fixtures")
 }
 
-// Load reads every *.session.json with its *.metrics.json, sorted by name.
+// Load reads every *.session.json with its *.summary.json, sorted by name.
 func Load(t testing.TB) []Fixture {
 	t.Helper()
 	dir := Dir(t)
@@ -53,7 +53,7 @@ func Load(t testing.TB) []Fixture {
 		name := strings.TrimSuffix(filepath.Base(path), ".session.json")
 		f := Fixture{Name: name}
 		decodeStrict(t, path, &f.Session)
-		decodeStrict(t, filepath.Join(dir, name+".metrics.json"), &f.Metrics)
+		decodeStrict(t, filepath.Join(dir, name+".summary.json"), &f.Summary)
 		fixtures = append(fixtures, f)
 	}
 	return fixtures
@@ -75,7 +75,7 @@ func decodeStrict(t testing.TB, path string, into any) {
 }
 
 // AsJSON round-trips a Go value through JSON into the same generic form as
-// Fixture.Metrics, so the two compare field by field. Float64 survives the
+// Fixture.Summary, so the two compare field by field. Float64 survives the
 // round trip exactly: Go writes the shortest form that reads back the same.
 func AsJSON(t testing.TB, v any) any {
 	t.Helper()

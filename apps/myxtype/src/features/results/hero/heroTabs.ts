@@ -24,7 +24,7 @@ export const HERO_TABS: readonly HeroTab[] = [
     label: "WPM",
     title: "Words per minute: show the speed graph",
     value: (results) => ({
-      number: formatToStringIfEmptyFill(results.speed.summary.wpm),
+      number: formatToStringIfEmptyFill(results.summary.wpm),
     }),
   },
   {
@@ -32,7 +32,7 @@ export const HERO_TABS: readonly HeroTab[] = [
     label: "ACC",
     title: "Accuracy: show the annotated passage",
     value: (results) => ({
-      number: formatToStringIfEmptyFill(results.accuracy.standard),
+      number: formatToStringIfEmptyFill(results.summary.accuracy),
       unit: "%",
     }),
   },

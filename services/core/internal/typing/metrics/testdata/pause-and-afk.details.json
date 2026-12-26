@@ -1,0 +1,12 @@
+{
+  "durationMs": 9300,
+  "strictWpm": 55.483870967741936,
+  "burstWpm": 84,
+  "strictAccuracy": 100,
+  "errors": 0,
+  "corrected": 0,
+  "uncorrected": 0,
+  "mistakesByType": {},
+  "backspaces": 0,
+  "pauseCount": 2
+}

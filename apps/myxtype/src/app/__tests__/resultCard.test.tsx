@@ -119,11 +119,14 @@ describe("result card", { timeout: FLOW_TIMEOUT_MS }, () => {
     expect(screen.queryByRole("listbox")).toBeNull();
   });
 
-  it("opens all metrics in a dialog and closes it", () => {
+  it("opens the summary metrics in a dialog and closes it", () => {
     finishWordTest();
-    fireEvent.click(screen.getByRole("button", { name: "All metrics" }));
-    const dialog = screen.getByRole("dialog", { name: "All metrics" });
+    fireEvent.click(screen.getByRole("button", { name: "Metrics" }));
+    const dialog = screen.getByRole("dialog", { name: "Metrics" });
     expect(dialog.hasAttribute("open")).toBe(true);
+    expect(
+      within(dialog).getAllByRole("term").map((term) => term.textContent),
+    ).toEqual(["WPM", "Raw WPM", "Accuracy", "Consistency", "Paused", "AFK"]);
     fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
     expect(dialog.hasAttribute("open")).toBe(false);
   });

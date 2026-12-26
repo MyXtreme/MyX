@@ -1,36 +1,36 @@
 import { moments } from "@myx/utils";
-import { SPEED_METRICS, speedBetween } from "./speedFormulas";
+import { idleMsBetween, type IdleSegment } from "./idle";
 import type { SpeedSample } from "./samples";
+import { typedBetween, wordsPerMinute } from "./speedFormulas";
 
 // Intervals shorter than this say nothing about typing rhythm.
 const MIN_INTERVAL_MS = 500;
+// Nor does an interval that was almost all idle.
+const MIN_ACTIVE_MS = 250;
 
-export interface ConsistencyAnalysis {
-  score: number; // 0..100, 100 = perfectly steady
-  variance: number;
-  meanWpm: number; // mean of the momentary (per-tick) net speeds
-  peakWpm: number;
-  intervals: number; // how many momentary speeds were measured
-}
-
-/** How steady the momentary net speed stayed between samples. */
-export function analyzeConsistency(
+/**
+ * How even the typing was while typing, 0..100 (100 = perfectly steady):
+ * the spread of the raw speed from one sample to the next. Raw speed, so
+ * fixing a mistake doesn't lower it; idle time is left out, because pauses
+ * have their own figures. null when the run is too short to tell.
+ */
+export function consistencyOf(
   samples: readonly SpeedSample[],
-): ConsistencyAnalysis {
-  const momentary: number[] = [];
+  idle: readonly IdleSegment[],
+): number | null {
+  const speeds: number[] = [];
   for (let i = 1; i < samples.length; i++) {
     const from = samples[i - 1];
     const to = samples[i];
-    if (to.elapsedMs - from.elapsedMs < MIN_INTERVAL_MS) continue;
-    momentary.push(speedBetween(SPEED_METRICS.wpm, from, to));
+    const intervalMs = to.elapsedMs - from.elapsedMs;
+    if (intervalMs < MIN_INTERVAL_MS) continue;
+    const activeMs =
+      intervalMs - idleMsBetween(idle, from.elapsedMs, to.elapsedMs);
+    if (activeMs < MIN_ACTIVE_MS) continue;
+    speeds.push(wordsPerMinute(typedBetween(from, to), activeMs));
   }
 
-  const { count: intervals, mean: meanWpm, variance: spread } =
-    moments(momentary);
-  const variance = intervals > 1 ? spread : 0;
-  const peakWpm = momentary.reduce((peak, wpm) => Math.max(peak, wpm), 0);
-  const score =
-    meanWpm > 0 ? Math.max(0, 100 * (1 - Math.sqrt(variance) / meanWpm)) : 100;
-
-  return { score, variance, meanWpm, peakWpm, intervals };
+  const { count, mean, variance } = moments(speeds);
+  if (count < 2 || mean <= 0) return null;
+  return Math.max(0, 100 * (1 - Math.sqrt(variance) / mean));
 }

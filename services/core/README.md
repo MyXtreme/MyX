@@ -46,7 +46,9 @@ Module rules:
 
 ## Parity with the client
 
-`packages/typing-core/test/fixtures/*.session.json` are real recorded sessions with their expected `*.metrics.json`. `internal/typing` must reproduce every metrics file from its session file exactly, and its replay must rebuild `typed`, every timeline snapshot and the mistakes. Run them as table tests. When the TypeScript metrics change on purpose, the fixtures change in the same commit, and the Go port follows.
+`packages/typing-core/test/fixtures/*.session.json` are real recorded sessions with their expected `*.summary.json`. `internal/typing` must reproduce every summary from its session file exactly, and its replay must rebuild `typed`, every timeline snapshot and the mistakes. Run them as table tests. When the summary changes on purpose, the fixtures and the Go port change in the same commit.
+
+The details ("More") exist only here. Their expected values are in `internal/typing/metrics/testdata`; after an intended change, run `go test ./internal/typing/metrics -update` and review the diff.
 
 ## Storage roles
 

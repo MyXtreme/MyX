@@ -33,8 +33,7 @@ const VALUE_STEPS = [0, 1, 2, 3, 4, 5, 6].flatMap((power) =>
 
 const GROUP_RANK: Record<SpeedMetricGroup, number> = {
   primary: 0,
-  granular: 1,
-  momentary: 2,
+  momentary: 1,
 };
 const ACCURACY_RANK: Record<AccuracyMode, number> = {
   standard: 0,

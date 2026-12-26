@@ -1,7 +1,12 @@
-// Package metrics ports packages/typing-core/src/metrics: the authoritative
-// numbers the server stores for a run. Every result must equal the
-// TypeScript one exactly, bit for bit, so read "Float parity" below before
-// changing any arithmetic.
+// Package metrics computes the numbers the server stores for a run, in two
+// parts with different owners:
+//
+//   - The Summary is shared. The client shows its own at once
+//     (packages/typing-core/src/metrics) and the server recomputes it, so
+//     every value must equal the TypeScript one exactly, bit for bit. Read
+//     "Float parity" below before changing any of that arithmetic.
+//   - The Details exist only here. The client shows them once the server
+//     has answered, so they have no TypeScript version to match.
 //
 // # Float parity
 //
@@ -29,87 +34,14 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 )
 
-// SpeedUnit is what a speed counts per minute.
-type SpeedUnit int
-
-const (
-	StandardWord SpeedUnit = iota // characters / 5
-	RealWord                      // words actually completed in the text
-	Character                     // characters (CPM)
-	Keystroke                     // every physical key (KPM)
-)
-
 // AccuracyMode says which characters a speed counts (see speedFormulas.ts).
 type AccuracyMode int
 
 const (
-	Raw AccuracyMode = iota
-	Standard
-	Strict
+	Raw      AccuracyMode = iota // everything typed, mistakes included
+	Standard                     // the correct characters in the text
+	Strict                       // the text, minus every mistake ever made
 )
-
-type SpeedScope int
-
-const (
-	Cumulative SpeedScope = iota // from the start up to now
-	Rolling                      // over the last rollingWindowSec
-	Peak                         // the best burstWindowSec stretch so far
-)
-
-type SpeedMetricDef struct {
-	Name     string // the JSON key
-	Unit     SpeedUnit
-	Accuracy AccuracyMode
-	Scope    SpeedScope
-}
-
-// SpeedMetricID indexes the speed metrics. TS uses an object's keys
-// (SPEED_METRICS) as the list of metrics; Go uses an enum made with iota,
-// and arrays sized by it, so "every metric has a value" is checked by the
-// compiler.
-type SpeedMetricID int
-
-const (
-	WPM SpeedMetricID = iota
-	StrictWPM
-	RealWPM
-	StrictRealWPM
-	RawWPM
-	RealRawWPM
-	CPM
-	StrictCPM
-	RawCPM
-	KPM
-	RollingWPM
-	RollingRawWPM
-	BurstWPM
-	numSpeedMetrics
-)
-
-// SpeedMetricDefs is SPEED_METRICS, in the same (series key) order.
-var SpeedMetricDefs = [numSpeedMetrics]SpeedMetricDef{
-	WPM:           {"wpm", StandardWord, Standard, Cumulative},
-	StrictWPM:     {"strictWpm", StandardWord, Strict, Cumulative},
-	RealWPM:       {"realWpm", RealWord, Standard, Cumulative},
-	StrictRealWPM: {"strictRealWpm", RealWord, Strict, Cumulative},
-	RawWPM:        {"rawWpm", StandardWord, Raw, Cumulative},
-	RealRawWPM:    {"realRawWpm", RealWord, Raw, Cumulative},
-	CPM:           {"cpm", Character, Standard, Cumulative},
-	StrictCPM:     {"strictCpm", Character, Strict, Cumulative},
-	RawCPM:        {"rawCpm", Character, Raw, Cumulative},
-	KPM:           {"kpm", Keystroke, Raw, Cumulative},
-	RollingWPM:    {"rollingWpm", StandardWord, Standard, Rolling},
-	RollingRawWPM: {"rollingRawWpm", StandardWord, Raw, Rolling},
-	BurstWPM:      {"burstWpm", StandardWord, Raw, Peak},
-}
-
-type SpeedWindows struct {
-	RollingWindowSec float64 `json:"rollingWindowSec"`
-	BurstWindowSec   float64 `json:"burstWindowSec"`
-}
-
-// DefaultSpeedWindows is DEFAULT_SPEED_METRICS_CONFIG.windows.
-var DefaultSpeedWindows = SpeedWindows{RollingWindowSec: 5, BurstWindowSec: 3}
 
 // clamp is @myx/utils clamp: Math.min(Math.max(value, min), max).
 func clamp(value, lo, hi float64) float64 {
@@ -119,28 +51,20 @@ func clamp(value, lo, hi float64) float64 {
 func typedBetween(from, to SpeedSample) int { return to.TypedChars - from.TypedChars }
 func textBetween(from, to SpeedSample) int  { return to.TextChars - from.TextChars }
 
-// unitsBetween: raw speeds count what was typed; the others count the text.
-func unitsBetween(def SpeedMetricDef, from, to SpeedSample) float64 {
-	characters := textBetween(from, to)
-	if def.Accuracy == Raw {
-		characters = typedBetween(from, to)
+// wordsPerMinute ports wordsPerMinute: standard words (five characters) per
+// minute, 0 when no time passed.
+func wordsPerMinute(characters int, ms int64) float64 {
+	minutes := float64(ms) / 60000
+	if minutes <= 0 {
+		return 0
 	}
-	switch def.Unit {
-	case StandardWord:
-		// float64 first: int / int would truncate.
-		return float64(characters) / model.CharsPerWord
-	case RealWord:
-		return float64(to.Words - from.Words)
-	case Character:
-		return float64(characters)
-	default: // Keystroke
-		return float64(to.Keystrokes() - from.Keystrokes())
-	}
+	// float64 first: int / int would truncate.
+	return math.Max(0, float64(characters)/model.CharsPerWord) / minutes
 }
 
-// AccuracyBetween ports accuracyBetween: the 0..1 share of the counted
+// accuracyBetween ports accuracyBetween: the 0..1 share of the counted
 // characters that stand.
-func AccuracyBetween(mode AccuracyMode, from, to SpeedSample) float64 {
+func accuracyBetween(mode AccuracyMode, from, to SpeedSample) float64 {
 	if mode == Raw {
 		return 1
 	}
@@ -156,13 +80,12 @@ func AccuracyBetween(mode AccuracyMode, from, to SpeedSample) float64 {
 	return clamp(1-float64(max(penalty, 0))/float64(base), 0, 1)
 }
 
-// SpeedBetween ports speedBetween: units per minute between two samples,
-// scaled by the formula's accuracy.
-func SpeedBetween(def SpeedMetricDef, from, to SpeedSample) float64 {
-	minutes := float64(to.ElapsedMs-from.ElapsedMs) / 60000
-	if minutes <= 0 {
-		return 0
+// wpmBetween ports wpmBetween: raw counts what was typed, the others the
+// text.
+func wpmBetween(mode AccuracyMode, from, to SpeedSample) float64 {
+	characters := textBetween(from, to)
+	if mode == Raw {
+		characters = typedBetween(from, to)
 	}
-	units := math.Max(0, unitsBetween(def, from, to))
-	return (units / minutes) * AccuracyBetween(def.Accuracy, from, to)
+	return wordsPerMinute(characters, to.ElapsedMs-from.ElapsedMs) * accuracyBetween(mode, from, to)
 }

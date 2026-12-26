@@ -1,0 +1,12 @@
+{
+  "durationMs": 5000,
+  "strictWpm": 86.4,
+  "burstWpm": 96,
+  "strictAccuracy": 100,
+  "errors": 0,
+  "corrected": 0,
+  "uncorrected": 0,
+  "mistakesByType": {},
+  "backspaces": 0,
+  "pauseCount": 0
+}

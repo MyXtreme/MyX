@@ -1,175 +1,78 @@
 {
-  "sessionId": "00000000-0000-4000-8000-000000000001",
-  "startedAt": 1767225600000,
-  "endedAt": 1767225606300,
-  "mode": {
-    "duration": 30,
-    "wordRange": 25,
-    "completeOn": "textEnd",
-    "caretAnimation": false,
-    "difficulty": {
-      "punctuation": false,
-      "numbers": false,
-      "uppercase": false
-    }
-  },
-  "totals": {
-    "typedChars": 43,
-    "errorChars": 0,
-    "backspaces": 0,
-    "otherKeys": 0,
-    "textChars": 43,
-    "correctChars": 43
+  "summary": {
+    "wpm": 81.9047619047619,
+    "rawWpm": 81.9047619047619,
+    "accuracy": 100,
+    "consistency": 92.92893218813452,
+    "pausedPercent": 0,
+    "afkPercent": 0
   },
   "speed": {
     "visible": [
       "wpm",
       "rawWpm"
     ],
-    "windows": {
-      "rollingWindowSec": 5,
-      "burstWindowSec": 3
-    },
     "series": [
       {
         "t": 1,
         "wpm": 84,
-        "strictWpm": 84,
-        "realWpm": 60,
-        "strictRealWpm": 60,
         "rawWpm": 84,
-        "realRawWpm": 60,
-        "cpm": 420,
-        "strictCpm": 420,
-        "rawCpm": 420,
-        "kpm": 420,
+        "strictWpm": 84,
         "rollingWpm": 84,
-        "rollingRawWpm": 84,
         "burstWpm": 84
       },
       {
         "t": 2,
         "wpm": 84,
-        "strictWpm": 84,
-        "realWpm": 60,
-        "strictRealWpm": 60,
         "rawWpm": 84,
-        "realRawWpm": 60,
-        "cpm": 420,
-        "strictCpm": 420,
-        "rawCpm": 420,
-        "kpm": 420,
+        "strictWpm": 84,
         "rollingWpm": 84,
-        "rollingRawWpm": 84,
         "burstWpm": 84
       },
       {
         "t": 3,
         "wpm": 80,
-        "strictWpm": 80,
-        "realWpm": 80,
-        "strictRealWpm": 80,
         "rawWpm": 80,
-        "realRawWpm": 80,
-        "cpm": 400,
-        "strictCpm": 400,
-        "rawCpm": 400,
-        "kpm": 400,
+        "strictWpm": 80,
         "rollingWpm": 80,
-        "rollingRawWpm": 80,
         "burstWpm": 84
       },
       {
         "t": 4,
         "wpm": 81,
-        "strictWpm": 81,
-        "realWpm": 75,
-        "strictRealWpm": 75,
         "rawWpm": 81,
-        "realRawWpm": 75,
-        "cpm": 405,
-        "strictCpm": 405,
-        "rawCpm": 405,
-        "kpm": 405,
+        "strictWpm": 81,
         "rollingWpm": 81,
-        "rollingRawWpm": 81,
         "burstWpm": 84
       },
       {
         "t": 5,
         "wpm": 81.60000000000001,
-        "strictWpm": 81.60000000000001,
-        "realWpm": 72,
-        "strictRealWpm": 72,
         "rawWpm": 81.60000000000001,
-        "realRawWpm": 72,
-        "cpm": 408,
-        "strictCpm": 408,
-        "rawCpm": 408,
-        "kpm": 408,
+        "strictWpm": 81.60000000000001,
         "rollingWpm": 81.60000000000001,
-        "rollingRawWpm": 81.60000000000001,
         "burstWpm": 84
       },
       {
         "t": 6,
         "wpm": 80,
-        "strictWpm": 80,
-        "realWpm": 80,
-        "strictRealWpm": 80,
         "rawWpm": 80,
-        "realRawWpm": 80,
-        "cpm": 400,
-        "strictCpm": 400,
-        "rawCpm": 400,
-        "kpm": 400,
+        "strictWpm": 80,
         "rollingWpm": 79.2,
-        "rollingRawWpm": 79.2,
         "burstWpm": 84
       },
       {
         "t": 6.3,
         "wpm": 81.9047619047619,
-        "strictWpm": 81.9047619047619,
-        "realWpm": 85.71428571428572,
-        "strictRealWpm": 85.71428571428572,
         "rawWpm": 81.9047619047619,
-        "realRawWpm": 85.71428571428572,
-        "cpm": 409.5238095238095,
-        "strictCpm": 409.5238095238095,
-        "rawCpm": 409.5238095238095,
-        "kpm": 409.5238095238095,
+        "strictWpm": 81.9047619047619,
         "rollingWpm": 81.50943396226415,
-        "rollingRawWpm": 81.50943396226415,
         "burstWpm": 84
       }
-    ],
-    "summary": {
-      "wpm": 81.9047619047619,
-      "strictWpm": 81.9047619047619,
-      "realWpm": 85.71428571428572,
-      "strictRealWpm": 85.71428571428572,
-      "rawWpm": 81.9047619047619,
-      "realRawWpm": 85.71428571428572,
-      "cpm": 409.5238095238095,
-      "strictCpm": 409.5238095238095,
-      "rawCpm": 409.5238095238095,
-      "kpm": 409.5238095238095,
-      "rollingWpm": 81.50943396226415,
-      "rollingRawWpm": 81.50943396226415,
-      "burstWpm": 84
-    }
+    ]
   },
-  "accuracy": {
-    "standard": 100,
-    "strict": 100,
-    "errors": {
-      "total": 0,
-      "corrected": 0,
-      "uncorrected": 0,
-      "byType": {}
-    },
-    "mistakes": [],
+  "mistakes": {
+    "events": [],
     "breakdown": {
       "tallies": [],
       "totalUnits": 0,
@@ -872,33 +775,6 @@
         "text": "the quick brown fox jumps over the lazy dog"
       }
     ]
-  },
-  "consistency": {
-    "score": 92.92893218813452,
-    "variance": 32,
-    "meanWpm": 80,
-    "peakWpm": 84,
-    "intervals": 6
-  },
-  "engagement": {
-    "pauseMs": 0,
-    "afkMs": 0,
-    "pauseCount": 0,
-    "averagePauseMs": 0
-  },
-  "progress": {
-    "reason": "textEnd",
-    "completed": true,
-    "durationMs": 6300,
-    "typedChars": 43,
-    "completion": 1
-  },
-  "derived": {
-    "uncorrectedCostWpm": 0,
-    "correctedCostWpm": 0,
-    "correctionRate": 0,
-    "keystrokeEfficiency": 1,
-    "activeShare": 1
   },
   "timeline": {
     "slices": [

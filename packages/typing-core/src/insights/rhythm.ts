@@ -1,6 +1,6 @@
 import { moments } from "@myx/utils";
 import { CHARS_PER_WORD, RHYTHM_THRESHOLDS } from "../defaults";
-import type { PauseSegment } from "../model/session";
+import type { IdleSegment } from "../metrics/idle";
 import type { TimelineIndex, TimelineSlice } from "./timeline";
 
 /** Domain order: shares and the stacked bar follow it. */
@@ -147,7 +147,7 @@ function charRangeOf(
 
 /** Splits the run into steady / trend / erratic / idle stretches. */
 export function analyzeRhythm(
-  pauses: readonly PauseSegment[],
+  idle: readonly IdleSegment[],
   timeline: TimelineIndex,
 ): RhythmAnalysis {
   const { slices } = timeline;
@@ -165,11 +165,11 @@ export function analyzeRhythm(
   }));
   const totalMs = slices[slices.length - 1].endMs;
 
-  // Pauses the observer measured are the truth about idleness.
-  for (const pause of pauses) {
-    const start = Math.max(0, pause.startElapsedMs);
-    const end = Math.min(totalMs, pause.endElapsedMs ?? totalMs);
-    if (end > start) pieces = paint(pieces, start, end, pause.type);
+  // The gaps between keys are the truth about idleness; the summary's pause
+  // figures read the same ones.
+  for (const { type, startMs, endMs } of idle) {
+    const end = Math.min(totalMs, endMs);
+    if (end > startMs) pieces = paint(pieces, startMs, end, type);
   }
 
   pieces = foldFragments(mergeNeighbours(pieces));

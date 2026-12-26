@@ -12,9 +12,6 @@ func TestLengthsCountUTF16Units(t *testing.T) {
 		{"😀", 2}, // 4 bytes in Go, 2 units (a surrogate pair) in JS
 	}
 	for _, tt := range tests {
-		if got := Len(tt.in); got != tt.want {
-			t.Errorf("Len(%q) = %d, want %d", tt.in, got, tt.want)
-		}
 		if got := len(From(tt.in)); got != tt.want {
 			t.Errorf("len(From(%q)) = %d, want %d", tt.in, got, tt.want)
 		}
