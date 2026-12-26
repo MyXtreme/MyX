@@ -1,7 +1,8 @@
 /* MyX design tokens shared by every app: type, spacing, corners, chrome
    sizes. Colours are in themes.css; app-specific tokens stay in the app. */
 :root {
-  font-family: "Geist Mono", "IBM Plex Mono", "Roboto Mono", monospace;
+  font-family:
+    "Geist Mono Variable", "Geist Mono", "IBM Plex Mono", "Roboto Mono", monospace;
   font-size: 16px;
 
   --nav-height: 80px;

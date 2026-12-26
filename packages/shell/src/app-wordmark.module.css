@@ -1,0 +1,28 @@
+.wordmark {
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* The mark's body (60 of its 80 units) is as tall as Geist Mono's capitals
+   (0.71em), and it stands on the text baseline. */
+.mark {
+  display: inline-block;
+  max-width: none;
+  height: calc(0.71em * 80 / 60);
+  width: calc(0.71em * 82 / 60);
+  overflow: visible;
+  vertical-align: baseline;
+}
+
+.in {
+  fill: var(--logo-in);
+}
+
+.out {
+  fill: var(--logo-out);
+}
+
+.crossing {
+  fill: var(--logo-crossing);
+}

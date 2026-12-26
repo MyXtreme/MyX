@@ -1,40 +1,102 @@
-# MyX
+<div align="center">
 
-A family of focused skill apps that share one look, one shell and one set
-of building blocks. **MyXtype** (typing) is the first; MyXread and MyXevoke follow.
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="brand/logo/myx-dark.svg">
+  <img src="brand/logo/myx.svg" alt="MyX" width="220">
+</picture>
 
-## Workspace
+**From my ex to my x.**
 
-| Path                   | Package                               | What it is                                                                 |
-| ---------------------- | ------------------------------------- | -------------------------------------------------------------------------- |
-| `apps/myxtype`         | `@myx/myxtype`                        | The typing app (Vite + React + Redux Toolkit)                              |
-| `packages/typing-core` | `@myx/typing-core`                    | Typing domain: session model, recording, metrics, insights. Framework-free |
-| `packages/ui`          | `@myx/ui`                             | Presentational components, design tokens and themes                        |
-| `packages/hooks`       | `@myx/hooks`                          | Generic React hooks                                                        |
-| `packages/input`       | `@myx/input`                          | Keyboard input manager                                                     |
-| `packages/shell`       | `@myx/shell`                          | The MyX frame, layout and preferences state, store parts                   |
-| `packages/utils`       | `@myx/utils`                          | Pure helpers                                                               |
-| `tooling/*`            | `@myx/tsconfig`, `@myx/eslint-config` | Shared configs                                                             |
-| `services/core`        | —                                     | Go core API, worker and realtime server (planned; see `docs/BACKEND.md`)   |
+![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?logo=typescript&logoColor=white)
+![React](https://img.shields.io/badge/React-20232A?logo=react&logoColor=61DAFB)
+![Redux Toolkit](https://img.shields.io/badge/Redux_Toolkit-764ABC?logo=redux&logoColor=white)
+![Vite](https://img.shields.io/badge/Vite-646CFF?logo=vite&logoColor=white)
+![Vitest](https://img.shields.io/badge/Vitest-6E9F18?logo=vitest&logoColor=white)
+![Go](https://img.shields.io/badge/Go-00ADD8?logo=go&logoColor=white)
+![PostgreSQL](https://img.shields.io/badge/PostgreSQL-4169E1?logo=postgresql&logoColor=white)
+![Docker](https://img.shields.io/badge/Docker-2496ED?logo=docker&logoColor=white)
+![pnpm](https://img.shields.io/badge/pnpm-F69220?logo=pnpm&logoColor=white)
+![Turborepo](https://img.shields.io/badge/Turborepo-EF4444?logo=turborepo&logoColor=white)
 
-Packages are consumed as TypeScript source; there is no package build step.
+</div>
+
+## About
+
+MyX is a family of apps for training everyday skills: typing, reading and memory. Each skill gets its own app, and all of them share one design and one codebase.
+
+| App          | Skill   | Status         |
+| ------------ | ------- | -------------- |
+| **MyXtype**  | Typing  | In development |
+| **MyXread**  | Reading | Planned        |
+| **MyXevoke** | Memory  | Planned        |
+
+MyXtype is a typing test that shows where you lost speed and which mistakes you made, along with your final score.
 
 ## Getting started
 
-Requires Node 22+ and pnpm 10 (`npm i -g pnpm` or `corepack enable`).
+You need [Node.js](https://nodejs.org) 22+ and [pnpm](https://pnpm.io) 10.
 
 ```sh
+git clone https://github.com/MyXtreme/MyX.git
+cd MyX
 pnpm install
-pnpm dev      # MyXtype dev server
-pnpm check    # typecheck, lint, test and build everything
+pnpm dev
 ```
 
-## Architecture in one paragraph
+Open http://localhost:5173 and start typing.
 
-Components only render. Each one gets its values and callbacks from a single
-view hook. The hook orchestrates: it reads Redux state through selectors,
-uses generic hooks, and calls pure helpers that each do one job. Domain
-calculations live in `@myx/typing-core`, whose `metrics/` part (the run
-summary) is the one the API recomputes on the server. See `docs/CLAUDE.md` for
-the rules, `docs/Project_Vision.md` for the product direction and
-`docs/BACKEND.md` for the backend architecture and roadmap.
+1. Pick a length: 15, 30 or 60 seconds, or 25, 50 or 100 words. You can add punctuation, numbers and uppercase.
+2. Type the text. The test starts on your first letter.
+3. Read the result. **WPM** opens the speed graph, and **ACC** opens the text with your mistakes marked and a replay.
+4. Retry the same text or go to the next one.
+
+### Running the API
+
+The app does not need the API yet. To run it, you also need [Go](https://go.dev) 1.27+ and [Docker](https://www.docker.com).
+
+```sh
+docker compose -f deploy/docker-compose.yml up -d   # PostgreSQL
+cd services/core
+go run ./cmd/api                                    # http://localhost:8080/healthz
+```
+
+Set `PORT` or `DATABASE_URL` to change the defaults.
+
+### Checking your changes
+
+```sh
+pnpm check   # typecheck, lint, test and build (needs Go)
+```
+
+## How it works
+
+1. **Record.** While you type, the app records every key press and its timing as a session.
+2. **Analyse.** `typing-core` turns the session into a summary (speed, accuracy, consistency, pauses), the graph and the replay, all in the browser.
+3. **Verify** (in progress). The Go service will replay the same session and recalculate the summary, so saved results can be trusted. The calculation is written and tested against the same sample sessions as the browser version. Accounts, uploads and history come next.
+
+## Project structure
+
+```
+apps/
+  myxtype/        the typing app
+packages/
+  typing-core/    session recording, metrics and analysis (no React)
+  shell/          shared frame: navigation, settings, themes, store setup
+  ui/             shared components and design tokens
+  hooks/          shared React hooks
+  input/          keyboard input
+  utils/          small pure helpers
+services/
+  core/           Go API
+deploy/           Docker Compose for local development
+tooling/          shared TypeScript and ESLint configs
+brand/            logos, icons and Iks the cuttlefish
+docs/             design documents
+```
+
+## Documentation
+
+- [Project vision](docs/Project_Vision.md): what MyX is for and where it is going
+- [Development rules](docs/CLAUDE.md): architecture and code conventions
+- [Backend](docs/BACKEND.md): server design, database and roadmap
+- [Data flow](docs/DATA_FLOW.md): how data moves between the app and the API
