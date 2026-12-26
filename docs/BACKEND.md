@@ -274,10 +274,16 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 
 - Build:
   - `internal/typing`: the Go port of `core/metrics/` and `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`), plus the `core/text/` helpers they call.
+  - `recording.Verify`: replays the key log and checks it against the rest of the upload (DATA_FLOW §9.3 stage 5).
   - Table tests over the golden fixtures in `packages/typing-core/test/fixtures`.
-  - Client, in its own commit: `recordVersion` in the `TypingSession` header (DATA_FLOW §17).
-- Done when: every `*.session.json` reproduces its `*.metrics.json` exactly, and replay rebuilds `typed`, every snapshot and the mistakes.
-- Learn: deterministic code. Watch rounding: `keyCapture.ts` and `timeline.ts` use `Math.round`, and JS `Math.round(-0.5)` gives `-0` where Go `math.Round(-0.5)` gives `-1`.
+  - Client, in its own commit: `recordVersion` in the `TypingSession` header, and every key logged in `keyEvent` (DATA_FLOW §17).
+- Done when: `go test ./internal/typing/...` passes. That is, every `*.session.json` reproduces its `*.summary.json` exactly, and replay rebuilds the key events, `typed`, every snapshot and the mistakes.
+- Learn: deterministic code. The traps:
+  - JS indexes strings in UTF-16 units and Go in bytes; the port indexes `jsstr.String`.
+  - JS `\s` and Go `unicode.IsSpace` are different sets; use `jsstr.IsSpace`.
+  - Go `int / int` truncates; JS doesn't.
+  - On arm64 Go may fuse `x*y+z` into one rounding; write `float64(x*y)+z` (see the `metrics` package doc).
+  - Rounding is not a trap here: the client rounds times before upload and the server never rounds.
 
 **Phase 2: identity**
 
@@ -301,6 +307,7 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
   - The `typing` schema: `sessions`, `session_raw`, `personal_bests`.
   - `POST /v1/typing/sessions`: DATA_FLOW §9.3 stages 1–5 and 7–9, a first stage 6 with 2–3 simple rules, and idempotency.
   - Client: the submission slice and outbox (DATA_FLOW §9.1).
+  - Client: the server's summary replaces the local one, with a "verified" tag, and "More" shows the details (DATA_FLOW §9.4).
   - History with keyset pagination, and the past-run card.
 - Done when:
   - a run gets the "verified" badge;

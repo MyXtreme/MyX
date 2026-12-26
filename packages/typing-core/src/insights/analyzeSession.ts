@@ -1,21 +1,7 @@
-import type { TypingConfiguration } from "../model/config";
-import type { Mistake, TypingCounters } from "../model/session";
-import type { AccuracyMetrics } from "../metrics/accuracy";
-import {
-  computeMetrics,
-  type MetricsComputation,
-  type TypingMetrics,
-} from "../metrics/computeMetrics";
-import type { ConsistencyAnalysis } from "../metrics/consistency";
-import type { DerivedMetrics } from "../metrics/derived";
-import type { EngagementAnalysis } from "../metrics/engagement";
-import type { ProgressAnalysis } from "../metrics/progress";
-import type { SpeedPoint, SpeedValues } from "../metrics/speed";
-import type {
-  ActiveSpeedMetrics,
-  ResultsConfiguration,
-  SpeedWindows,
-} from "../metrics/speedFormulas";
+import type { Mistake } from "../model/session";
+import { idleSegments } from "../metrics/idle";
+import { finalSample, toSamples } from "../metrics/samples";
+import { computeSummary, type RunSummary } from "../metrics/summary";
 import type { FinishedSession } from "../metrics/validateSession";
 import { describeCharacters, type CharState } from "./characterStates";
 import {
@@ -24,144 +10,70 @@ import {
 } from "./mistakeBreakdown";
 import { analyzeReplay, type ReplayAnalysis } from "./replay";
 import { analyzeRhythm, type RhythmAnalysis } from "./rhythm";
+import {
+  buildSpeedSeries,
+  type ActiveSpeedMetrics,
+  type ResultsConfiguration,
+  type SpeedPoint,
+} from "./speedSeries";
 import { buildTimelineIndex, type TimelineIndex } from "./timeline";
+import { detectTranspositions } from "./transpositions";
 
-export interface SpeedAnalysis {
-  visible: ActiveSpeedMetrics; // the user's chosen 1-3 metrics: where the graph starts
-  windows: SpeedWindows;
-  series: SpeedPoint[]; // every metric at every sample, for charts
-  summary: SpeedValues; // every metric at the end, for tabs, derived figures and storage
+export interface SpeedInsight {
+  visible: ActiveSpeedMetrics; // the user's chosen 1-3 lines
+  series: SpeedPoint[]; // every line at every sample
 }
 
-export interface AccuracyAnalysis extends AccuracyMetrics {
+export interface MistakeInsight {
   /** Every mistake in time order, with transpositions recognised. */
-  mistakes: Mistake[];
+  events: Mistake[];
   breakdown: MistakeBreakdown;
   characterStates: CharState[];
   /** Tests that end on the text show what was never reached. */
   showUntypedCharacters: boolean;
 }
 
-/** Client-side view data: never stored, never sent. */
-export interface SessionInsights {
-  breakdown: MistakeBreakdown;
-  characterStates: CharState[];
-  showUntypedCharacters: boolean;
-  replay: ReplayAnalysis;
-  timeline: TimelineIndex;
-  rhythm: RhythmAnalysis;
-}
-
-/** Everything the result card shows: the metrics plus the view insights. */
+/**
+ * Everything the result card shows. Only `summary` is authoritative (the API
+ * recomputes it); the rest is view data, never stored and never sent.
+ */
 export interface TypingAnalysis {
-  sessionId: string;
-  startedAt: number;
-  endedAt: number;
-  mode: TypingConfiguration;
-  totals: TypingCounters;
-
-  speed: SpeedAnalysis;
-  accuracy: AccuracyAnalysis;
+  summary: RunSummary;
+  speed: SpeedInsight;
+  mistakes: MistakeInsight;
   replay: ReplayAnalysis;
-  consistency: ConsistencyAnalysis;
-  engagement: EngagementAnalysis;
-  progress: ProgressAnalysis;
-
-  derived: DerivedMetrics;
-
-  // View data for the result card, never persisted.
   timeline: TimelineIndex;
   rhythm: RhythmAnalysis;
 }
 
-/** Orchestrates the view data, reusing what the metrics already computed. */
-export function buildInsights(
+/** The result card's view of a run: its summary plus the view insights. */
+export function analyzeSession(
   session: FinishedSession,
-  computed: MetricsComputation,
-): SessionInsights {
+  config: ResultsConfiguration,
+): TypingAnalysis {
   const { header, body } = session;
-  const { mistakes, speed } = computed;
-
+  const samples = toSamples(session);
+  const idle = idleSegments(body.keyEvent, finalSample(samples).elapsedMs);
+  const mistakes = detectTranspositions(body.mistakeEvent);
+  const series = buildSpeedSeries(samples, config.speed.windows);
   const timeline = buildTimelineIndex(
-    speed.series.map((point) => point.t),
+    series.map((point) => point.t),
     body.keyEvent,
     mistakes,
     body.text.length,
   );
 
   return {
-    breakdown: buildMistakeBreakdown(mistakes),
-    characterStates: body.text
-      ? describeCharacters(body.text, body.typed, mistakes)
-      : [],
-    showUntypedCharacters: header.configuration.completeOn === "textEnd",
+    summary: computeSummary(samples, idle),
+    speed: { visible: config.speed.visible, series },
+    mistakes: {
+      events: mistakes,
+      breakdown: buildMistakeBreakdown(mistakes),
+      characterStates: describeCharacters(body.text, body.typed, mistakes),
+      showUntypedCharacters: header.configuration.completeOn === "textEnd",
+    },
     replay: analyzeReplay(session),
     timeline,
-    rhythm: analyzeRhythm(body.pauseEvent, timeline),
+    rhythm: analyzeRhythm(idle, timeline),
   };
 }
-
-/** Assembles the result card's view of a run from metrics and insights. */
-export function analyzeSession(
-  session: FinishedSession,
-  config: ResultsConfiguration,
-): TypingAnalysis {
-  const computed = computeMetrics(session, config.speed.windows);
-  const insights = buildInsights(session, computed);
-  return composeAnalysis(computed, insights, config.speed.visible);
-}
-
-function composeAnalysis(
-  { metrics, speed, mistakes }: MetricsComputation,
-  insights: SessionInsights,
-  visible: ActiveSpeedMetrics,
-): TypingAnalysis {
-  return {
-    sessionId: metrics.sessionId,
-    startedAt: metrics.startedAt,
-    endedAt: metrics.endedAt,
-    mode: metrics.mode,
-    totals: metrics.totals,
-    speed: {
-      visible,
-      windows: metrics.speed.windows,
-      series: speed.series,
-      summary: speed.summary,
-    },
-    accuracy: {
-      ...metrics.accuracy,
-      mistakes,
-      breakdown: insights.breakdown,
-      characterStates: insights.characterStates,
-      showUntypedCharacters: insights.showUntypedCharacters,
-    },
-    replay: insights.replay,
-
-    consistency: metrics.consistency,
-    engagement: metrics.engagement,
-    progress: metrics.progress,
-    derived: metrics.derived,
-    timeline: insights.timeline,
-    rhythm: insights.rhythm,
-  };
-}
-
-/** The stored record, from a full analysis (no recomputation). */
-export const metricsOf = (analysis: TypingAnalysis): TypingMetrics => ({
-  schemaVersion: 1,
-  sessionId: analysis.sessionId,
-  startedAt: analysis.startedAt,
-  endedAt: analysis.endedAt,
-  mode: analysis.mode,
-  totals: analysis.totals,
-  speed: { windows: analysis.speed.windows, summary: analysis.speed.summary },
-  accuracy: {
-    standard: analysis.accuracy.standard,
-    strict: analysis.accuracy.strict,
-    errors: analysis.accuracy.errors,
-  },
-  consistency: analysis.consistency,
-  engagement: analysis.engagement,
-  progress: analysis.progress,
-  derived: analysis.derived,
-});

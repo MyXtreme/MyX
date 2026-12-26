@@ -13,6 +13,7 @@ import { selectSettingsOpen } from "@myx/shell";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
 import { selectTypingConfig } from "../preferences/typingPrefsSlice";
 import {
+  selectActivity,
   selectStatus,
   sessionFinished,
   sessionStarted,
@@ -31,15 +32,24 @@ export function useTypingEngine() {
   const dispatch = useAppDispatch();
   const status = useAppSelector(selectStatus);
   const config = useAppSelector(selectTypingConfig);
+  const activity = useAppSelector(selectActivity);
   const settingsOpen = useAppSelector(selectSettingsOpen);
   const text = useSessionText();
   const [typedText, setTypedText] = useState("");
   const recorder = useSessionRecorder(config);
   const finishing = useRef(false);
-  const latest = useLatestRef({ status, config, text, typedText, settingsOpen });
+  const latest = useLatestRef({
+    status,
+    config,
+    activity,
+    text,
+    typedText,
+    settingsOpen,
+  });
 
   const start = useCallback(() => {
-    recorder.start(latest.current.config);
+    const { config, activity } = latest.current;
+    recorder.start(config, activity);
     finishing.current = false;
     dispatch(sessionStarted());
   }, [recorder, latest, dispatch]);
@@ -66,7 +76,9 @@ export function useTypingEngine() {
       elapsedMs: recorder.elapsedMs(),
     });
     if (intent === "ignore") return;
-    if (intent === "otherKey") return recorder.countOtherKey();
+    if (intent === "otherKey") {
+      return recorder.countOtherKey(input.key, typedText.length);
+    }
     if (intent === "timeUp") return finish("timeEnd");
 
     const wordKey = resolveWordKey(text, typedText, input.key);

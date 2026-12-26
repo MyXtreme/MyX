@@ -1,5 +1,7 @@
 {
   "header": {
+    "recordVersion": 1,
+    "activity": "measure",
     "id": "00000000-0000-4000-8000-000000000001",
     "startTimestamp": 1767225600000,
     "endTimestamp": 1767225606300,
@@ -221,6 +223,15 @@
         "textIndex": 9,
         "action": "insert",
         "correct": true
+      },
+      {
+        "timestamp": 1767225601350,
+        "elapsedMs": 1350,
+        "key": " ",
+        "cursorIndex": 9,
+        "textIndex": -1,
+        "action": "ignore",
+        "correct": null
       },
       {
         "timestamp": 1767225601500,

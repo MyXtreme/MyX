@@ -14,7 +14,7 @@ export function useResultCard(results: TypingAnalysis) {
   const docked = useMediaQuery(SIDEBAR_DOCKED);
   const [metricsOpen, setMetricsOpen] = useState(false);
 
-  const { characterStates, showUntypedCharacters, breakdown } = results.accuracy;
+  const { characterStates, showUntypedCharacters, breakdown } = results.mistakes;
   const states = useMemo(
     () => visibleCharStates(characterStates, showUntypedCharacters),
     [characterStates, showUntypedCharacters],

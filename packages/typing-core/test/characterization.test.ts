@@ -6,8 +6,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   DEFAULT_RESULTS_CONFIGURATION,
   analyzeSession,
-  computeMetrics,
-  metricsOf,
   validateSession,
 } from "../src";
 import { runScenario, typeOut, type Scenario } from "./sessionDriver";
@@ -72,6 +70,22 @@ const scenarios: Scenario[] = [
     ],
   },
   {
+    // Every key that leaves the input alone is still logged: a shortcut,
+    // extras past the cap (blocked) and a backspace at a locked word.
+    name: "blocked-extras-and-shortcuts",
+    text: TEXT,
+    completeOn: "textEnd",
+    keys: [
+      ...typeOut("the "),
+      { gap: 150, key: "ArrowLeft", shortcut: true },
+      ...typeOut("quick" + "x".repeat(12), 80),
+      ...Array.from({ length: 10 }, () => ({ gap: 120, key: "Backspace" })),
+      ...typeOut(" "),
+      { gap: 150, key: "Backspace" },
+      ...typeOut("brown fox jumps over the lazy dog"),
+    ],
+  },
+  {
     name: "pause-and-afk",
     text: TEXT,
     completeOn: "textEnd",
@@ -119,18 +133,13 @@ describe("analysis pipeline (golden)", () => {
         check.session,
         DEFAULT_RESULTS_CONFIGURATION,
       );
-      const metrics = metricsOf(analysis);
-      // The authoritative path must agree with the view path exactly.
-      expect(
-        computeMetrics(check.session, DEFAULT_RESULTS_CONFIGURATION.speed.windows)
-          .metrics,
-      ).toEqual(metrics);
 
       await expect(JSON.stringify(session, null, 2)).toMatchFileSnapshot(
         `./fixtures/${name}.session.json`,
       );
-      await expect(JSON.stringify(metrics, null, 2)).toMatchFileSnapshot(
-        `./fixtures/${name}.metrics.json`,
+      // The Go port must reproduce this file exactly from the session.
+      await expect(JSON.stringify(analysis.summary, null, 2)).toMatchFileSnapshot(
+        `./fixtures/${name}.summary.json`,
       );
       await expect(JSON.stringify(analysis, null, 2)).toMatchFileSnapshot(
         `./fixtures/${name}.analysis.json`,

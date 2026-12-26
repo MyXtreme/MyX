@@ -17,6 +17,8 @@ export interface ScriptedKey {
   /** Milliseconds after the previous key (the first key starts the run). */
   gap: number;
   key: string;
+  /** A modifier combination or named key: counted, never typed. */
+  shortcut?: boolean;
 }
 
 export interface Scenario {
@@ -47,7 +49,7 @@ export function runScenario(scenario: Scenario): TypingSession {
     finished = recorder.stop(reason, text, typed);
   };
 
-  for (const [index, { gap, key }] of scenario.keys.entries()) {
+  for (const [index, { gap, key, shortcut }] of scenario.keys.entries()) {
     if (index > 0) vi.advanceTimersByTime(gap);
     if (finished) break;
     if (
@@ -60,6 +62,10 @@ export function runScenario(scenario: Scenario): TypingSession {
     }
 
     const cursor = typed.length;
+    if (shortcut) {
+      recorder.countOtherKey(key, cursor);
+      continue;
+    }
     const wordKey = resolveWordKey(text, typed, key);
     if (!recorder.recording) {
       if (wordKey.kind !== "letter" && wordKey.kind !== "extra") continue;

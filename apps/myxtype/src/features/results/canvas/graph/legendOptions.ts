@@ -23,10 +23,9 @@ export interface LegendOptionGroup {
 
 const GROUP_LABELS: Record<SpeedMetricGroup, string> = {
   primary: "Primary",
-  granular: "Granular",
   momentary: "Momentary",
 };
-const GROUPS: SpeedMetricGroup[] = ["primary", "granular", "momentary"];
+const GROUPS: SpeedMetricGroup[] = ["primary", "momentary"];
 
 /**
  * The metrics a legend slot can switch to, grouped, with the ones plotted

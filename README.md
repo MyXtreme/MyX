@@ -34,7 +34,7 @@ pnpm check    # typecheck, lint, test and build everything
 Components only render. Each one gets its values and callbacks from a single
 view hook. The hook orchestrates: it reads Redux state through selectors,
 uses generic hooks, and calls pure helpers that each do one job. Domain
-calculations live in `@myx/typing-core`, whose `metrics/` part is the one
-the API will recompute on the server. See `docs/CLAUDE.md` for the rules,
-`docs/Project_Vision.md` for the product direction and `docs/BACKEND.md`
-for the backend architecture and roadmap.
+calculations live in `@myx/typing-core`, whose `metrics/` part (the run
+summary) is the one the API recomputes on the server. See `docs/CLAUDE.md` for
+the rules, `docs/Project_Vision.md` for the product direction and
+`docs/BACKEND.md` for the backend architecture and roadmap.

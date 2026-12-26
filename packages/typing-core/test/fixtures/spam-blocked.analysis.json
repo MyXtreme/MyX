@@ -1,163 +1,70 @@
 {
-  "sessionId": "00000000-0000-4000-8000-000000000001",
-  "startedAt": 1767225600000,
-  "endedAt": 1767225605880,
-  "mode": {
-    "duration": 30,
-    "wordRange": 25,
-    "completeOn": "textEnd",
-    "caretAnimation": false,
-    "difficulty": {
-      "punctuation": false,
-      "numbers": false,
-      "uppercase": false
-    }
-  },
-  "totals": {
-    "typedChars": 41,
-    "errorChars": 8,
-    "backspaces": 5,
-    "otherKeys": 0,
-    "textChars": 33,
-    "correctChars": 33
+  "summary": {
+    "wpm": 67.3469387755102,
+    "rawWpm": 83.67346938775509,
+    "accuracy": 100,
+    "consistency": 70.11679951749639,
+    "pausedPercent": 0,
+    "afkPercent": 0
   },
   "speed": {
     "visible": [
       "wpm",
       "rawWpm"
     ],
-    "windows": {
-      "rollingWindowSec": 5,
-      "burstWindowSec": 3
-    },
     "series": [
       {
         "t": 1,
         "wpm": 36,
-        "strictWpm": 22.909090909090907,
-        "realWpm": 25.714285714285715,
-        "strictRealWpm": 16.363636363636363,
         "rawWpm": 132,
-        "realRawWpm": 60,
-        "cpm": 180,
-        "strictCpm": 114.54545454545453,
-        "rawCpm": 660,
-        "kpm": 720,
+        "strictWpm": 22.909090909090907,
         "rollingWpm": 36,
-        "rollingRawWpm": 132,
         "burstWpm": 132
       },
       {
         "t": 2,
         "wpm": 42,
-        "strictWpm": 19.6,
-        "realWpm": 30,
-        "strictRealWpm": 14,
         "rawWpm": 90,
-        "realRawWpm": 30,
-        "cpm": 210,
-        "strictCpm": 98,
-        "rawCpm": 450,
-        "kpm": 600,
+        "strictWpm": 19.6,
         "rollingWpm": 42,
-        "rollingRawWpm": 90,
         "burstWpm": 132
       },
       {
         "t": 3,
         "wpm": 52,
-        "strictWpm": 32.19047619047619,
-        "realWpm": 20,
-        "strictRealWpm": 12.380952380952381,
         "rawWpm": 84,
-        "realRawWpm": 20,
-        "cpm": 260,
-        "strictCpm": 160.95238095238096,
-        "rawCpm": 420,
-        "kpm": 520,
+        "strictWpm": 32.19047619047619,
         "rollingWpm": 52,
-        "rollingRawWpm": 84,
         "burstWpm": 132
       },
       {
         "t": 4,
         "wpm": 60,
-        "strictWpm": 42.85714285714286,
-        "realWpm": 30,
-        "strictRealWpm": 21.42857142857143,
         "rawWpm": 84,
-        "realRawWpm": 30,
-        "cpm": 300,
-        "strictCpm": 214.28571428571428,
-        "rawCpm": 420,
-        "kpm": 495,
+        "strictWpm": 42.85714285714286,
         "rollingWpm": 60,
-        "rollingRawWpm": 84,
         "burstWpm": 132
       },
       {
         "t": 5,
         "wpm": 64.80000000000001,
-        "strictWpm": 49.98857142857144,
-        "realWpm": 24,
-        "strictRealWpm": 18.514285714285716,
         "rawWpm": 84,
-        "realRawWpm": 24,
-        "cpm": 324,
-        "strictCpm": 249.94285714285715,
-        "rawCpm": 420,
-        "kpm": 480,
+        "strictWpm": 49.98857142857144,
         "rollingWpm": 64.80000000000001,
-        "rollingRawWpm": 84,
         "burstWpm": 132
       },
       {
         "t": 5.88,
         "wpm": 67.3469387755102,
-        "strictWpm": 54.20607267297162,
-        "realWpm": 40.816326530612244,
-        "strictRealWpm": 32.852165256346446,
         "rawWpm": 83.67346938775509,
-        "realRawWpm": 40.816326530612244,
-        "cpm": 336.734693877551,
-        "strictCpm": 271.03036336485815,
-        "rawCpm": 418.3673469387755,
-        "kpm": 469.3877551020408,
+        "strictWpm": 54.20607267297162,
         "rollingWpm": 63.934426229508205,
-        "rollingRawWpm": 73.77049180327869,
         "burstWpm": 132
       }
-    ],
-    "summary": {
-      "wpm": 67.3469387755102,
-      "strictWpm": 54.20607267297162,
-      "realWpm": 40.816326530612244,
-      "strictRealWpm": 32.852165256346446,
-      "rawWpm": 83.67346938775509,
-      "realRawWpm": 40.816326530612244,
-      "cpm": 336.734693877551,
-      "strictCpm": 271.03036336485815,
-      "rawCpm": 418.3673469387755,
-      "kpm": 469.3877551020408,
-      "rollingWpm": 63.934426229508205,
-      "rollingRawWpm": 73.77049180327869,
-      "burstWpm": 132
-    }
+    ]
   },
-  "accuracy": {
-    "standard": 100,
-    "strict": 80.48780487804879,
-    "errors": {
-      "total": 8,
-      "corrected": 8,
-      "uncorrected": 0,
-      "byType": {
-        "incorrect": 1,
-        "repeated": 4,
-        "spam": 3
-      }
-    },
-    "mistakes": [
+  "mistakes": {
+    "events": [
       {
         "elapsedMs": 360,
         "index": 3,
@@ -856,33 +763,6 @@
         "text": "a misunderstanding happened today"
       }
     ]
-  },
-  "consistency": {
-    "score": 47.207656531918616,
-    "variance": 991.2066115702482,
-    "meanWpm": 59.63636363636363,
-    "peakWpm": 84,
-    "intervals": 6
-  },
-  "engagement": {
-    "pauseMs": 0,
-    "afkMs": 0,
-    "pauseCount": 0,
-    "averagePauseMs": 0
-  },
-  "progress": {
-    "reason": "textEnd",
-    "completed": true,
-    "durationMs": 5880,
-    "typedChars": 33,
-    "completion": 1
-  },
-  "derived": {
-    "uncorrectedCostWpm": 16.326530612244895,
-    "correctedCostWpm": 13.140866102538574,
-    "correctionRate": 0.12195121951219512,
-    "keystrokeEfficiency": 0.8913043478260869,
-    "activeShare": 1
   },
   "timeline": {
     "slices": [

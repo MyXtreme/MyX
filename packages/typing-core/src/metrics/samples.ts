@@ -1,11 +1,9 @@
 import { PERFORMANCE_THRESHOLDS } from "../defaults";
 import type { TypingCounters, TypingSession } from "../model/session";
-import { countWordsCompleted, findWordEnds } from "../text/wordBoundaries";
 
-/** Counters at a moment, plus the words completed so far. */
+/** The counters at a moment. */
 export interface SpeedSample extends TypingCounters {
   elapsedMs: number;
-  words: number;
 }
 
 export const ORIGIN_SAMPLE: SpeedSample = {
@@ -16,7 +14,6 @@ export const ORIGIN_SAMPLE: SpeedSample = {
   otherKeys: 0,
   textChars: 0,
   correctChars: 0,
-  words: 0,
 };
 
 /**
@@ -25,8 +22,7 @@ export const ORIGIN_SAMPLE: SpeedSample = {
  * time-end test never runs past its duration.
  */
 export function toSamples(session: TypingSession): SpeedSample[] {
-  const { timeLine, text } = session.body;
-  const wordEnds = text ? findWordEnds(text) : [];
+  const { timeLine } = session.body;
   const samples: SpeedSample[] = [ORIGIN_SAMPLE];
 
   for (const tick of timeLine) {
@@ -38,7 +34,6 @@ export function toSamples(session: TypingSession): SpeedSample[] {
       otherKeys: tick.otherKeys,
       textChars: tick.textChars,
       correctChars: tick.correctChars,
-      words: countWordsCompleted(wordEnds, tick.textChars),
     };
 
     const last = samples[samples.length - 1];

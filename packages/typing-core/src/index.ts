@@ -4,8 +4,10 @@
  * - model/      session, events and configuration types
  * - text/       practice text generation and word boundaries
  * - recording/  turns key presses into a session record
- * - metrics/    AUTHORITATIVE numbers, mirrored by the API (Go)
- * - insights/   client-only view data built on top of the metrics
+ * - metrics/    the run's summary: AUTHORITATIVE, mirrored by the API (Go)
+ * - insights/   client-only view data: graph, replay, rhythm, mistakes
+ *
+ * Details beyond the summary are computed by the API only.
  */
 
 // Model
@@ -66,48 +68,31 @@ export {
   type SessionCheck,
   type SessionProblem,
 } from "./metrics/validateSession";
-export {
-  computeMetrics,
-  type MetricsComputation,
-  type TypingMetrics,
-} from "./metrics/computeMetrics";
-export {
-  SPEED_METRICS,
-  SPEED_METRIC_IDS,
-  DEFAULT_SPEED_METRICS_CONFIG,
-  DEFAULT_RESULTS_CONFIGURATION,
-  speedBetween,
-  accuracyBetween,
-  type AccuracyMode,
-  type ActiveSpeedMetrics,
-  type ResultsConfiguration,
-  type SpeedFormula,
-  type SpeedMetricDef,
-  type SpeedMetricId,
-  type SpeedMetricsConfig,
-  type SpeedScope,
-  type SpeedUnit,
-  type SpeedWindows,
-} from "./metrics/speedFormulas";
-export { toSamples, ORIGIN_SAMPLE, type SpeedSample } from "./metrics/samples";
-export type { SpeedPoint, SpeedValues, SpeedResult } from "./metrics/speed";
-export type { AccuracyErrors, AccuracyMetrics } from "./metrics/accuracy";
-export type { ConsistencyAnalysis } from "./metrics/consistency";
-export type { EngagementAnalysis } from "./metrics/engagement";
-export type { ProgressAnalysis } from "./metrics/progress";
-export type { DerivedMetrics } from "./metrics/derived";
-export { detectTranspositions } from "./metrics/transpositions";
+export { computeSummary, type RunSummary } from "./metrics/summary";
+export { idleSegments, type IdleSegment } from "./metrics/idle";
+export { toSamples, finalSample, type SpeedSample } from "./metrics/samples";
+export type { AccuracyMode } from "./metrics/speedFormulas";
 
 // Insights (client view)
 export {
   analyzeSession,
-  buildInsights,
-  metricsOf,
-  type AccuracyAnalysis,
-  type SessionInsights,
-  type SpeedAnalysis,
+  type MistakeInsight,
+  type SpeedInsight,
   type TypingAnalysis,
 } from "./insights/analyzeSession";
+export {
+  SPEED_METRICS,
+  SPEED_METRIC_IDS,
+  DEFAULT_RESULTS_CONFIGURATION,
+  type ActiveSpeedMetrics,
+  type ResultsConfiguration,
+  type SpeedMetricDef,
+  type SpeedMetricId,
+  type SpeedMetricsConfig,
+  type SpeedPoint,
+  type SpeedScope,
+  type SpeedWindows,
+} from "./insights/speedSeries";
 export {
   describeCharacters,
   type CharState,

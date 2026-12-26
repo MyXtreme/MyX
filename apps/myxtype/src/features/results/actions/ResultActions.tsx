@@ -65,8 +65,8 @@ export function ResultActions({
             variant="bare"
             className={styles.action}
             aria-haspopup="dialog"
-            label="All metrics"
-            title="all metrics"
+            label="Metrics"
+            title="metrics"
             motion="unroll"
             onClick={onOpenMetrics}
           >

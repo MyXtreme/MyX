@@ -73,9 +73,12 @@ describe("typing flow", { timeout: FLOW_TIMEOUT_MS }, () => {
     expect(selectLayoutMode(state)).toBe("normal");
     const { status, results } = selectSessionResults(state);
     expect(status).toBe("ready");
-    expect(results?.mode.completeOn).toBe("textEnd");
-    expect(results?.totals.backspaces).toBe(1);
-    expect(results?.accuracy.errors.total).toBe(1);
+    expect(state.session.session.header.configuration.completeOn).toBe("textEnd");
+    expect(state.session.session.body.summary.gross.totalBackspaces).toBe(1);
+    expect(results?.mistakes.events).toHaveLength(1);
+    // The mistake was fixed: raw speed counts it, accuracy does not.
+    expect(results?.summary.accuracy).toBe(100);
+    expect(results?.summary.rawWpm).toBeGreaterThan(results?.summary.wpm ?? 0);
     expect(screen.getByRole("group", { name: "Next actions" })).toBeTruthy();
 
     fireEvent.click(screen.getByRole("button", { name: "Reset: same text again" }));
@@ -110,9 +113,10 @@ describe("typing flow", { timeout: FLOW_TIMEOUT_MS }, () => {
 
     const { status, results } = selectSessionResults(store.getState());
     expect(status).toBe("ready");
-    expect(results?.accuracy.errors.byType.extra).toBe(2);
-    expect(results?.accuracy.errors.byType.miss ?? 0).toBe(second.length - 1);
-    expect(results?.accuracy.errors.total).toBe(2 + second.length - 1);
+    const types = results?.mistakes.events.map((mistake) => mistake.type) ?? [];
+    expect(types.filter((type) => type === "extra")).toHaveLength(2);
+    expect(types.filter((type) => type === "miss")).toHaveLength(second.length - 1);
+    expect(types).toHaveLength(2 + second.length - 1);
     expect(store.getState().session.session.body.typed).toBe(
       [first + "zz", second[0], ...rest].join(" "),
     );
@@ -137,7 +141,9 @@ describe("typing flow", { timeout: FLOW_TIMEOUT_MS }, () => {
 
     const { status, results } = selectSessionResults(store.getState());
     expect(status).toBe("ready");
-    expect(results?.progress.reason).toBe("timeEnd");
-    expect(results?.progress.durationMs).toBeLessThanOrEqual(15_000);
+    expect(store.getState().session.session.header.reason).toBe("timeEnd");
+    expect(results?.speed.series.at(-1)?.t).toBeLessThanOrEqual(15);
+    // 30 keys take 6 s, then nobody types: away for the rest.
+    expect(results?.summary.afkPercent).toBeGreaterThan(50);
   });
 });

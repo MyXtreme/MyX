@@ -1,4 +1,8 @@
-import type { EndReason, TypingConfiguration } from "./config";
+import type {
+  EndReason,
+  TypingActivity,
+  TypingConfiguration,
+} from "./config";
 
 /**
  * The raw record of one run. This is what a client uploads: the server
@@ -41,7 +45,19 @@ export interface Mistake {
   expectedCharacter: string;
 }
 
-export type KeyAction = "shortcut" | "delete" | "insert";
+/**
+ * What a key did. Every key pressed during a run is logged, so the server
+ * can replay the log and rebuild every counter (DATA_FLOW §9.3 stage 5):
+ * - insert / delete: changed the typed input
+ * - block: counted as typed, kept out of the input (spam, too many extras)
+ * - ignore: changed nothing (a space before any letter, an empty undo);
+ *   counted as a backspace or another key
+ * - shortcut: a modifier combination or a non-character key
+ */
+export type KeyAction = "insert" | "delete" | "block" | "ignore" | "shortcut";
+
+/** Changes when the session record's shape or meaning changes. */
+export const RECORD_VERSION = 1;
 
 export interface KeyStroke {
   timestamp: number;
@@ -49,7 +65,10 @@ export interface KeyStroke {
   key: string;
   /** Position in the raw input (letters and pressed spaces). */
   cursorIndex: number;
-  /** The text position the key typed or removed (see alignWords). */
+  /**
+   * The text position the key typed, removed or was blocked at (see
+   * alignWords); -1 for ignored keys and shortcuts.
+   */
   textIndex: number;
   action: KeyAction;
   correct: boolean | null;
@@ -77,6 +96,10 @@ export interface TypingSessionSummary {
 }
 
 export interface TypingSessionHeader {
+  /** RECORD_VERSION when recorded; the server rejects versions it can't replay. */
+  recordVersion: number;
+  /** Why the user typed: it decides how the server treats the run. */
+  activity: TypingActivity;
   id: string | null;
   startTimestamp: number | null;
   endTimestamp: number | null;

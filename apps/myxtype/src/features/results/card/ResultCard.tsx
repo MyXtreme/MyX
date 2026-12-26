@@ -46,7 +46,7 @@ export function ResultCard({ results, onRetry, onNext }: ResultCardProps) {
         />
       </div>
       <MetricsSheet
-        results={results}
+        summary={results.summary}
         open={card.metricsOpen}
         onClose={card.closeMetrics}
       />

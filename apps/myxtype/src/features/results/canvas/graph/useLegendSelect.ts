@@ -2,7 +2,6 @@ import { useListbox } from "@myx/hooks";
 import type { SpeedMetricId } from "@myx/typing-core";
 import {
   SPEED_METRIC_DISPLAY,
-  speedMetricShortLabel,
 } from "../../presentation/speedMetricLabels";
 import { buildLegendOptions, REMOVE_LINE } from "./legendOptions";
 
@@ -40,7 +39,7 @@ export function useLegendSelect({
     groups,
     remove,
     isAdd: value === null,
-    shortLabel: value ? speedMetricShortLabel(value) : null,
+    shortLabel: value ? SPEED_METRIC_DISPLAY[value].shortLabel : null,
     triggerLabel: value ? `Line: ${label}. Change metric` : "Add a line",
     listLabel: value ? `Metric for ${label}` : "Metric to add",
     isSelected: (optionValue: string) => optionValue === value,

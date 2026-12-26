@@ -1,0 +1,16 @@
+{
+  "durationMs": 6500,
+  "strictWpm": 71.48479427549195,
+  "burstWpm": 84,
+  "strictAccuracy": 86.04651162790698,
+  "errors": 6,
+  "corrected": 0,
+  "uncorrected": 6,
+  "mistakesByType": {
+    "extra": 2,
+    "incorrect": 1,
+    "miss": 3
+  },
+  "backspaces": 1,
+  "pauseCount": 0
+}

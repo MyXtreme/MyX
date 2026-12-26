@@ -48,8 +48,9 @@ Path shorthands used below:
 | Rendering, animation, DOM measuring, focus | all of it | none |
 | Keyboard capture, what a key means, recording | all of it | replays the key log to check it |
 | Session validation | **initial**: `validateSession` decides whether results can be shown and whether a run is worth uploading | **authoritative**: shape, integrity, replay, plausibility |
-| Metrics (WPM, accuracy, …) | **provisional**, for instant feedback | **authoritative**, recomputed by a Go port of `core/metrics/` |
-| Insights (graph series, rhythm, replay, minimap) | client only | never computed or stored |
+| Summary: WPM, raw WPM, accuracy, consistency, paused %, AFK % | **provisional**, for instant feedback | **authoritative**, recomputed by a Go port of `core/metrics/` |
+| Details ("More"): strict and burst speed, error counts, backspaces, pauses, duration | displays them | the only place they are computed |
+| Insights (graph series, mistake breakdown, rhythm, replay, minimap) | client only | never computed or stored |
 | Passage text | casual runs: generated locally | ranked runs: issued with a run ticket (§9.5) |
 | Preferences | local copy, read synchronously at boot | synced copy for signed-in users |
 | Account, history, bests, leaderboards | displays and caches | source of truth |
@@ -227,7 +228,8 @@ window keydown
           3. idle and a letter/extra? → recorder.start(config)   clock, capture, timeline, pauses
                                          dispatch(sessionStarted)
           4. input.preventDefault(); recorder.capture(key, wordKey, cursor) → blocked?
-               records keyEvent / mistakeEvent, updates counters, pushes or pops a TextDelta,
+               logs a keyEvent for every key (insert, delete, block, ignore; shortcuts too),
+               records mistakeEvent, updates counters, pushes or pops a TextDelta,
                and re-arms the pause observer
           5. not blocked → setTypedText(typed ± key)                      React state, not the store
           6. word test: completesText(...) or a space on the last word → finish("textEnd", next)
@@ -315,8 +317,8 @@ status "finished" → useTypingScreen swaps the views:
         ├─ validateSession(session, status)          core/metrics/validateSession.ts
         │     invalid → { status: "invalid", error }  (or "idle" while not finished)
         └─ analyzeSession(finishedSession, resultsConfig)  core/insights/analyzeSession.ts
-              ├─ computeMetrics(session, windows) → TypingMetrics (schemaVersion 1) + intermediates
-              └─ buildInsights(session, computed) → timeline index, rhythm, breakdown, replay
+              ├─ core/metrics/: toSamples, idleSegments, computeSummary → RunSummary (six numbers)
+              └─ core/insights/: speed series, mistake breakdown, replay, timeline index, rhythm
               = TypingAnalysis → view hooks → pure *Model.ts helpers → presentational components
 ```
 
@@ -364,9 +366,9 @@ Idempotency-Key: <header.id>
 Content-Encoding: gzip
 
 {
-  "session": { "header": { ... }, "body": { "text", "typed", "keyEvent", "mistakeEvent",
+  "session": { "header": { "recordVersion", "activity", ... }, "body": { "text", "typed", "keyEvent", "mistakeEvent",
                                             "pauseEvent", "timeLine", "summary" } },
-  "client":  { "app": "myxtype", "appVersion": "0.2.2", "recordVersion": 1 },
+  "client":  { "app": "myxtype", "appVersion": "0.2.2" },
   "ticket":  "<runId>" | null
 }
 ```
@@ -385,11 +387,11 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 |---|---|---|---|
 | 1 | Edge | session cookie → user id; rate limit (a Redis token bucket per user and IP); body size cap (for example 1 MB); idempotency: same `id` and same user → return the stored result | 401 / 429 / 413; a known id returns the stored result, or 409 for another user |
 | 2 | Shape | JSON matches `openapi.yaml`; array length caps; `recordVersion` is supported | 422 `invalid-session`, or `update-client` |
-| 3 | Structure | the Go port of `validateSession` (same rules as §8) | 422 `invalid-session` |
+| 3 | Structure | `metrics.ValidateSession`: the client's `validateSession` rules (§8), made stricter. Every field must be present (only `pauseEvent` and `mistakeEvent` may be empty), the reason must fit the configuration, snapshots must cover the run about once a second, and each event must be well formed | 422 `invalid-session` |
 | 4 | Integrity | `elapsedMs` never decreases across `keyEvent`; snapshots increase; events lie within the run; `end − start` (wall) ≈ last elapsed (± tolerance); `endTimestamp` isn't in the future relative to receipt time (± skew); config values are in the activity's allowed sets; timed runs end at ≈ `duration`; word runs cover all words; ranked: the ticket is valid (§9.5) | 422, or `flagged` for soft issues |
-| 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier: the rebuilt `typed` must equal `body.typed`, the counters at each snapshot's `elapsedTimeMs` must equal that snapshot, and the rebuilt mistakes must equal `mistakeEvent` | 422 `inconsistent-session` |
+| 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier (`recording.Verify`): the rebuilt key events, `typed` and mistakes must equal the uploaded ones, and each snapshot must equal the counters after the keys before its `elapsedTimeMs` (keys logged in the same millisecond may fall on either side). Every key is logged, blocked, ignored and shortcut keys included, so every counter is accounted for. Only a shortcut's action is taken on trust: modifiers aren't logged, and a shortcut never changes the text | 422 `inconsistent-session` |
 | 6 | Plausibility | scored heuristics, not hard rules (thresholds to tune on real data): many inter-key gaps under a human floor; near-constant gaps (very low variation, scripted input); sustained speed far above human records; paste-like bursts (many characters in the same millisecond); long runs with no pause and no variation | verdict `flagged` (stored, not ranked) |
-| 7 | Metrics | `internal/typing/metrics` (the Go port of `core/metrics/`) → `TypingMetrics` with `schemaVersion` | 500 (a server bug; the client keeps the session queued) |
+| 7 | Metrics | `internal/typing/metrics` (the Go port of `core/metrics/`, plus the server-only details) → `SessionMetrics { schemaVersion, summary, details }` | 500 (a server bug; the client keeps the session queued) |
 | 8 | Persist | one transaction: a `sessions` row (user, raw JSONB, metrics JSONB, `schemaVersion`, verdict, ranked flag), personal bests, progress aggregates. After the commit, `ZADD` to the leaderboard if ranked and accepted | 500 |
 | 9 | Respond | `201 { sessionId, verdict, metrics, personalBest, rank }` | none |
 
@@ -397,8 +399,11 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 
 ### 9.4 Client reconcile
 
-- The result card already shows the local numbers the moment the run ends. The response only adds a badge next to the hero metrics: verified, not ranked (flagged) or not counted (rejected).
-- The server's `metrics` should equal the local ones, because the algorithm is the same and the golden fixtures pin it. If they differ, the server's numbers are what history and leaderboards show. The card keeps the local ones (they drive the graph), and the mismatch is logged as a parity bug.
+- The result card already shows the local summary the moment the run ends. When the response arrives:
+  - the hero and the metrics sheet switch to the server's `summary`;
+  - they get a tag: verified, not ranked (flagged) or not counted (rejected, where the local numbers stay);
+  - "More" appears at the bottom of the sheet with the server's `details`. Without a server result (signed out, offline, rejected) there is no "More".
+- The numbers should not move, because both sides run the same formulas and the golden fixtures pin them. A difference is logged as a parity bug, and the server's number is the one shown.
 - Insights (graph, replay, rhythm, minimap) are always computed locally. The server never sends them.
 
 ### 9.5 Ranked runs: server-issued tickets (proposal)
@@ -545,7 +550,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | Re-score flagged | when the heuristics change | re-runs stage 6 on flagged and recent sessions; may promote them to ranked | verdicts are data, not final |
 | Retention | monthly | drops `keyEvent` from old unranked sessions and keeps the metrics (**decision:** such sessions can no longer be recomputed) | the key log is the bulk of the storage |
 | Ticket cleanup | hourly | deletes expired, unused run tickets | none |
-| Parity check | CI, on any change to `core/metrics/`, `core/recording/` or `internal/typing` | Go table tests over `packages/typing-core/test/fixtures/*.session.json` → `*.metrics.json` | the fixtures are the shared contract |
+| Parity check | CI, on any change to `core/metrics/`, `core/recording/` or `internal/typing` | Go table tests over `packages/typing-core/test/fixtures/*.session.json` → `*.summary.json` | the fixtures are the shared contract |
 
 ---
 
@@ -555,7 +560,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 - **Versions:**
   - The URL prefix (`/v1`) covers breaking API changes.
   - `recordVersion` covers the shape of `TypingSession`.
-  - `schemaVersion` covers the shape of `TypingMetrics`.
+  - `schemaVersion` covers the shape and meaning of `SessionMetrics`.
   - An unsupported `recordVersion` gets 422 `update-client`.
 - **Error shape:** `{ "code": string, "message": string }`. The client maps codes, not messages: `invalid-session`, `inconsistent-session`, `rate-limited`, `ticket-expired`, `update-client`.
 - **Route namespaces:** shared routes (`/v1/auth/*`, `/v1/me/*`) serve every MyX app. Each app's own routes live under its name: `/v1/typing/*` now, `/v1/reading/*` later.
@@ -596,12 +601,14 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 ## 17. Gaps to close before the first upload
 
-- [ ] Add `recordVersion` to the `TypingSession` header. This changes the golden fixtures, so do it in its own commit.
+- [x] Add `recordVersion` to the `TypingSession` header. This changes the golden fixtures, so do it in its own commit.
+- [x] Log every key in `keyEvent` (actions `block`, `ignore` and `shortcut` besides `insert` and `delete`), so the replay accounts for every counter. Before this, spam-blocked keys, ignored keys and shortcuts changed the counters without an event.
 - [ ] `preferencesHydrated` (in `@myx/shell`) + `extraReducers` per persisted slice + the remote-sync listener; add the action to the text-regeneration matcher.
 - [ ] `features/submission/`: the `submission` slice, the `pendingSessions` outbox and the listener.
 - [ ] `myxApi` base in `@myx/shell` and the MyXtype `injectEndpoints`.
 - [ ] Ranked tickets, and a ticket-text path in `ensureText`/`regenerateText` for the `compete` activity.
-- [ ] Go port scope: `core/metrics/` **and** `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`) plus the `core/text/` helpers they use, all checked by the fixtures.
+- [x] Go port scope: `core/metrics/` **and** `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`) plus the `core/text/` helpers they use, all checked by the fixtures.
+- [ ] The metrics sheet and the hero read a server result when there is one (§9.4): override, tag and "More".
 - [ ] `session.engagement` is written but never read. Either show it (an AFK indicator) or drop it.
 - [ ] A session-taking variant of the results selector, for past runs.
 
@@ -626,7 +633,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | Key meaning | `packages/typing-core/src/recording/routeKey.ts`, `wordInput.ts` |
 | Recording | `packages/typing-core/src/recording/createSessionRecorder.ts` (the composite), `sessionClock.ts`, `recordingContext.ts`, `keyCapture.ts`, `timeline.ts`, `createPauseObserver.ts`, `counters.ts` |
 | Initial validation | `packages/typing-core/src/metrics/validateSession.ts` |
-| Metrics, analysis | `packages/typing-core/src/metrics/computeMetrics.ts`, `insights/analyzeSession.ts` |
+| Summary, analysis | `packages/typing-core/src/metrics/summary.ts`, `insights/analyzeSession.ts` |
 | Results selector | `apps/myxtype/src/features/results/state/selectors.ts` |
 | Result sync bus | `apps/myxtype/src/features/results/state/resultViewSlice.ts`, `hooks.ts` |
 | Retry / Next | `apps/myxtype/src/features/session/state/useTypingLifecycle.ts` |

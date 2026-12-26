@@ -1,5 +1,5 @@
 import type { TypingConfiguration } from "./model/config";
-import type { TypingSession } from "./model/session";
+import { RECORD_VERSION, type TypingSession } from "./model/session";
 
 export const PERFORMANCE_THRESHOLDS = {
   REMAINING_BUFFER_THRESHOLD: 40,
@@ -49,6 +49,8 @@ const emptySummary = (): TypingSession["body"]["summary"] => ({
 
 export const DEFAULT_TYPING_SESSION: TypingSession = {
   header: {
+    recordVersion: RECORD_VERSION,
+    activity: "measure",
     id: null,
     startTimestamp: null,
     endTimestamp: null,
@@ -73,6 +75,8 @@ export function createEmptySession(
 ): TypingSession {
   return {
     header: {
+      recordVersion: RECORD_VERSION,
+      activity: "measure",
       id: null,
       startTimestamp: null,
       endTimestamp: null,

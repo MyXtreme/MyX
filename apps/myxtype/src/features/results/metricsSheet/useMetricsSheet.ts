@@ -1,15 +1,15 @@
 import { useMemo } from "react";
 import { useModalDialog } from "@myx/hooks";
-import type { TypingAnalysis } from "@myx/typing-core";
-import { formatMetricGroups } from "./metricGroups";
+import type { RunSummary } from "@myx/typing-core";
+import { summaryStats } from "./summaryStats";
 
 /** The sheet's native dialog wiring and its numbers, formatted once. */
 export function useMetricsSheet(
-  results: TypingAnalysis,
+  summary: RunSummary,
   open: boolean,
   onClose: () => void,
 ) {
   const dialog = useModalDialog(open, onClose);
-  const groups = useMemo(() => formatMetricGroups(results), [results]);
-  return { dialog, groups };
+  const stats = useMemo(() => summaryStats(summary), [summary]);
+  return { dialog, stats };
 }
