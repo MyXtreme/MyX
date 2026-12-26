@@ -23,6 +23,6 @@ jobs:
         with:
           working-directory: services/core
       - run: pnpm install --frozen-lockfile
-      - run: docker run --rm -v "$PWD:/src" -w /src sqlc/sqlc diff
+      - run: docker run --rm -v "$PWD:/src" -w /src sqlc/sqlc:1.32.0 diff
         working-directory: services/core
       - run: pnpm turbo run typecheck lint test build
