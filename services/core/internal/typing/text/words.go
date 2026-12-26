@@ -49,18 +49,36 @@ type TextWord struct {
 
 // TextWords ports textWords (alignWords.ts): the text's words, in order,
 // as found by /\S+/g.
-//
-// TODO(port): packages/typing-core/src/text/alignWords.ts textWords.
-// Hint: the loop in FindWordEnds already walks the same boundaries.
 func TextWords(text jsstr.String) []TextWord {
-	return nil
+	var words []TextWord
+	start := -1 // where the current word began, -1 between words
+	for i, unit := range text {
+		if jsstr.IsSpace(unit) {
+			if start >= 0 {
+				words = append(words, TextWord{start, i})
+				start = -1
+			}
+		} else if start < 0 {
+			start = i
+		}
+	}
+	if start >= 0 {
+		words = append(words, TextWord{start, len(text)})
+	}
+	return words
 }
 
 // TypedWords ports typedWords: the raw input split on " " (only U+0020,
 // unlike \s). The last word is the one in progress. Like JS split, an empty
 // input gives one empty word, and "a " gives ["a", ""].
-//
-// TODO(port): packages/typing-core/src/text/alignWords.ts typedWords.
 func TypedWords(typed jsstr.String) []jsstr.String {
-	return nil
+	var words []jsstr.String
+	start := 0
+	for i, unit := range typed {
+		if unit == ' ' {
+			words = append(words, typed[start:i])
+			start = i + 1
+		}
+	}
+	return append(words, typed[start:])
 }

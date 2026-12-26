@@ -12,9 +12,29 @@ type DerivedMetrics struct {
 
 // DeriveCrossMetrics ports deriveCrossMetrics: figures that combine speed,
 // counters, engagement and progress.
-//
-// TODO(port): packages/typing-core/src/metrics/derived.ts.
-// `speed.rawWpm` is speed[RawWPM] here; totals.Keystrokes() is keystrokesOf.
 func DeriveCrossMetrics(speed SpeedValues, totals model.TypingCounters, engagement EngagementAnalysis, progress ProgressAnalysis) DerivedMetrics {
-	return DerivedMetrics{}
+	keystrokes := totals.Keystrokes()
+
+	correctionRate := 0.0
+	if totals.TypedChars > 0 {
+		correctionRate = float64(totals.Backspaces) / float64(totals.TypedChars)
+	}
+	efficiency := 1.0
+	if keystrokes > 0 {
+		efficiency = float64(totals.TypedChars) / float64(keystrokes)
+	}
+	activeShare := 1.0
+	if progress.DurationMs > 0 {
+		// Same order as the TS: (pause + afk) / duration, then 1 - that.
+		away := (engagement.PauseMs + engagement.AfkMs) / float64(progress.DurationMs)
+		activeShare = clamp(1-away, 0, 1)
+	}
+
+	return DerivedMetrics{
+		UncorrectedCostWpm:  speed[RawWPM] - speed[WPM],
+		CorrectedCostWpm:    speed[WPM] - speed[StrictWPM],
+		CorrectionRate:      correctionRate,
+		KeystrokeEfficiency: efficiency,
+		ActiveShare:         activeShare,
+	}
 }

@@ -10,9 +10,29 @@ type EngagementAnalysis struct {
 }
 
 // AnalyzeEngagement ports analyzeEngagement: time spent hesitating or away.
-//
-// TODO(port): packages/typing-core/src/metrics/engagement.ts.
-// `segment.durationMs ?? 0`: DurationMs is a *float64, nil for null.
 func AnalyzeEngagement(pauses []model.PauseSegment) EngagementAnalysis {
-	return EngagementAnalysis{}
+	var pauseMs, afkMs float64
+	for _, segment := range pauses {
+		duration := 0.0 // segment.durationMs ?? 0
+		if segment.DurationMs != nil {
+			duration = *segment.DurationMs
+		}
+		if segment.Type == model.AFK {
+			afkMs += duration
+		} else {
+			pauseMs += duration
+		}
+	}
+
+	pauseCount := len(pauses)
+	average := 0.0
+	if pauseCount > 0 {
+		average = (pauseMs + afkMs) / float64(pauseCount)
+	}
+	return EngagementAnalysis{
+		PauseMs:        pauseMs,
+		AfkMs:          afkMs,
+		PauseCount:     pauseCount,
+		AveragePauseMs: average,
+	}
 }

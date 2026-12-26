@@ -1,6 +1,10 @@
 package metrics
 
-import "github.com/MyXtreme/MyX/services/core/internal/typing/model"
+import (
+	"math"
+
+	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+)
 
 type ProgressAnalysis struct {
 	Reason     model.EndReason `json:"reason"`
@@ -12,9 +16,31 @@ type ProgressAnalysis struct {
 
 // AnalyzeProgress ports analyzeProgress: how far the run got toward its
 // goal (time or text). textLength is in UTF-16 units (JS text.length).
-//
-// TODO(port): packages/typing-core/src/metrics/progress.ts.
-// `reached / goal`: both are ints here, so convert before dividing.
 func AnalyzeProgress(header model.TypingSessionHeader, textLength int, final SpeedSample) ProgressAnalysis {
-	return ProgressAnalysis{}
+	completed := header.Reason == model.EndTime || header.Reason == model.EndText
+	config := header.Configuration
+
+	// Goal and reached in the test's own unit: characters or milliseconds.
+	var goal, reached float64
+	if config.CompleteOn == model.TextEnd {
+		goal, reached = float64(textLength), float64(final.TextChars)
+	} else {
+		goal, reached = float64(config.Duration)*1000, float64(final.ElapsedMs)
+	}
+
+	var completion float64
+	switch {
+	case goal > 0:
+		completion = math.Min(reached/goal, 1)
+	case completed:
+		completion = 1
+	}
+
+	return ProgressAnalysis{
+		Reason:     header.Reason,
+		Completed:  completed,
+		DurationMs: final.ElapsedMs,
+		TypedChars: final.TextChars,
+		Completion: completion,
+	}
 }

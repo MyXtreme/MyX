@@ -19,9 +19,15 @@ type AccuracyMetrics struct {
 
 // AnalyzeAccuracy ports analyzeAccuracy: accuracy at the end of the run,
 // from the final sample and the mistakes.
-//
-// TODO(port): packages/typing-core/src/metrics/accuracy.ts.
-// AccuracyBetween and OriginSample are already ported (speedformulas.go).
 func AnalyzeAccuracy(final SpeedSample, mistakes []model.Mistake) AccuracyMetrics {
-	return AccuracyMetrics{}
+	uncrt := final.UncorrectedChars()
+	accErr := AccuracyErrors{Total: final.ErrorChars, Corrected: max(final.ErrorChars-uncrt, 0), Uncorrected: uncrt, ByType: make(map[model.MistakeType]int)}
+	for _, m := range mistakes {
+		accErr.ByType[m.Type]++
+	}
+	return AccuracyMetrics{
+		Standard: AccuracyBetween(Standard, OriginSample, final) * 100,
+		Strict:   AccuracyBetween(Strict, OriginSample, final) * 100,
+		Errors:   accErr,
+	}
 }

@@ -5,7 +5,11 @@
 package recording
 
 import (
+	"slices"
+
 	"github.com/MyXtreme/MyX/services/core/internal/typing/jsstr"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
 )
 
 // WordKeyKind says which variant of WordKey is set.
@@ -64,18 +68,96 @@ type WordKey struct {
 // ResolveWordKey ports resolveWordKey: what `key` does, given the text and
 // the raw input typed so far.
 //
-// TODO(port): packages/typing-core/src/recording/wordInput.ts resolveWordKey.
-// Watch for: `word ?? {start: text.length, ...}` (an index past the words is
-// not an error in JS, it is undefined) and `words[wordIndex - 1]` at -1.
-// wordInput.test.ts has cases worth porting as a table test.
-func ResolveWordKey(text, typed jsstr.String, key string) WordKey {
-	return WordKey{Kind: KindIgnore}
+// There may be more typed words than text words. JS reads undefined for a
+// word past the end; Go would panic, so every index into words is checked.
+func ResolveWordKey(passage, typed jsstr.String, key string) WordKey {
+	words := text.TextWords(passage)
+	inputs := text.TypedWords(typed) // never empty
+	wordIndex := len(inputs) - 1
+	input := inputs[wordIndex]
+
+	if key == "Backspace" {
+		return resolveBackspace(passage, typed, words, inputs)
+	}
+
+	if wordIndex >= len(words) {
+		return WordKey{Kind: KindIgnore, Reason: PastText}
+	}
+	word := words[wordIndex]
+	length := word.End - word.Start
+
+	if key == " " {
+		if len(input) == 0 {
+			return WordKey{Kind: KindIgnore, Reason: EmptyWord}
+		}
+		var skipped []SkippedLetter
+		for i := len(input); i < length; i++ {
+			at := word.Start + i
+			skipped = append(skipped, SkippedLetter{Index: at, Expected: passage.At(at)})
+		}
+		return WordKey{
+			Kind:      KindSpace,
+			TextIndex: word.End,
+			Skipped:   skipped,
+			LastWord:  wordIndex == len(words)-1,
+		}
+	}
+
+	if len(input) < length {
+		at := word.Start + len(input)
+		return WordKey{Kind: KindLetter, TextIndex: at, Expected: passage.At(at)}
+	}
+	return WordKey{
+		Kind:      KindExtra,
+		TextIndex: word.End - 1,
+		Blocked:   len(input)-length >= model.MaxExtrasPerWord,
+	}
+}
+
+// resolveBackspace is the Backspace branch of resolveWordKey.
+func resolveBackspace(passage, typed jsstr.String, words []text.TextWord, inputs []jsstr.String) WordKey {
+	if len(typed) == 0 {
+		return WordKey{Kind: KindIgnore, Reason: NothingToDelete}
+	}
+	wordIndex := len(inputs) - 1
+	input := inputs[wordIndex]
+
+	if len(input) > 0 {
+		word := text.TextWord{Start: len(passage), End: len(passage)}
+		if wordIndex < len(words) {
+			word = words[wordIndex]
+		}
+		position := len(input) - 1
+		if position < word.End-word.Start {
+			return WordKey{Kind: KindDelete, Removed: RemovedLetter, TextIndex: word.Start + position}
+		}
+		return WordKey{Kind: KindDelete, Removed: RemovedExtra, TextIndex: word.End - 1}
+	}
+
+	// At a word's start: only a word with a mistake can be reopened. The
+	// input is not empty but its last word is, so there is a previous one.
+	at := 0
+	if previous := wordIndex - 1; previous < len(words) {
+		word := words[previous]
+		if slices.Equal(inputs[previous], passage[word.Start:word.End]) {
+			return WordKey{Kind: KindIgnore, Reason: LockedWord}
+		}
+		at = word.End
+	}
+	return WordKey{Kind: KindDelete, Removed: RemovedSpace, TextIndex: at}
 }
 
 // CompletesText ports completesText: a words test is over once its last word
 // is typed to full length.
-//
-// TODO(port): packages/typing-core/src/recording/wordInput.ts completesText.
-func CompletesText(text, typed jsstr.String) bool {
-	return false
+func CompletesText(passage, typed jsstr.String) bool {
+	words := text.TextWords(passage)
+	inputs := text.TypedWords(typed)
+	switch {
+	case len(words) == 0:
+		return len(typed) > 0
+	case len(inputs) != len(words):
+		return len(inputs) > len(words)
+	}
+	last := words[len(words)-1]
+	return len(inputs[len(inputs)-1]) >= last.End-last.Start
 }
