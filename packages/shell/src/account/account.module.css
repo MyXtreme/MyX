@@ -1,0 +1,87 @@
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xxs);
+}
+
+.label {
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+}
+
+.input {
+  width: 100%;
+  padding: var(--space-xs) 12px;
+  border: 1px solid var(--rc-control-border);
+  border-radius: var(--rc-radius);
+  background: transparent;
+  color: inherit;
+}
+
+.input:focus-visible,
+.submit:focus-visible,
+.link:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.name {
+  font-weight: 500;
+}
+
+.hint,
+.notice,
+.error {
+  font-size: 0.8rem;
+}
+
+.hint {
+  color: var(--color-secondary);
+}
+
+.notice {
+  margin-bottom: var(--space-sm);
+  color: var(--color-correct);
+}
+
+.error {
+  color: var(--color-incorrect);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-xs) var(--space-md);
+}
+
+.submit {
+  padding: var(--space-xs) var(--space-sm);
+  border: 1px solid var(--color-accent);
+  border-radius: var(--rc-radius);
+  font-size: 0.8rem;
+  color: var(--color-accent);
+}
+
+.submit:hover {
+  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+}
+
+.submit:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.link {
+  border-radius: var(--corner-sm);
+  font-size: 0.8rem;
+  color: var(--color-secondary);
+}

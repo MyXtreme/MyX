@@ -495,7 +495,7 @@ change    action ─► reducer ─► persistMiddleware ─► localStorage    
 **Authentication.**
 
 - The server keeps a session in an `httpOnly`, `Secure`, `SameSite=Lax` cookie.
-- Unsafe methods (POST, PUT, DELETE) need CSRF protection: `SameSite` plus a custom header.
+- Unsafe methods (POST, PUT, DELETE) need CSRF protection: `SameSite` plus a custom header (`X-MyX-CSRF`).
 - No tokens in localStorage, where any injected script could read them.
 
 **One API definition shared by the apps.**
@@ -567,8 +567,12 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 | Method and path | Body → response | Used by |
 |---|---|---|
-| `GET /v1/me` | → `{ id, name } \| 401` | boot, shell profile |
-| `POST /v1/auth/sign-in`, `POST /v1/auth/sign-out` | provider-specific | shell |
+| `GET /v1/me` | → `{ id, name, email, emailVerified } \| 401` | boot, shell account overlay |
+| `POST /v1/auth/sign-up` | `{ email, name, password }` → 201, the user, session cookie | shell |
+| `POST /v1/auth/sign-in` | `{ email, password }` → the user, session cookie | shell |
+| `POST /v1/auth/sign-out` | → 204 | shell |
+| `POST /v1/auth/verify-email`, `…/verify-email/resend` | `{ token }` → 204; resend → 202 | emailed link, shell |
+| `POST /v1/auth/password-reset`, `…/password-reset/confirm` | `{ email }` → 202; `{ token, password }` → 204 | shell, emailed link |
 | `GET /v1/me/preferences` | → `{ entries: { key: value }, updatedAt }` | sign-in hydrate |
 | `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204 | remote-sync listener |
 | `POST /v1/typing/runs` | `{ activity, config }` → `{ runId, text, issuedAt, expiresAt }` | ranked idle |
@@ -605,7 +609,8 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 - [x] Log every key in `keyEvent` (actions `block`, `ignore` and `shortcut` besides `insert` and `delete`), so the replay accounts for every counter. Before this, spam-blocked keys, ignored keys and shortcuts changed the counters without an event.
 - [ ] `preferencesHydrated` (in `@myx/shell`) + `extraReducers` per persisted slice + the remote-sync listener; add the action to the text-regeneration matcher.
 - [ ] `features/submission/`: the `submission` slice, the `pendingSessions` outbox and the listener.
-- [ ] `myxApi` base in `@myx/shell` and the MyXtype `injectEndpoints`.
+- [x] `myxApi` base in `@myx/shell`.
+- [ ] The MyXtype `injectEndpoints`.
 - [ ] Ranked tickets, and a ticket-text path in `ensureText`/`regenerateText` for the `compete` activity.
 - [x] Go port scope: `core/metrics/` **and** `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`) plus the `core/text/` helpers they use, all checked by the fixtures.
 - [ ] The metrics sheet and the hero read a server result when there is one (§9.4): override, tag and "More".
@@ -635,6 +640,9 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | Initial validation | `packages/typing-core/src/metrics/validateSession.ts` |
 | Summary, analysis | `packages/typing-core/src/metrics/summary.ts`, `insights/analyzeSession.ts` |
 | Results selector | `apps/myxtype/src/features/results/state/selectors.ts` |
+| Shared API base | `packages/shell/src/api/myxApi.ts` |
+| Account overlay | `packages/shell/src/account/`, `state/accountSlice.ts` |
+| Accounts (server) | `services/core/internal/identity/` |
 | Result sync bus | `apps/myxtype/src/features/results/state/resultViewSlice.ts`, `hooks.ts` |
 | Retry / Next | `apps/myxtype/src/features/session/state/useTypingLifecycle.ts` |
 
@@ -642,7 +650,6 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 | Concern | File |
 |---|---|
-| Shared API base | `packages/shell/src/api/myxApi.ts` |
 | MyXtype endpoints | `apps/myxtype/src/store/api.ts` |
 | Submission flow | `apps/myxtype/src/features/submission/` (`submissionSlice.ts`, `pendingSessions.ts`, `submissionListeners.ts`) |
 | Preference hydrate | `packages/shell/src/state/preferencesHydrated.ts` + a remote-sync listener |

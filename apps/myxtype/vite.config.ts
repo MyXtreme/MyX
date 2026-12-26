@@ -4,4 +4,7 @@ import react from '@vitejs/plugin-react'
 // https://vite.dev/config/
 export default defineConfig({
   plugins: [react()],
+  // The API on the app's own origin, as the edge serves it in production, so
+  // the session cookie needs no CORS.
+  server: { proxy: { '/v1': 'http://localhost:8080' } },
 })

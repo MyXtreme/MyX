@@ -1,0 +1,352 @@
+package identity
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"regexp"
+	"strings"
+	"sync"
+	"testing"
+
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MyXtreme/MyX/services/core/internal/platform/dbtest"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
+)
+
+const (
+	email    = "iks@myx.example"
+	password = "correct horse battery"
+)
+
+// outbox keeps the emails a test would have received.
+type outbox struct {
+	mu   sync.Mutex
+	sent []mail.Message
+}
+
+func (o *outbox) Send(_ context.Context, msg mail.Message) error {
+	o.mu.Lock()
+	defer o.mu.Unlock()
+	o.sent = append(o.sent, msg)
+	return nil
+}
+
+type fixture struct {
+	t       *testing.T
+	pool    *pgxpool.Pool
+	service *Service
+	outbox  *outbox
+	url     string
+}
+
+func newFixture(t *testing.T) *fixture {
+	t.Helper()
+	t.Parallel()
+	pool := dbtest.New(t)
+	box := &outbox{}
+	service := NewService(pool, box, "https://app.example")
+	mux := http.NewServeMux()
+	NewHandler(service, false, false).Routes(mux)
+	server := httptest.NewServer(httpx.Guard(mux))
+	t.Cleanup(func() {
+		server.Close()
+		service.Wait()
+	})
+	return &fixture{t: t, pool: pool, service: service, outbox: box, url: server.URL}
+}
+
+// browser is a client with its own cookies.
+type browser struct {
+	f      *fixture
+	client *http.Client
+}
+
+func (f *fixture) browser() *browser {
+	jar, err := cookiejar.New(nil)
+	if err != nil {
+		f.t.Fatal(err)
+	}
+	return &browser{f, &http.Client{Jar: jar}}
+}
+
+type response struct {
+	status int
+	header http.Header
+	Code   string
+	userResponse
+}
+
+func (b *browser) do(method, path string, body map[string]string) response {
+	b.f.t.Helper()
+	data, err := json.Marshal(body)
+	if err != nil {
+		b.f.t.Fatal(err)
+	}
+	req, err := http.NewRequest(method, b.f.url+path, bytes.NewReader(data))
+	if err != nil {
+		b.f.t.Fatal(err)
+	}
+	req.Header.Set(httpx.CSRFHeader, "1")
+	res, err := b.client.Do(req)
+	if err != nil {
+		b.f.t.Fatal(err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	out := response{status: res.StatusCode, header: res.Header}
+	if err := json.NewDecoder(res.Body).Decode(&out); err != nil && err != io.EOF {
+		b.f.t.Fatalf("%s %s: %v", method, path, err)
+	}
+	return out
+}
+
+// expect sends the request and checks the status and the error code.
+func (b *browser) expect(status int, code, method, path string, body map[string]string) response {
+	b.f.t.Helper()
+	res := b.do(method, path, body)
+	if res.status != status || res.Code != code {
+		b.f.t.Fatalf("%s %s = %d %q, want %d %q", method, path, res.status, res.Code, status, code)
+	}
+	return res
+}
+
+func (b *browser) signUp() response {
+	b.f.t.Helper()
+	return b.expect(201, "", "POST", "/v1/auth/sign-up", map[string]string{"email": email, "name": " Iks ", "password": password})
+}
+
+func credentials(password string) map[string]string {
+	return map[string]string{"email": email, "password": password}
+}
+
+var linkPattern = regexp.MustCompile(`https://app\.example/#([a-z-]+)=(\w+)`)
+
+// lastToken waits for the emails and returns the newest link's token.
+func (f *fixture) lastToken(purpose string) string {
+	f.t.Helper()
+	f.service.Wait()
+	f.outbox.mu.Lock()
+	defer f.outbox.mu.Unlock()
+	if len(f.outbox.sent) == 0 {
+		f.t.Fatal("no email sent")
+	}
+	msg := f.outbox.sent[len(f.outbox.sent)-1]
+	link := linkPattern.FindStringSubmatch(msg.Body)
+	if msg.To != email || link == nil || link[1] != purpose {
+		f.t.Fatalf("want a %s link, got %+v", purpose, msg)
+	}
+	return link[2]
+}
+
+func TestSignUpStaysSignedInUntilSignOut(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.expect(401, "unauthenticated", "GET", "/v1/me", nil)
+
+	created := b.signUp()
+	cookie := created.header.Get("Set-Cookie")
+	for _, want := range []string{"HttpOnly", "SameSite=Lax", "Path=/", "Max-Age=2592000"} {
+		if !strings.Contains(cookie, want) {
+			t.Errorf("cookie %q lacks %s", cookie, want)
+		}
+	}
+	me := b.expect(200, "", "GET", "/v1/me", nil)
+	if me.Name != "Iks" || me.Email != email || me.EmailVerified || me.ID == "" || me.ID != created.ID {
+		t.Errorf("unexpected user %+v", me.userResponse)
+	}
+
+	// The cookie must be dead on the server, not only gone from the browser.
+	stolen := f.browser()
+	req, _ := http.NewRequest("GET", f.url, nil)
+	stolen.client.Jar.SetCookies(req.URL, b.client.Jar.Cookies(req.URL))
+	stolen.expect(200, "", "GET", "/v1/me", nil)
+	b.expect(204, "", "POST", "/v1/auth/sign-out", nil)
+	b.expect(401, "unauthenticated", "GET", "/v1/me", nil)
+	stolen.expect(401, "unauthenticated", "GET", "/v1/me", nil)
+}
+
+func TestSecureCookie(t *testing.T) {
+	t.Parallel()
+	rec := httptest.NewRecorder()
+	(&Handler{secureCookies: true}).setCookie(rec, "x", 1)
+	if got := rec.Header().Get("Set-Cookie"); !strings.Contains(got, "Secure") {
+		t.Errorf("cookie %q lacks Secure", got)
+	}
+}
+
+func TestSignUpRejects(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	tests := []struct {
+		email, name, password string
+		status                int
+		code                  string
+	}{
+		{strings.ToUpper(email), "Other", password, 409, "email-taken"},
+		{"nobody", "Iks", password, 422, "invalid-email"},
+		{"Iks <a@b.example>", "Iks", password, 422, "invalid-email"},
+		{"a@b.example\r\nBcc: c@d.example", "Iks", password, 422, "invalid-email"},
+		{"a@b.example", "  ", password, 422, "invalid-name"},
+		{"a@b.example", "evil\u202ename", password, 422, "invalid-name"},
+		{"a@b.example", strings.Repeat("x", 41), password, 422, "invalid-name"},
+		{"a@b.example", "Iks", "too short", 422, "invalid-password"},
+	}
+	for _, tt := range tests {
+		f.browser().expect(tt.status, tt.code, "POST", "/v1/auth/sign-up",
+			map[string]string{"email": tt.email, "name": tt.name, "password": tt.password})
+	}
+}
+
+func TestSignIn(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	b := f.browser()
+	b.expect(401, "invalid-credentials", "POST", "/v1/auth/sign-in", credentials("wrong password"))
+	b.expect(401, "invalid-credentials", "POST", "/v1/auth/sign-in",
+		map[string]string{"email": "nobody@myx.example", "password": password})
+	b.expect(200, "", "POST", "/v1/auth/sign-in",
+		map[string]string{"email": strings.ToUpper(email), "password": password})
+	b.expect(200, "", "GET", "/v1/me", nil)
+}
+
+func TestBruteForceIsLimitedPerAccount(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	b := f.browser()
+	for range 5 {
+		b.expect(401, "invalid-credentials", "POST", "/v1/auth/sign-in", credentials("wrong password"))
+	}
+	// Even the right password waits, or the limit would confirm a guess.
+	res := b.expect(429, "rate-limited", "POST", "/v1/auth/sign-in", credentials(password))
+	if res.header.Get("Retry-After") != "30" {
+		t.Errorf("Retry-After = %q, want 30", res.header.Get("Retry-After"))
+	}
+}
+
+func TestParallelGuessesCannotOutrunTheLimit(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	var wg sync.WaitGroup
+	statuses := make(chan int, 15)
+	for range 15 {
+		wg.Go(func() { statuses <- f.browser().do("POST", "/v1/auth/sign-in", credentials("wrong password")).status })
+	}
+	wg.Wait()
+	close(statuses)
+	checked := 0
+	for status := range statuses {
+		if status == 401 {
+			checked++
+		}
+	}
+	if checked != 5 {
+		t.Errorf("%d guesses were checked, want 5", checked)
+	}
+}
+
+func TestSignInIsLimitedPerIP(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	for i := range 40 {
+		// A new account each time, so only the IP limit can stop it.
+		body := map[string]string{"email": strings.Repeat("a", i+1) + "@myx.example", "password": password}
+		if b.do("POST", "/v1/auth/sign-in", body).status == 429 {
+			return
+		}
+	}
+	t.Error("40 accounts tried from one address without a 429")
+}
+
+func TestVerifyEmail(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.signUp()
+	first := f.lastToken("verify-email")
+	b.expect(202, "", "POST", "/v1/auth/verify-email/resend", nil)
+	second := f.lastToken("verify-email")
+
+	verify := func(status int, code, token string) {
+		t.Helper()
+		f.browser().expect(status, code, "POST", "/v1/auth/verify-email", map[string]string{"token": token})
+	}
+	verify(422, "invalid-token", first) // replaced by the second
+	verify(204, "", second)
+	verify(422, "invalid-token", second) // works once
+	if !b.expect(200, "", "GET", "/v1/me", nil).EmailVerified {
+		t.Error("still unverified")
+	}
+}
+
+func TestPasswordReset(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.signUp()
+	const newPassword = "a brand new password"
+	verifyToken := f.lastToken("verify-email")
+	f.browser().expect(202, "", "POST", "/v1/auth/password-reset", map[string]string{"email": email})
+	token := f.lastToken("reset-password")
+
+	confirm := func(status int, code, token, password string) {
+		t.Helper()
+		f.browser().expect(status, code, "POST", "/v1/auth/password-reset/confirm",
+			map[string]string{"token": token, "password": password})
+	}
+	confirm(422, "invalid-token", verifyToken, newPassword) // another purpose
+	confirm(422, "invalid-password", token, "short")        // does not burn the link
+	confirm(204, "", token, newPassword)
+	confirm(422, "invalid-token", token, newPassword)
+
+	b.expect(401, "unauthenticated", "GET", "/v1/me", nil) // old sessions end
+	b.expect(401, "invalid-credentials", "POST", "/v1/auth/sign-in", credentials(password))
+	b.expect(200, "", "POST", "/v1/auth/sign-in", credentials(newPassword))
+}
+
+func TestPasswordResetDoesNotRevealAccounts(t *testing.T) {
+	f := newFixture(t)
+	f.browser().expect(202, "", "POST", "/v1/auth/password-reset", map[string]string{"email": "nobody@myx.example"})
+	f.service.Wait()
+	if len(f.outbox.sent) != 0 {
+		t.Errorf("sent %+v", f.outbox.sent)
+	}
+}
+
+func TestExpiredTokensAreRefused(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.signUp()
+	token := f.lastToken("verify-email")
+	for _, table := range []string{"auth_sessions", "email_tokens"} {
+		if _, err := f.pool.Exec(t.Context(), "UPDATE identity."+table+" SET expires_at = now()"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b.expect(401, "unauthenticated", "GET", "/v1/me", nil)
+	b.expect(422, "invalid-token", "POST", "/v1/auth/verify-email", map[string]string{"token": token})
+}
+
+func TestSecretsAreStoredHashed(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.signUp()
+	req, _ := http.NewRequest("GET", f.url, nil)
+	session := b.client.Jar.Cookies(req.URL)[0].Value
+	for _, secret := range []string{session, f.lastToken("verify-email"), password} {
+		var found bool
+		err := f.pool.QueryRow(t.Context(), `
+			SELECT EXISTS (SELECT FROM identity.auth_sessions s WHERE s.token_hash = convert_to($1, 'UTF8'))
+			    OR EXISTS (SELECT FROM identity.email_tokens e WHERE e.token_hash = convert_to($1, 'UTF8'))
+			    OR EXISTS (SELECT FROM identity.users u WHERE strpos(u.password_hash, $1) > 0)`, secret).Scan(&found)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if found {
+			t.Error("a secret is stored in clear")
+		}
+	}
+}

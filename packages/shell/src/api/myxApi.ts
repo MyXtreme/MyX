@@ -1,0 +1,87 @@
+import { createApi, fetchBaseQuery } from "@reduxjs/toolkit/query/react";
+import type { components, operations } from "./schema";
+
+/** The signed-in user, as the server sends it. */
+export type User = components["schemas"]["User"];
+export type ApiError = components["schemas"]["Error"];
+
+type Body<Operation extends keyof operations> =
+  operations[Operation] extends {
+    requestBody: { content: { "application/json": infer B } };
+  }
+    ? B
+    : never;
+
+/**
+ * The API every MyX app shares: accounts now, preferences next. An app adds
+ * its own endpoints with `myxApi.injectEndpoints`. The session is an httpOnly
+ * cookie, so no token ever passes through here.
+ */
+export const myxApi = createApi({
+  reducerPath: "myxApi",
+  baseQuery: fetchBaseQuery({
+    // Absolute, because outside a browser (tests) fetch rejects "/v1".
+    baseUrl: `${globalThis.location?.origin ?? ""}/v1`,
+    credentials: "include",
+    // The server refuses unsafe methods without it (CSRF protection).
+    headers: { "X-MyX-CSRF": "1" },
+  }),
+  tagTypes: ["User"],
+  endpoints: (build) => ({
+    /** The signed-in user, or null: being signed out is not an error. */
+    getMe: build.query<User | null, void>({
+      query: () => ({
+        url: "/me",
+        validateStatus: ({ ok, status }) => ok || status === 401,
+      }),
+      transformResponse: (body: User, meta) =>
+        meta?.response?.status === 401 ? null : body,
+      providesTags: ["User"],
+    }),
+    signUp: build.mutation<User, Body<"signUp">>({
+      query: (body) => ({ url: "/auth/sign-up", method: "POST", body }),
+      invalidatesTags: (_user, error) => (error ? [] : ["User"]),
+    }),
+    signIn: build.mutation<User, Body<"signIn">>({
+      query: (body) => ({ url: "/auth/sign-in", method: "POST", body }),
+      invalidatesTags: (_user, error) => (error ? [] : ["User"]),
+    }),
+    signOut: build.mutation<void, void>({
+      query: () => ({ url: "/auth/sign-out", method: "POST" }),
+      // Nothing cached for this user may survive for the next one.
+      onQueryStarted: async (_arg, { dispatch, queryFulfilled }) => {
+        try {
+          await queryFulfilled;
+        } catch {
+          return; // still signed in; the caller shows the error
+        }
+        dispatch(myxApi.util.resetApiState());
+      },
+    }),
+    verifyEmail: build.mutation<void, Body<"verifyEmail">>({
+      query: (body) => ({ url: "/auth/verify-email", method: "POST", body }),
+      invalidatesTags: (_result, error) => (error ? [] : ["User"]),
+    }),
+    resendVerification: build.mutation<void, void>({
+      query: () => ({ url: "/auth/verify-email/resend", method: "POST" }),
+    }),
+    requestPasswordReset: build.mutation<void, Body<"requestPasswordReset">>({
+      query: (body) => ({ url: "/auth/password-reset", method: "POST", body }),
+    }),
+    confirmPasswordReset: build.mutation<void, Body<"confirmPasswordReset">>({
+      query: (body) => ({
+        url: "/auth/password-reset/confirm",
+        method: "POST",
+        body,
+      }),
+      // The server ended every session, this browser's included.
+      invalidatesTags: (_result, error) => (error ? [] : ["User"]),
+    }),
+  }),
+});
+
+export const {
+  useGetMeQuery,
+  useSignOutMutation,
+  useResendVerificationMutation,
+} = myxApi;

@@ -1,8 +1,46 @@
 -- name: CreateUser :one
-INSERT INTO identity.users (email, password_hash)
-VALUES ($1, $2)
-RETURNING id, email, created_at;
+INSERT INTO identity.users (email, name, password_hash)
+VALUES ($1, $2, $3)
+RETURNING id, email, name, email_verified_at;
 
 -- name: GetUserByEmail :one
-SELECT id, email, password_hash FROM identity.users
+SELECT id, email, name, password_hash, email_verified_at FROM identity.users
 WHERE lower(email) = lower($1);
+
+-- name: SetPasswordHash :exec
+UPDATE identity.users SET password_hash = $2 WHERE id = $1;
+
+-- name: MarkEmailVerified :exec
+UPDATE identity.users SET email_verified_at = coalesce(email_verified_at, now())
+WHERE id = $1;
+
+-- name: CreateSession :exec
+INSERT INTO identity.auth_sessions (token_hash, user_id, expires_at)
+VALUES ($1, $2, $3);
+
+-- name: GetSessionUser :one
+SELECT u.id, u.email, u.name, u.email_verified_at
+FROM identity.auth_sessions s
+JOIN identity.users u ON u.id = s.user_id
+WHERE s.token_hash = $1 AND s.expires_at > now();
+
+-- name: DeleteSession :exec
+DELETE FROM identity.auth_sessions WHERE token_hash = $1;
+
+-- name: DeleteUserSessions :exec
+DELETE FROM identity.auth_sessions WHERE user_id = $1;
+
+-- name: DeleteExpiredUserSessions :exec
+DELETE FROM identity.auth_sessions WHERE user_id = $1 AND expires_at <= now();
+
+-- name: CreateEmailToken :exec
+INSERT INTO identity.email_tokens (token_hash, user_id, purpose, expires_at)
+VALUES ($1, $2, $3, $4);
+
+-- name: DeleteEmailTokens :exec
+DELETE FROM identity.email_tokens WHERE user_id = $1 AND purpose = $2;
+
+-- name: ConsumeEmailToken :one
+DELETE FROM identity.email_tokens
+WHERE token_hash = $1 AND purpose = $2 AND expires_at > now()
+RETURNING user_id;

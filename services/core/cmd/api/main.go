@@ -8,9 +8,15 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"syscall"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MyXtreme/MyX/services/core/internal/identity"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/config"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
 )
 
 func main() {
@@ -18,20 +24,22 @@ func main() {
 	logger := slog.New(slog.NewJSONHandler(os.Stdout, nil))
 	slog.SetDefault(logger)
 
-	//setting port
-	port := os.Getenv("PORT")
-	if port == "" {
-		port = "8080"
+	//settings from the environment
+	cfg, err := config.Load(os.Getenv)
+	if err != nil {
+		slog.Error("config", "err", err)
+		os.Exit(1)
 	}
-	addr := ":" + port
+	addr := ":" + cfg.Port
+
+	sender, err := newMailSender(cfg.SMTP)
+	if err != nil {
+		slog.Error("mail config", "err", err)
+		os.Exit(1)
+	}
 
 	//setting database connection
-	dbURL, exists := os.LookupEnv("DATABASE_URL")
-	if !exists || dbURL == "" {
-		dbURL = "postgres://myxtreme:1234@localhost:5432/myx"
-	}
-
-	pool, err := pgxpool.New(context.Background(), dbURL) 
+	pool, err := pgxpool.New(context.Background(), cfg.DatabaseURL)
 	if err != nil {
 		slog.Error("db config", "err", err)
 		os.Exit(1)
@@ -39,7 +47,7 @@ func main() {
 	defer pool.Close()
 
 	//pinging db
-	pingCtx, cancelPing := context.WithTimeout(context.Background(), 5 * time.Second)
+	pingCtx, cancelPing := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancelPing()
 	if err := pool.Ping(pingCtx); err != nil {
 		slog.Error("db unreachable", "err", err)
@@ -48,16 +56,21 @@ func main() {
 	slog.Info("db connected")
 
 	//set router
-	mux := newMux(pool)
+	accounts := identity.NewService(pool, sender, cfg.AppURL)
+	mux := newMux(pool, identity.NewHandler(accounts, cfg.SecureCookies(), cfg.TrustProxy))
 	//server
 	srv := &http.Server{
-		Addr:        addr,
-		Handler:     mux,
-		IdleTimeout: 60 * time.Second,
-		ErrorLog:    slog.NewLogLogger(logger.Handler(), slog.LevelError),
+		Addr:              addr,
+		Handler:           httpx.Guard(mux),
+		ReadHeaderTimeout: 5 * time.Second,
+		ReadTimeout:       15 * time.Second,
+		WriteTimeout:      30 * time.Second,
+		IdleTimeout:       60 * time.Second,
+		ErrorLog:          slog.NewLogLogger(logger.Handler(), slog.LevelError),
 	}
 
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	//Ctrl+C locally, SIGTERM from Docker
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
 	go func() {
@@ -81,16 +94,30 @@ func main() {
 		}
 	}
 
+	accounts.Wait()
+
 	slog.Info("server stopped")
 
 }
 
+// newMailSender sends through SMTP when it is configured, else to the log.
+func newMailSender(smtp *config.SMTP) (mail.Sender, error) {
+	if smtp == nil {
+		return mail.LogSender{}, nil
+	}
+	return mail.NewSMTPSender(smtp.Addr, smtp.Username, smtp.Password, smtp.From)
+}
 
 type pinger interface {
 	Ping(ctx context.Context) error
 }
 
-func newMux(db pinger) *http.ServeMux {
+// module is a part of the API that registers its own routes.
+type module interface {
+	Routes(mux *http.ServeMux)
+}
+
+func newMux(db pinger, modules ...module) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, r *http.Request) {
 		_, _ = fmt.Fprintln(w, "ok")
@@ -105,6 +132,9 @@ func newMux(db pinger) *http.ServeMux {
 			_, _ = fmt.Fprintln(w, "ready")
 		}
 	})
+	for _, m := range modules {
+		m.Routes(mux)
+	}
 
 	return mux
 }

@@ -8,6 +8,7 @@ import {
   type ThunkDispatch,
   type UnknownAction,
 } from "@reduxjs/toolkit";
+import { myxApi } from "../api/myxApi";
 import { myxStoreParts, type MyxStoreOptions } from "./myxStore";
 import type { ShellRootState } from "./shellReducer";
 
@@ -35,7 +36,8 @@ export type MyxStore<R extends ReducersMapObject> = EnhancedStore<
 
 /**
  * Builds a MyX app's store: the shell state (layout, preferences, settings)
- * restored from storage and saved when it changes, plus the app's slices.
+ * restored from storage and saved when it changes, the shared API cache and
+ * the app's slices.
  * Every app builds its store here, so the shell part is never copied.
  */
 export function createMyxStore<R extends ReducersMapObject>({
@@ -47,7 +49,11 @@ export function createMyxStore<R extends ReducersMapObject>({
   const parts = myxStoreParts(options);
   // Built from a plain reducer map: the generic app map is typed once, in
   // the return type, instead of through configureStore's inference.
-  const reducerMap: ReducersMapObject = { ...reducers, ...parts.reducers };
+  const reducerMap: ReducersMapObject = {
+    ...reducers,
+    ...parts.reducers,
+    [myxApi.reducerPath]: myxApi.reducer,
+  };
   const store = configureStore({
     reducer: combineReducers(reducerMap),
     // Shape-checked by each persisted slice's sanitize, not by the compiler.
@@ -61,8 +67,11 @@ export function createMyxStore<R extends ReducersMapObject>({
         },
       })
         .prepend(...prepend)
-        // Typed for ShellRootState, which the map above always mounts.
-        .concat(parts.persistMiddleware as Middleware),
+        // Typed for the shell and API state, which the map above mounts.
+        .concat(
+          parts.persistMiddleware as Middleware,
+          myxApi.middleware as Middleware,
+        ),
   });
   return store as unknown as MyxStore<R>;
 }
