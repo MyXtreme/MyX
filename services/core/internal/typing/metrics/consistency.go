@@ -1,6 +1,10 @@
 package metrics
 
-import "math"
+import (
+	"math"
+
+	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+)
 
 const (
 	// Intervals shorter than this say nothing about typing rhythm.
@@ -11,9 +15,17 @@ const (
 
 // consistencyOf ports consistencyOf: how even the typing was while typing,
 // 0..100, from the spread of the raw speed between samples. Raw speed, so
-// fixing a mistake doesn't lower it; idle time is left out, because pauses
+// fixing a mistake doesn't lower it; pauses are left out whole, because they
 // have their own figures. nil when the run is too short to tell.
 func consistencyOf(samples []SpeedSample, idle []IdleSegment) *float64 {
+	// An idle segment starts a threshold into its gap. Leave out the whole
+	// gap, or those first milliseconds would count as very slow typing.
+	gaps := make([]IdleSegment, len(idle))
+	for i, segment := range idle {
+		segment.StartMs -= model.PauseMs
+		gaps[i] = segment
+	}
+
 	var speeds []float64
 	for i := 1; i < len(samples); i++ {
 		from, to := samples[i-1], samples[i]
@@ -21,7 +33,7 @@ func consistencyOf(samples []SpeedSample, idle []IdleSegment) *float64 {
 		if intervalMs < minIntervalMs {
 			continue
 		}
-		activeMs := intervalMs - idleMsBetween(idle, from.ElapsedMs, to.ElapsedMs)
+		activeMs := intervalMs - idleMsBetween(gaps, from.ElapsedMs, to.ElapsedMs)
 		if activeMs < minActiveMs {
 			continue
 		}

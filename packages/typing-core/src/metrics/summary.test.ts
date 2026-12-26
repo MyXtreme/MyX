@@ -78,16 +78,16 @@ describe("consistencyOf", () => {
     expect(consistencyOf(samplesOf([1000, 5, 5], [2000, 10, 7]), [])).toBe(100);
   });
 
-  it("measures only the active part of an interval", () => {
-    // 5 keys in 1000 ms, then 3 in the 600 ms left by the pause.
-    const idle = [{ type: "pause" as const, startMs: 1400, endMs: 1800 }];
-    expect(consistencyOf(samplesOf([1000, 5, 5], [2000, 8, 8]), idle)).toBe(100);
+  it("leaves out a whole pause, its first 400 ms included", () => {
+    // A 1400 ms gap (1400-2800) leaves 600 ms of typing for 3 keys.
+    const idle = [{ type: "pause" as const, startMs: 1800, endMs: 2800 }];
+    expect(consistencyOf(samplesOf([1000, 5, 5], [3000, 8, 8]), idle)).toBe(100);
   });
 
   it("is null when fewer than two intervals can be measured", () => {
     expect(consistencyOf(samplesOf([1000, 5, 5]), [])).toBeNull();
     // The second interval is short, the third almost all idle.
-    const idle = [{ type: "pause" as const, startMs: 1500, endMs: 2400 }];
+    const idle = [{ type: "pause" as const, startMs: 1900, endMs: 2400 }];
     expect(
       consistencyOf(samplesOf([1000, 5, 5], [1400, 7, 7], [2400, 8, 8]), idle),
     ).toBeNull();

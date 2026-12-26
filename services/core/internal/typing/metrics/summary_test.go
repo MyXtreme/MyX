@@ -70,13 +70,13 @@ func TestConsistency(t *testing.T) {
 		{"uneven speed", []SpeedSample{{}, sample(1000, 5, 5), sample(2000, 20, 20)}, nil, new(50.0)},
 		// The second second types 5 keys but deletes 3 characters.
 		{"a correction costs nothing", []SpeedSample{{}, sample(1000, 5, 5), sample(2000, 10, 7)}, nil, new(100.0)},
-		// 5 keys in 1000 ms, then 3 in the 600 ms left by the pause.
-		{"only active time counts", []SpeedSample{{}, sample(1000, 5, 5), sample(2000, 8, 8)},
-			[]IdleSegment{{model.Pause, 1400, 1800}}, new(100.0)},
+		// A 1400 ms gap (1400-2800) leaves 600 ms of typing for 3 keys.
+		{"a whole pause is left out", []SpeedSample{{}, sample(1000, 5, 5), sample(3000, 8, 8)},
+			[]IdleSegment{{model.Pause, 1800, 2800}}, new(100.0)},
 		{"one interval is too few", []SpeedSample{{}, sample(1000, 5, 5)}, nil, nil},
 		{"short and idle intervals are skipped",
 			[]SpeedSample{{}, sample(1000, 5, 5), sample(1400, 7, 7), sample(2400, 8, 8)},
-			[]IdleSegment{{model.Pause, 1500, 2400}}, nil},
+			[]IdleSegment{{model.Pause, 1900, 2400}}, nil},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
