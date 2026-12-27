@@ -1,4 +1,10 @@
 export {
+  accountSlice,
+  accountOpened,
+  accountClosed,
+  type AccountState,
+} from "./accountSlice";
+export {
   layoutSlice,
   layoutModeChanged,
   type LayoutMode,
@@ -24,6 +30,7 @@ export {
   shellReducer,
   selectIsImmersive,
   selectLayoutMode,
+  selectOverlayOpen,
   selectSettingsOpen,
   selectTheme,
   type ShellRootState,

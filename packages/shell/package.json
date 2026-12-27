@@ -12,7 +12,8 @@
   "scripts": {
     "typecheck": "tsc",
     "lint": "eslint .",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "generate": "pnpm dlx openapi-typescript@7.13.0 ../../services/core/api/openapi.yaml -o src/api/schema.d.ts"
   },
   "dependencies": {
     "@myx/ui": "workspace:*",

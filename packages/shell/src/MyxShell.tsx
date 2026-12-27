@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AccountDialog } from "./account/AccountDialog";
 import { Footer } from "./Footer";
 import { Navigation } from "./Navigation";
 import { SettingsDialog } from "./settings/SettingsDialog";
@@ -13,32 +14,22 @@ export interface MyxShellProps {
    * one). They should change only the app's own slices.
    */
   settings?: ReactNode;
-  /** Opens the profile (the user icon in the navigation). */
-  onOpenProfile?: () => void;
   children: ReactNode;
 }
 
 /**
  * The frame every MyX app shares: navigation, the app's main, footer and
- * the settings overlay. In focused mode (from the store) the chrome fades.
+ * the settings and account overlays. In focused mode (from the store) the chrome fades.
  */
-export function MyxShell({
-  appName,
-  settings,
-  onOpenProfile,
-  children,
-}: MyxShellProps) {
+export function MyxShell({ appName, settings, children }: MyxShellProps) {
   const { immersive } = useShellChrome();
   return (
     <div id="app">
-      <Navigation
-        appName={appName}
-        immersive={immersive}
-        onOpenProfile={onOpenProfile}
-      />
+      <Navigation appName={appName} immersive={immersive} />
       {children}
       <Footer immersive={immersive} />
       <SettingsDialog>{settings}</SettingsDialog>
+      <AccountDialog />
     </div>
   );
 }

@@ -35,3 +35,238 @@ paths:
             text/plain:
               schema:
                 type: string
+  /v1/auth/sign-up:
+    post:
+      security: []
+      operationId: signUp
+      summary: create an account and sign in
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, name, password]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  maxLength: 254
+                name:
+                  type: string
+                  minLength: 1
+                  maxLength: 40
+                password:
+                  $ref: "#/components/schemas/NewPassword"
+      responses:
+        "201":
+          description: signed up; sets the session cookie and emails a verification link
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/auth/sign-in:
+    post:
+      security: []
+      operationId: signIn
+      summary: start a session
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email, password]
+              properties:
+                email:
+                  type: string
+                password:
+                  type: string
+      responses:
+        "200":
+          description: signed in; sets the session cookie
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/auth/sign-out:
+    post:
+      security: []
+      operationId: signOut
+      summary: end the session; fine to call when signed out
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "204":
+          description: signed out; clears the session cookie
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/auth/verify-email:
+    post:
+      security: []
+      operationId: verifyEmail
+      summary: redeem a verification link
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token]
+              properties:
+                token:
+                  type: string
+      responses:
+        "204":
+          description: the address is verified
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/auth/verify-email/resend:
+    post:
+      operationId: resendVerification
+      summary: email a new verification link to the signed-in user
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      responses:
+        "202":
+          description: the email is on its way (or the address is already verified)
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/auth/password-reset:
+    post:
+      security: []
+      operationId: requestPasswordReset
+      summary: email a reset link if the account exists
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [email]
+              properties:
+                email:
+                  type: string
+      responses:
+        "202":
+          description: accepted; the answer is the same when there is no such account
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/auth/password-reset/confirm:
+    post:
+      security: []
+      operationId: confirmPasswordReset
+      summary: redeem a reset link; ends every session of the user
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [token, password]
+              properties:
+                token:
+                  type: string
+                password:
+                  $ref: "#/components/schemas/NewPassword"
+      responses:
+        "204":
+          description: the password is changed
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/me:
+    get:
+      operationId: getMe
+      summary: the signed-in user
+      responses:
+        "200":
+          description: signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+security:
+  - session: []
+components:
+  securitySchemes:
+    session:
+      type: apiKey
+      in: cookie
+      name: myx_session
+  parameters:
+    Csrf:
+      name: X-MyX-CSRF
+      in: header
+      required: true
+      description: any value; a foreign page cannot send a custom header
+      schema:
+        type: string
+  schemas:
+    User:
+      type: object
+      required: [id, name, email, emailVerified]
+      properties:
+        id:
+          type: string
+          format: uuid
+        name:
+          type: string
+        email:
+          type: string
+        emailVerified:
+          type: boolean
+    NewPassword:
+      type: string
+      minLength: 10
+      maxLength: 128
+    Error:
+      type: object
+      required: [code, message]
+      properties:
+        code:
+          type: string
+          description: what clients map to their own text
+          enum:
+            - invalid-request
+            - body-too-large
+            - csrf
+            - invalid-email
+            - invalid-name
+            - invalid-password
+            - invalid-token
+            - email-taken
+            - invalid-credentials
+            - unauthenticated
+            - rate-limited
+            - internal
+        message:
+          type: string
+          description: for logs, not for users
+  responses:
+    Error:
+      description: failed; 429 also carries Retry-After in seconds
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"

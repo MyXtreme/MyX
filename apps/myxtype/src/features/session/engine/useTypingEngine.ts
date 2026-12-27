@@ -9,7 +9,7 @@ import {
 } from "@myx/typing-core";
 import { useLatestRef } from "@myx/hooks";
 import { useInputManager, type InputKeyEvent } from "@myx/input";
-import { selectSettingsOpen } from "@myx/shell";
+import { selectOverlayOpen } from "@myx/shell";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
 import { selectTypingConfig } from "../preferences/typingPrefsSlice";
 import {
@@ -33,7 +33,7 @@ export function useTypingEngine() {
   const status = useAppSelector(selectStatus);
   const config = useAppSelector(selectTypingConfig);
   const activity = useAppSelector(selectActivity);
-  const settingsOpen = useAppSelector(selectSettingsOpen);
+  const overlayOpen = useAppSelector(selectOverlayOpen);
   const text = useSessionText();
   const [typedText, setTypedText] = useState("");
   const recorder = useSessionRecorder(config);
@@ -44,7 +44,7 @@ export function useTypingEngine() {
     activity,
     text,
     typedText,
-    settingsOpen,
+    overlayOpen,
   });
 
   const start = useCallback(() => {
@@ -66,9 +66,9 @@ export function useTypingEngine() {
   );
 
   const onKey = (input: InputKeyEvent) => {
-    const { status, config, text, typedText, settingsOpen } = latest.current;
-    // Keys pressed in the settings overlay belong to it, not to the test.
-    if (settingsOpen) return;
+    const { status, config, text, typedText, overlayOpen } = latest.current;
+    // Keys pressed in a shell overlay belong to it, not to the test.
+    if (overlayOpen) return;
     const intent = routeKey(input, {
       status,
       config,

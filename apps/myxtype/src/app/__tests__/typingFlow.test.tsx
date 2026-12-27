@@ -9,9 +9,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryPreferences, selectLayoutMode } from "@myx/shell";
 import App from "../App";
 import { makeStore } from "../../store/store";
+import { stubApi } from "./fakeApi";
 import { selectSessionResults } from "../../features/results/state/selectors";
 
 beforeEach(() => {
+  stubApi();
   vi.useFakeTimers({ now: new Date("2026-01-01T00:00:00Z") });
   window.matchMedia ??= ((query: string) => ({
     matches: false,

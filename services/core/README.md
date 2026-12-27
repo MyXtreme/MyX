@@ -1,6 +1,29 @@
-# MyX Core (planned)
+# MyX Core
 
-Go + PostgreSQL + Redis. Not implemented yet; this is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
+Go + PostgreSQL, later Redis. Built so far: the typing-core port and accounts (Phases 0–2); the rest is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
+
+## Run it
+
+```bash
+docker compose -f ../../deploy/docker-compose.yml up -d
+goose -dir migrations postgres "postgres://myxtreme:1234@localhost:5432/myx" up
+go run ./cmd/api
+```
+
+Then `pnpm dev` from the root: the app forwards `/v1` to port 8080. Emails go to the API's log, so verification and reset links are there.
+
+`go test ./...` skips the database tests unless `TEST_DATABASE_URL` is set. Each one creates and drops a database of its own, so the development URL above is safe to use.
+
+After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; after changing a query or migration, `pnpm --filter @myx/core generate`.
+
+| Variable | Development default | Meaning |
+|---|---|---|
+| `APP_ENV` | `development` | `production` refuses to start unless everything below except `PORT` and `TRUST_PROXY` is set |
+| `PORT` | `8080` | |
+| `DATABASE_URL` | the compose database | |
+| `APP_URL` | `http://localhost:5173` | where emailed links point; `https` also makes the cookie `Secure` |
+| `TRUST_PROXY` | off | `true` behind our own proxy: rate limits then use `X-Forwarded-For` |
+| `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | emails go to the log | the email provider, over STARTTLS (port 587) |
 
 ## Responsibilities
 

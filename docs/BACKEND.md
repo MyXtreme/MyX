@@ -2,7 +2,7 @@
 
 The shape of the backend that serves every MyX app, how its data is stored, and the order to build it in.
 
-- **Status:** planned. Nothing on the server is built yet. V1 of MyXtype ships with Phases 0–4 (§8).
+- **Status:** Phases 0–2 are built: the Go service, the typing-core port and accounts. V1 of MyXtype ships with Phases 0–4 (§8).
 - **Related docs:**
   - [DATA_FLOW.md](DATA_FLOW.md) describes the client ↔ API flows: the upload and trust pipeline, preference sync, the HTTP contract and the jobs. "DATA_FLOW §n" below points to its sections.
   - [services/core/README.md](../services/core/README.md) describes the Go module layout.

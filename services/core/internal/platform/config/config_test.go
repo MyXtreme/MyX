@@ -1,0 +1,51 @@
+package config
+
+import (
+	"strings"
+	"testing"
+)
+
+func env(values map[string]string) func(string) string {
+	return func(key string) string { return values[key] }
+}
+
+func TestLoadDevelopmentDefaults(t *testing.T) {
+	cfg, err := Load(env(nil))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Port != "8080" || cfg.SMTP != nil || cfg.SecureCookies() || cfg.TrustProxy {
+		t.Errorf("unexpected defaults: %+v", cfg)
+	}
+}
+
+func TestLoadProductionRefusesMissingSettings(t *testing.T) {
+	_, err := Load(env(map[string]string{"APP_ENV": "production", "APP_URL": "http://myx.example"}))
+	if err == nil {
+		t.Fatal("want an error")
+	}
+	for _, want := range []string{"DATABASE_URL", "SMTP_ADDR", "MAIL_FROM", "APP_URL must be https"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("error does not mention %q: %v", want, err)
+		}
+	}
+}
+
+func TestLoadProduction(t *testing.T) {
+	cfg, err := Load(env(map[string]string{
+		"APP_ENV": "production", "APP_URL": "https://myx.example/", "DATABASE_URL": "postgres://db",
+		"SMTP_ADDR": "smtp.example:587", "SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "MAIL_FROM": "a@myx.example",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !cfg.SecureCookies() || cfg.AppURL != "https://myx.example" || cfg.SMTP == nil {
+		t.Errorf("unexpected config: %+v", cfg)
+	}
+}
+
+func TestLoadRejectsUnknownEnvironment(t *testing.T) {
+	if _, err := Load(env(map[string]string{"APP_ENV": "prod"})); err == nil {
+		t.Error("a mistyped APP_ENV must not fall back to development")
+	}
+}

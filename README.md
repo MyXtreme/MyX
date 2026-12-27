@@ -52,11 +52,12 @@ Open http://localhost:5173 and start typing.
 
 ### Running the API
 
-The app does not need the API yet. To run it, you also need [Go](https://go.dev) 1.27+ and [Docker](https://www.docker.com).
+The app runs without the API; only accounts need it. To run it, you also need [Go](https://go.dev) 1.27+, [Docker](https://www.docker.com) and [goose](https://github.com/pressly/goose).
 
 ```sh
 docker compose -f deploy/docker-compose.yml up -d   # PostgreSQL
 cd services/core
+goose -dir migrations postgres "postgres://myxtreme:1234@localhost:5432/myx" up
 go run ./cmd/api                                    # http://localhost:8080/healthz
 ```
 
@@ -72,7 +73,7 @@ pnpm check   # typecheck, lint, test and build (needs Go)
 
 1. **Record.** While you type, the app records every key press and its timing as a session.
 2. **Analyse.** `typing-core` turns the session into a summary (speed, accuracy, consistency, pauses), the graph and the replay, all in the browser.
-3. **Verify** (in progress). The Go service will replay the same session and recalculate the summary, so saved results can be trusted. The calculation is written and tested against the same sample sessions as the browser version. Accounts, uploads and history come next.
+3. **Verify** (in progress). The Go service will replay the same session and recalculate the summary, so saved results can be trusted. The calculation is written and tested against the same sample sessions as the browser version. Accounts work; uploads and history come next.
 
 ## Project structure
 

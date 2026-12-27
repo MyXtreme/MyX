@@ -1,0 +1,78 @@
+// Package config reads the server's settings from the environment.
+package config
+
+import (
+	"errors"
+	"fmt"
+	"net/url"
+	"strings"
+)
+
+// Config is everything cmd/api needs to start.
+type Config struct {
+	Port        string
+	DatabaseURL string
+	// AppURL is where the client lives; links in emails point to it.
+	AppURL string
+	// TrustProxy reads the client's address from X-Forwarded-For. Only safe
+	// when every request comes through our own proxy.
+	TrustProxy bool
+	// SMTP is nil when emails go to the log (development only).
+	SMTP *SMTP
+}
+
+// SMTP is the transactional email provider.
+type SMTP struct {
+	Addr, Username, Password, From string
+}
+
+// SecureCookies says whether the client is served over HTTPS.
+func (c Config) SecureCookies() bool { return strings.HasPrefix(c.AppURL, "https://") }
+
+// Load reads the config through getenv (os.Getenv). Development has a default
+// for everything; production refuses to start on a missing or unsafe setting.
+func Load(getenv func(string) string) (Config, error) {
+	production := false
+	switch env := getenv("APP_ENV"); env {
+	case "", "development":
+	case "production":
+		production = true
+	default:
+		return Config{}, fmt.Errorf("APP_ENV: unknown value %q", env)
+	}
+
+	var problems []error
+	get := func(key, fallback string) string {
+		if value := getenv(key); value != "" {
+			return value
+		}
+		if production {
+			problems = append(problems, fmt.Errorf("%s is required in production", key))
+		}
+		return fallback
+	}
+
+	cfg := Config{
+		Port:        getenv("PORT"),
+		DatabaseURL: get("DATABASE_URL", "postgres://myxtreme:1234@localhost:5432/myx"),
+		AppURL:      strings.TrimRight(get("APP_URL", "http://localhost:5173"), "/"),
+		TrustProxy:  getenv("TRUST_PROXY") == "true",
+	}
+	if cfg.Port == "" {
+		cfg.Port = "8080"
+	}
+	if u, err := url.Parse(cfg.AppURL); err != nil || u.Host == "" {
+		problems = append(problems, fmt.Errorf("APP_URL: %q is not an absolute URL", cfg.AppURL))
+	} else if production && u.Scheme != "https" {
+		problems = append(problems, errors.New("APP_URL must be https in production"))
+	}
+	if production || getenv("SMTP_ADDR") != "" {
+		cfg.SMTP = &SMTP{
+			Addr:     get("SMTP_ADDR", ""),
+			Username: get("SMTP_USERNAME", ""),
+			Password: get("SMTP_PASSWORD", ""),
+			From:     get("MAIL_FROM", "MyX <no-reply@localhost>"),
+		}
+	}
+	return cfg, errors.Join(problems...)
+}

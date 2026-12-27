@@ -1,0 +1,102 @@
+import type { AccountView } from "../state/accountSlice";
+
+export interface AccountField {
+  name: "email" | "name" | "password";
+  label: string;
+  type: "email" | "text" | "password";
+  /** Tells password managers what to fill in or save. */
+  autoComplete: string;
+  minLength?: number;
+  maxLength?: number;
+}
+
+export interface AccountFormSpec {
+  title: string;
+  hint?: string;
+  fields: readonly AccountField[];
+  submit: string;
+  /** Other views this one links to. */
+  links: readonly { view: AccountView; label: string }[];
+  /** Where a success leads. Without it the overlay closes. */
+  done?: { view: AccountView; notice?: string };
+}
+
+const EMAIL: AccountField = {
+  name: "email",
+  label: "Email",
+  type: "email",
+  autoComplete: "username",
+  maxLength: 254,
+};
+
+const NAME: AccountField = {
+  name: "name",
+  label: "Name",
+  type: "text",
+  autoComplete: "nickname",
+  maxLength: 40,
+};
+
+const PASSWORD: AccountField = {
+  name: "password",
+  label: "Password",
+  type: "password",
+  autoComplete: "current-password",
+};
+
+const NEW_PASSWORD: AccountField = {
+  ...PASSWORD,
+  label: "Password (10+ characters)",
+  autoComplete: "new-password",
+  minLength: 10,
+  maxLength: 128,
+};
+
+const TO_SIGN_IN = { view: "sign-in", label: "Sign in" } as const;
+
+/** Every account view is the same form with other fields. */
+export const ACCOUNT_FORMS: Record<AccountView, AccountFormSpec> = {
+  "sign-in": {
+    title: "Sign in",
+    fields: [EMAIL, PASSWORD],
+    submit: "Sign in",
+    links: [
+      { view: "sign-up", label: "Create an account" },
+      { view: "forgot-password", label: "Forgot password?" },
+    ],
+  },
+  "sign-up": {
+    title: "Create an account",
+    fields: [NAME, EMAIL, NEW_PASSWORD],
+    submit: "Create account",
+    links: [TO_SIGN_IN],
+    // Signed in by then, so the overlay shows the account instead.
+    done: { view: "sign-in" },
+  },
+  "forgot-password": {
+    title: "Forgot password",
+    hint: "We'll email you a link to choose a new one.",
+    fields: [EMAIL],
+    submit: "Send link",
+    links: [TO_SIGN_IN],
+    done: {
+      view: "forgot-password",
+      notice: "If this email has an account, a link is on its way.",
+    },
+  },
+  "reset-password": {
+    title: "New password",
+    hint: "This signs you out everywhere else.",
+    fields: [NEW_PASSWORD],
+    submit: "Change password",
+    links: [TO_SIGN_IN],
+    done: { view: "sign-in", notice: "Password changed. Sign in with it." },
+  },
+  "verify-email": {
+    title: "Confirm your email",
+    fields: [],
+    submit: "Confirm email",
+    links: [],
+    done: { view: "sign-in", notice: "Email confirmed." },
+  },
+};

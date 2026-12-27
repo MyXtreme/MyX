@@ -11,44 +11,224 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const consumeEmailToken = `-- name: ConsumeEmailToken :one
+DELETE FROM identity.email_tokens
+WHERE token_hash = $1 AND purpose = $2 AND expires_at > now()
+RETURNING user_id
+`
+
+type ConsumeEmailTokenParams struct {
+	TokenHash []byte
+	Purpose   string
+}
+
+func (q *Queries) ConsumeEmailToken(ctx context.Context, arg ConsumeEmailTokenParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, consumeEmailToken, arg.TokenHash, arg.Purpose)
+	var user_id pgtype.UUID
+	err := row.Scan(&user_id)
+	return user_id, err
+}
+
+const createEmailToken = `-- name: CreateEmailToken :exec
+INSERT INTO identity.email_tokens (token_hash, user_id, purpose, expires_at)
+VALUES ($1, $2, $3, $4)
+`
+
+type CreateEmailTokenParams struct {
+	TokenHash []byte
+	UserID    pgtype.UUID
+	Purpose   string
+	ExpiresAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateEmailToken(ctx context.Context, arg CreateEmailTokenParams) error {
+	_, err := q.db.Exec(ctx, createEmailToken,
+		arg.TokenHash,
+		arg.UserID,
+		arg.Purpose,
+		arg.ExpiresAt,
+	)
+	return err
+}
+
+const createSession = `-- name: CreateSession :exec
+INSERT INTO identity.auth_sessions (token_hash, user_id, expires_at)
+VALUES ($1, $2, $3)
+`
+
+type CreateSessionParams struct {
+	TokenHash []byte
+	UserID    pgtype.UUID
+	ExpiresAt pgtype.Timestamptz
+}
+
+func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) error {
+	_, err := q.db.Exec(ctx, createSession, arg.TokenHash, arg.UserID, arg.ExpiresAt)
+	return err
+}
+
 const createUser = `-- name: CreateUser :one
-INSERT INTO identity.users (email, password_hash)
-VALUES ($1, $2)
-RETURNING id, email, created_at
+INSERT INTO identity.users (email, name, password_hash)
+VALUES ($1, $2, $3)
+RETURNING id, email, name, email_verified_at
 `
 
 type CreateUserParams struct {
 	Email        string
+	Name         string
 	PasswordHash string
 }
 
 type CreateUserRow struct {
-	ID        pgtype.UUID
-	Email     string
-	CreatedAt pgtype.Timestamptz
+	ID              pgtype.UUID
+	Email           string
+	Name            string
+	EmailVerifiedAt pgtype.Timestamptz
 }
 
 func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.PasswordHash)
+	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.Name, arg.PasswordHash)
 	var i CreateUserRow
-	err := row.Scan(&i.ID, &i.Email, &i.CreatedAt)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.EmailVerifiedAt,
+	)
+	return i, err
+}
+
+const deleteEmailTokens = `-- name: DeleteEmailTokens :exec
+DELETE FROM identity.email_tokens WHERE user_id = $1 AND purpose = $2
+`
+
+type DeleteEmailTokensParams struct {
+	UserID  pgtype.UUID
+	Purpose string
+}
+
+func (q *Queries) DeleteEmailTokens(ctx context.Context, arg DeleteEmailTokensParams) error {
+	_, err := q.db.Exec(ctx, deleteEmailTokens, arg.UserID, arg.Purpose)
+	return err
+}
+
+const deleteExpiredUserSessions = `-- name: DeleteExpiredUserSessions :exec
+DELETE FROM identity.auth_sessions WHERE user_id = $1 AND expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredUserSessions(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteExpiredUserSessions, userID)
+	return err
+}
+
+const deleteSession = `-- name: DeleteSession :exec
+DELETE FROM identity.auth_sessions WHERE token_hash = $1
+`
+
+func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
+	_, err := q.db.Exec(ctx, deleteSession, tokenHash)
+	return err
+}
+
+const deleteUserSessions = `-- name: DeleteUserSessions :exec
+DELETE FROM identity.auth_sessions WHERE user_id = $1
+`
+
+func (q *Queries) DeleteUserSessions(ctx context.Context, userID pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUserSessions, userID)
+	return err
+}
+
+const getSessionUser = `-- name: GetSessionUser :one
+SELECT u.id, u.email, u.name, u.email_verified_at
+FROM identity.auth_sessions s
+JOIN identity.users u ON u.id = s.user_id
+WHERE s.token_hash = $1 AND s.expires_at > now()
+`
+
+type GetSessionUserRow struct {
+	ID              pgtype.UUID
+	Email           string
+	Name            string
+	EmailVerifiedAt pgtype.Timestamptz
+}
+
+func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
+	row := q.db.QueryRow(ctx, getSessionUser, tokenHash)
+	var i GetSessionUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.EmailVerifiedAt,
+	)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, password_hash FROM identity.users
+SELECT id, email, name, password_hash, email_verified_at FROM identity.users
 WHERE lower(email) = lower($1)
 `
 
 type GetUserByEmailRow struct {
-	ID           pgtype.UUID
-	Email        string
-	PasswordHash string
+	ID              pgtype.UUID
+	Email           string
+	Name            string
+	PasswordHash    string
+	EmailVerifiedAt pgtype.Timestamptz
 }
 
 func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (GetUserByEmailRow, error) {
 	row := q.db.QueryRow(ctx, getUserByEmail, lower)
 	var i GetUserByEmailRow
-	err := row.Scan(&i.ID, &i.Email, &i.PasswordHash)
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.PasswordHash,
+		&i.EmailVerifiedAt,
+	)
 	return i, err
+}
+
+const markEmailVerified = `-- name: MarkEmailVerified :exec
+UPDATE identity.users SET email_verified_at = coalesce(email_verified_at, now())
+WHERE id = $1
+`
+
+func (q *Queries) MarkEmailVerified(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, markEmailVerified, id)
+	return err
+}
+
+const setPasswordHash = `-- name: SetPasswordHash :exec
+UPDATE identity.users SET password_hash = $2 WHERE id = $1
+`
+
+type SetPasswordHashParams struct {
+	ID           pgtype.UUID
+	PasswordHash string
+}
+
+func (q *Queries) SetPasswordHash(ctx context.Context, arg SetPasswordHashParams) error {
+	_, err := q.db.Exec(ctx, setPasswordHash, arg.ID, arg.PasswordHash)
+	return err
+}
+
+const upgradePasswordHash = `-- name: UpgradePasswordHash :exec
+UPDATE identity.users SET password_hash = $1
+WHERE id = $2 AND password_hash = $3
+`
+
+type UpgradePasswordHashParams struct {
+	NewHash string
+	ID      pgtype.UUID
+	OldHash string
+}
+
+// Matches the old hash too, so it cannot undo a password reset that landed
+// in between.
+func (q *Queries) UpgradePasswordHash(ctx context.Context, arg UpgradePasswordHashParams) error {
+	_, err := q.db.Exec(ctx, upgradePasswordHash, arg.NewHash, arg.ID, arg.OldHash)
+	return err
 }
