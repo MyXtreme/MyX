@@ -1,6 +1,6 @@
 /**
- * Where small preferences live. localStorage today; the same interface can
- * later sync with the API for signed-in users.
+ * Where small preferences live on this device. It answers at once, so the
+ * first render is right; preferenceSync.ts keeps it in step with the account.
  */
 export interface PreferenceStorage {
   load(key: string): unknown;

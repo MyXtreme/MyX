@@ -1,4 +1,8 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { preferencesHydrated } from "./preferencesHydrated";
+
+/** Where these preferences are saved, here and in the account. */
+export const SHELL_PREFERENCES_KEY = "shell.preferences";
 
 export const THEMES = ["iron-gall-old", "iron-gall", "type-writer", "dark"] as const;
 export type Theme = (typeof THEMES)[number];
@@ -17,6 +21,13 @@ export const preferencesSlice = createSlice({
     themeChanged(state, action: PayloadAction<Theme>) {
       state.theme = action.payload;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(preferencesHydrated, (state, { payload }) =>
+      SHELL_PREFERENCES_KEY in payload
+        ? sanitizePreferences(payload[SHELL_PREFERENCES_KEY])
+        : state,
+    );
   },
 });
 

@@ -3,6 +3,7 @@ import { createMyxStore, type PreferenceStorage } from "@myx/shell";
 import { resultViewSlice } from "../features/results/state/resultViewSlice";
 import { sessionSlice } from "../features/session/state/sessionSlice";
 import {
+  TYPING_PREFS_KEY,
   sanitizeTypingPrefs,
   typingPrefsSlice,
 } from "../features/session/preferences/typingPrefsSlice";
@@ -22,7 +23,7 @@ export function makeStore(storage?: PreferenceStorage) {
     },
     persisted: [
       {
-        key: "myxtype.typingPrefs",
+        key: TYPING_PREFS_KEY,
         reducerKey: typingPrefsSlice.name,
         sanitize: sanitizeTypingPrefs,
       },

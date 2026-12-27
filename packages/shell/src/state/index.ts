@@ -10,6 +10,7 @@ export {
   type LayoutMode,
   type LayoutState,
 } from "./layoutSlice";
+export { preferencesHydrated } from "./preferencesHydrated";
 export {
   preferencesSlice,
   themeChanged,

@@ -174,6 +174,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/me/preferences": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** the user's saved preferences, only the keys that were ever saved */
+        get: operations["getPreferences"];
+        /** save one document, unless a newer one is already stored */
+        put: operations["putPreference"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -186,12 +204,26 @@ export interface components {
             emailVerified: boolean;
         };
         NewPassword: string;
+        /**
+         * @description one document per app, so no app overwrites another's
+         * @enum {string}
+         */
+        PreferenceKey: "shell.preferences" | "myxtype.typingPrefs";
+        /** @description opaque to the server; clients sanitize what they read */
+        PreferenceValue: {
+            [key: string]: unknown;
+        };
+        PreferenceEntry: {
+            value: components["schemas"]["PreferenceValue"];
+            /** Format: date-time */
+            updatedAt: string;
+        };
         Error: {
             /**
              * @description what clients map to their own text
              * @enum {string}
              */
-            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-name" | "invalid-password" | "invalid-token" | "email-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
+            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "email-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
             /** @description for logs, not for users */
             message: string;
         };
@@ -476,6 +508,65 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["User"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getPreferences: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the saved documents by key; empty when there are none */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: {
+                            [key: string]: components["schemas"]["PreferenceEntry"];
+                        };
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putPreference: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description any value; a foreign page cannot send a custom header */
+                "X-MyX-CSRF": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    key: components["schemas"]["PreferenceKey"];
+                    value: components["schemas"]["PreferenceValue"];
+                    /**
+                     * Format: date-time
+                     * @description when the user made the change; a future time counts as now
+                     */
+                    updatedAt: string;
+                };
+            };
+        };
+        responses: {
+            /** @description saved, or a newer document is stored and stays */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

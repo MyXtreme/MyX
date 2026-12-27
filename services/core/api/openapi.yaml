@@ -206,6 +206,52 @@ paths:
                 $ref: "#/components/schemas/User"
         default:
           $ref: "#/components/responses/Error"
+  /v1/me/preferences:
+    get:
+      operationId: getPreferences
+      summary: the user's saved preferences, only the keys that were ever saved
+      responses:
+        "200":
+          description: the saved documents by key; empty when there are none
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [entries]
+                properties:
+                  entries:
+                    type: object
+                    additionalProperties:
+                      $ref: "#/components/schemas/PreferenceEntry"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putPreference
+      summary: save one document, unless a newer one is already stored
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [key, value, updatedAt]
+              properties:
+                key:
+                  $ref: "#/components/schemas/PreferenceKey"
+                value:
+                  $ref: "#/components/schemas/PreferenceValue"
+                updatedAt:
+                  type: string
+                  format: date-time
+                  description: when the user made the change; a future time counts as now
+      responses:
+        "204":
+          description: saved, or a newer document is stored and stays
+        default:
+          $ref: "#/components/responses/Error"
 security:
   - session: []
 components:
@@ -240,6 +286,25 @@ components:
       type: string
       minLength: 10
       maxLength: 128
+    PreferenceKey:
+      type: string
+      description: one document per app, so no app overwrites another's
+      enum:
+        - shell.preferences
+        - myxtype.typingPrefs
+    PreferenceValue:
+      type: object
+      description: opaque to the server; clients sanitize what they read
+      additionalProperties: true
+    PreferenceEntry:
+      type: object
+      required: [value, updatedAt]
+      properties:
+        value:
+          $ref: "#/components/schemas/PreferenceValue"
+        updatedAt:
+          type: string
+          format: date-time
     Error:
       type: object
       required: [code, message]
@@ -255,6 +320,7 @@ components:
             - invalid-name
             - invalid-password
             - invalid-token
+            - invalid-preference
             - email-taken
             - invalid-credentials
             - unauthenticated

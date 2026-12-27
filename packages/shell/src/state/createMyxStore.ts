@@ -36,8 +36,8 @@ export type MyxStore<R extends ReducersMapObject> = EnhancedStore<
 
 /**
  * Builds a MyX app's store: the shell state (layout, preferences, settings)
- * restored from storage and saved when it changes, the shared API cache and
- * the app's slices.
+ * restored from storage, saved when it changes and synced with the account,
+ * the shared API cache and the app's slices.
  * Every app builds its store here, so the shell part is never copied.
  */
 export function createMyxStore<R extends ReducersMapObject>({
@@ -66,7 +66,7 @@ export function createMyxStore<R extends ReducersMapObject>({
           ignoredActions: [...ignoredActions],
         },
       })
-        .prepend(...prepend)
+        .prepend(...prepend, parts.syncMiddleware as Middleware)
         // Typed for the shell and API state, which the map above mounts.
         .concat(
           parts.persistMiddleware as Middleware,

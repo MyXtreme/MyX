@@ -4,6 +4,10 @@ import type { components, operations } from "./schema";
 /** The signed-in user, as the server sends it. */
 export type User = components["schemas"]["User"];
 export type ApiError = components["schemas"]["Error"];
+/** The documents the server keeps for an account; a new one starts there. */
+export type PreferenceKey = components["schemas"]["PreferenceKey"];
+export type PreferenceEntry = components["schemas"]["PreferenceEntry"];
+export type PreferenceEntries = Partial<Record<PreferenceKey, PreferenceEntry>>;
 
 type Body<Operation extends keyof operations> =
   operations[Operation] extends {
@@ -13,7 +17,7 @@ type Body<Operation extends keyof operations> =
     : never;
 
 /**
- * The API every MyX app shares: accounts now, preferences next. An app adds
+ * The API every MyX app shares: accounts and synced preferences. An app adds
  * its own endpoints with `myxApi.injectEndpoints`. The session is an httpOnly
  * cookie, so no token ever passes through here.
  */
@@ -76,6 +80,15 @@ export const myxApi = createApi({
       }),
       // The server ended every session, this browser's included.
       invalidatesTags: (_result, error) => (error ? [] : ["User"]),
+    }),
+    // Both belong to state/preferenceSync.ts. No tags: the slices hold the
+    // preferences, so no view reads them from this cache.
+    getPreferences: build.query<PreferenceEntries, void>({
+      query: () => "/me/preferences",
+      transformResponse: (body: { entries: PreferenceEntries }) => body.entries,
+    }),
+    putPreference: build.mutation<void, Body<"putPreference">>({
+      query: (body) => ({ url: "/me/preferences", method: "PUT", body }),
     }),
   }),
 });

@@ -1,5 +1,5 @@
 import { createListenerMiddleware, isAnyOf } from "@reduxjs/toolkit";
-import { layoutModeChanged } from "@myx/shell";
+import { layoutModeChanged, preferencesHydrated } from "@myx/shell";
 import {
   sessionFinished,
   sessionReset,
@@ -21,7 +21,8 @@ import type { AppDispatch, RootState } from "./store";
  * The cross-slice flow, in one place: slices stay unaware of each other.
  * - typing starts → the chrome fades (focused layout)
  * - the run ends or resets → chrome back, the result view starts fresh
- * - settings change before typing → a passage that fits them
+ * - settings change before typing, by hand or from the account → a passage
+ *   that fits them
  */
 export const listeners = createListenerMiddleware();
 const startListening = listeners.startListening.withTypes<
@@ -45,7 +46,12 @@ startListening({
 });
 
 startListening({
-  matcher: isAnyOf(durationChosen, wordRangeChosen, difficultyChanged),
+  matcher: isAnyOf(
+    durationChosen,
+    wordRangeChosen,
+    difficultyChanged,
+    preferencesHydrated,
+  ),
   effect: (_action, api) => {
     const current = api.getState();
     const previous = api.getOriginalState();
