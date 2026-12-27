@@ -1,4 +1,5 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
+import { preferencesHydrated } from "@myx/shell";
 import {
   DEFAULT_RESULTS_CONFIGURATION,
   DEFAULT_TYPING_CONFIG,
@@ -46,6 +47,9 @@ export const DEFAULT_TYPING_APPEARANCE: TypingAppearance = {
   startLineCue: true,
   progress: DEFAULT_PROGRESS_APPEARANCE,
 };
+
+/** Where these preferences are saved, on this device and in the account. */
+export const TYPING_PREFS_KEY = "myxtype.typingPrefs";
 
 type SpeedWindows = ResultsConfiguration["speed"]["windows"];
 
@@ -110,6 +114,13 @@ export const typingPrefsSlice = createSlice({
       state.results.speed.visible =
         action.payload as typeof state.results.speed.visible;
     },
+  },
+  extraReducers: (builder) => {
+    builder.addCase(preferencesHydrated, (state, { payload }) =>
+      TYPING_PREFS_KEY in payload
+        ? sanitizeTypingPrefs(payload[TYPING_PREFS_KEY])
+        : state,
+    );
   },
 });
 

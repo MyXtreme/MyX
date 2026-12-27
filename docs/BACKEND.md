@@ -61,6 +61,7 @@ That reuse does not need separate deployments. A part becomes its own service on
 
 - Each module is `internal/<module>`, with its own Postgres **schema** and its own DB role.
 - A module never writes SQL against another module's schema. Modules call each other only through Go interfaces. That interface is the cut line if a module later becomes a service.
+- One exception, in migrations only: a table of user data references `identity.users (id) ON DELETE CASCADE`, so deleting an account deletes its data. Splitting the module out later means dropping that constraint.
 - One Go module builds several binaries: `cmd/api`, `cmd/worker` and `cmd/realtime`. They share `internal/typing`, the Go port of `@myx/typing-core`, because realtime replays keystrokes too. Each binary deploys on its own: separate services, no copied code.
 
 ### 2.3 Communication between services
@@ -149,7 +150,7 @@ The client is never trusted. Everything it sends is checked again on the server.
 | Schema | Main tables | Phase |
 |---|---|---|
 | `identity` | `users`, `auth_sessions`, `email_tokens` (later `oauth_accounts`) | 2 |
-| `profile` | `profiles`, `preferences(user_id, key, value jsonb, updated_at)` | 3 |
+| `profile` | `preferences(user_id, key, value jsonb, updated_at)`; `profiles` once there is more to store than the name in `identity.users` | 3 |
 | `typing` | `sessions`, `session_raw`, `personal_bests`, later `daily_progress`, `run_tickets` | 4–5 |
 | `platform` | `outbox` (River adds its own tables) | 5 |
 | `competition` | `races`, `race_participants` | 6 |
@@ -298,7 +299,7 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 
 - Build:
   - The `profile` schema; `GET` and `PUT /v1/me/preferences`.
-  - Client: `preferencesHydrated` and the remote-sync listener (DATA_FLOW §12).
+  - Client: `preferencesHydrated` and the sync listener (DATA_FLOW §12).
 - Done when: a theme changed in browser A shows up in browser B after sign-in.
 
 **Phase 4: session ingestion and history (the trust pipeline)**

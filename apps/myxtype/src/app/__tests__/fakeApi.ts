@@ -4,7 +4,7 @@ export interface FakeRequest {
   method: string;
   /** The path under /v1. */
   path: string;
-  body: Record<string, string>;
+  body: Record<string, unknown>;
   csrf: string | null;
 }
 

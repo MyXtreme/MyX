@@ -149,9 +149,8 @@ The listener effects, all in `myxtype/store/listeners.ts` [now]:
 |---|---|---|
 | `sessionStarted` | `layoutModeChanged("focused")` | the session slice doesn't know the shell exists |
 | `sessionFinished`, `sessionReset` | `layoutModeChanged("normal")`, `resultViewReset()` | chrome comes back, and the result card never shows stale hover or scroll |
-| `durationChosen`, `wordRangeChosen`, `difficultyChanged` while idle | `regenerateText()` if `textConfigChanged(previous, next)` | compares `getOriginalState()` with the new state, so re-picking the same option does nothing |
+| `durationChosen`, `wordRangeChosen`, `difficultyChanged`, `preferencesHydrated` while idle | `regenerateText()` if `textConfigChanged(previous, next)` | compares `getOriginalState()` with the new state by value, so re-picking the same option or taking equal settings from the account does nothing |
 | `sessionFinished` [planned] | submission flow (§9.1) | the upload must outlive the result card |
-| `preferencesHydrated` while idle [planned] | `regenerateText()` if the text config changed | remote preferences can change the test |
 
 **Submission sub-state [planned].** Each finished session also gets an upload status. It never blocks the lifecycle: the user can Retry or Next while it uploads.
 
@@ -185,11 +184,11 @@ main.tsx ─ mountMyxApp(makeStore(), <App />)          shell/root/mountMyxApp.t
                                └─ textChanged(generateText(config))
 ```
 
-[planned] after the first render, none of it blocking (the test is usable at once):
+After the first render, none of it blocking (the test is usable at once):
 
-1. `getMe` (RTK Query) learns whether the user is signed in.
-2. If signed in: `getPreferences` → `preferencesHydrated` (§12).
-3. If the pending queue holds sessions for this user and the browser is online, flush them (§9.1).
+1. `getMe` (RTK Query) learns whether the user is signed in. [now]
+2. If signed in: `getPreferences` → `preferencesHydrated` (§12). [now]
+3. [planned] If the pending queue holds sessions for this user and the browser is online, flush them (§9.1).
 
 ---
 
@@ -465,28 +464,37 @@ ResultActions (onRetry / onNext props) ◄─ TypingScreen ◄─ useTypingScree
 
 ---
 
-## 12. Flow: preferences sync [planned]
+## 12. Flow: preferences sync
 
-**Today [now]:**
+The client half is built **[now]**; the server half (`internal/profile`) is Phase 3 work **[planned]**. Without it the request fails and preferences stay local.
 
-- `PreferenceStorage.load` is synchronous and is called only inside `makeStore`, to build `preloadedState`.
-- `persistMiddleware` saves a slice whenever its reference changes.
-
-A remote source is asynchronous, so it cannot simply become another `PreferenceStorage`.
+`PreferenceStorage.load` is synchronous and called while the store is built, so the first render is right for this device. The account's copies arrive later, as an action.
 
 ```
-boot      localStorage ── sync ──► preloadedState            first render is right for this device
-sign-in   GET /v1/me/preferences ─► sanitize each key ─► preferencesHydrated({ entries, updatedAt })
-                                                  each slice takes its own key if remote is newer
-change    action ─► reducer ─► persistMiddleware ─► localStorage                        [now]
-                                └─► remote-sync listener ─► debounced PUT /v1/me/preferences
+boot      localStorage ── sync ──► preloadedState              first render is right for this device
+user      getMe answers ─► GET /v1/me/preferences ─► (a run is on? wait for its end)
+known                      ─► per key: take, upload or keep ─► preferencesHydrated({ key: value })
+                                                          each slice sanitizes and takes its own key
+change    action ─► reducer ─► persistMiddleware ─► localStorage
+                        └─► sync listener (one per key) ─► mark ─► 1 s quiet ─► PUT /v1/me/preferences
 ```
 
-- `preferencesHydrated` is one action defined in `@myx/shell`. Each slice handles it in `extraReducers` with its own `sanitize`, so the slices stay unaware of each other. The remote-sync listener skips a `PUT` for this action, so a hydration doesn't echo back to the server.
-- Conflicts are resolved last-write-wins on `updatedAt`, which is stored next to each key locally.
-- Keys stay separate documents (`shell.preferences`, `myxtype.typingPrefs`), so one MyX app's preferences never overwrite another's.
-- Hydrating `typingPrefs.config` while idle must regenerate the passage. Add `preferencesHydrated` to the text listener's matcher (§3).
-- Always sanitise the server's copy. It may come from an older or newer app version.
+Next to each document the browser keeps a mark, `<key>.sync` = `{ userId, updatedAt, pending }`: whose copy it is, when it last changed, and whether an upload of that change is still unconfirmed. `reconcile` in `shell/state/preferenceSync.ts` decides from it:
+
+| The account has the key | This browser's mark | Result |
+|---|---|---|
+| no | any | upload, if this browser ever saved the key; defaults nobody chose are not uploaded |
+| yes | none, or another user's | take the account's copy |
+| yes | this user's, `pending` and newer | upload |
+| yes | this user's, otherwise | take the account's copy, or nothing if the times are equal |
+
+- **The account wins at sign-in** (decided 2026-12-27). When the server says nobody is signed in, the marks are cleared: the settings stay on the device but belong to nobody. An unreachable server clears nothing, so offline changes survive.
+- **Between one user's browsers the newest change wins**, compared by the server in the upsert itself, so the order in which writes arrive doesn't matter.
+- **Clocks that are wrong.** The server counts a future `updatedAt` as now, and only a `pending` change compares clocks on the client, so a clock that runs ahead can't win on every load. A change is always dated later than the copy it was made on, so one that runs behind isn't dropped.
+- **A failed upload** isn't retried by itself: the mark stays `pending`, and the next change or load uploads it.
+- Taking a copy uploads nothing back: the change listener ignores `preferencesHydrated`.
+- Nothing is applied while the layout is `focused`. The engine reads the config live, so a new duration would change the running test.
+- Keys stay separate documents (`shell.preferences`, `myxtype.typingPrefs`), so one MyX app's preferences never overwrite another's. An app adds one by listing it in `persisted`, handling `preferencesHydrated` in the slice, and adding the key to `PreferenceKey` in `openapi.yaml`.
 
 ---
 
@@ -503,7 +511,7 @@ change    action ─► reducer ─► persistMiddleware ─► localStorage    
 ```
 shell/api/myxApi.ts                 createApi({ baseQuery: fetchBaseQuery({ baseUrl: "/v1",
                                     credentials: "include" }), tagTypes, endpoints })
-  base endpoints:                   getMe, signIn, signOut, getPreferences, putPreferences
+  base endpoints:                   getMe, signIn, signOut, getPreferences, putPreference
 myxtype/store/api.ts                myxApi.injectEndpoints({ submitSession, getRunTicket,
                                     getSessions, getSession, getBests, getLeaderboard })
 store                               reducer[myxApi.reducerPath],
@@ -518,9 +526,9 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
 | Endpoint | Kind | Provides | Invalidates |
 |---|---|---|---|
 | `getMe` | query | `User` | none |
-| `signIn` | mutation | none | `User`, `Preferences`, `History`, `Bests` |
+| `signIn` | mutation | none | `User`, `History`, `Bests` |
 | `signOut` | mutation | none | everything, via `myxApi.util.resetApiState()` |
-| `getPreferences` / `putPreferences` | query / mutation | `Preferences` | none (local copy already updated) |
+| `getPreferences` / `putPreference` | query / mutation | none | none (the slices hold the preferences; only the sync listener calls these) |
 | `getRunTicket` | mutation | none | none |
 | `submitSession` | mutation | none | `History`, `Bests`, `Leaderboard` |
 | `getSessions(cursor)` | query | `History` | none |
@@ -573,8 +581,8 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | `POST /v1/auth/sign-out` | → 204 | shell |
 | `POST /v1/auth/verify-email`, `…/verify-email/resend` | `{ token }` → 204; resend → 202 | emailed link, shell |
 | `POST /v1/auth/password-reset`, `…/password-reset/confirm` | `{ email }` → 202; `{ token, password }` → 204 | shell, emailed link |
-| `GET /v1/me/preferences` | → `{ entries: { key: value }, updatedAt }` | sign-in hydrate |
-| `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204 | remote-sync listener |
+| `GET /v1/me/preferences` | → `{ entries: { key: { value, updatedAt } } }`, only the saved keys | page load and sign-in (§12) |
+| `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204, also when a newer copy stays; 422 `invalid-preference` | sync listener (§12) |
 | `POST /v1/typing/runs` | `{ activity, config }` → `{ runId, text, issuedAt, expiresAt }` | ranked idle |
 | `POST /v1/typing/sessions` | §9.2 → `{ sessionId, verdict, metrics, personalBest, rank }` | submission listener |
 | `GET /v1/typing/sessions?cursor=` | → `{ items: [{ id, metrics, config, createdAt }], next }` | history |
@@ -607,7 +615,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 - [x] Add `recordVersion` to the `TypingSession` header. This changes the golden fixtures, so do it in its own commit.
 - [x] Log every key in `keyEvent` (actions `block`, `ignore` and `shortcut` besides `insert` and `delete`), so the replay accounts for every counter. Before this, spam-blocked keys, ignored keys and shortcuts changed the counters without an event.
-- [ ] `preferencesHydrated` (in `@myx/shell`) + `extraReducers` per persisted slice + the remote-sync listener; add the action to the text-regeneration matcher.
+- [x] `preferencesHydrated` (in `@myx/shell`) + `extraReducers` per persisted slice + the sync listener; add the action to the text-regeneration matcher.
 - [ ] `features/submission/`: the `submission` slice, the `pendingSessions` outbox and the listener.
 - [x] `myxApi` base in `@myx/shell`.
 - [ ] The MyXtype `injectEndpoints`.
@@ -628,6 +636,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | Store assembly | `apps/myxtype/src/store/store.ts` |
 | Cross-slice flow | `apps/myxtype/src/store/listeners.ts` |
 | Shared store parts, persistence | `packages/shell/src/state/myxStore.ts`, `preferenceStorage.ts` |
+| Preferences sync | `packages/shell/src/state/preferenceSync.ts`, `preferencesHydrated.ts` |
 | Lifecycle slice | `apps/myxtype/src/features/session/state/sessionSlice.ts` |
 | Text thunks | `apps/myxtype/src/features/session/state/textThunks.ts` |
 | Preferences slice | `apps/myxtype/src/features/session/preferences/typingPrefsSlice.ts` |
@@ -652,7 +661,6 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 |---|---|
 | MyXtype endpoints | `apps/myxtype/src/store/api.ts` |
 | Submission flow | `apps/myxtype/src/features/submission/` (`submissionSlice.ts`, `pendingSessions.ts`, `submissionListeners.ts`) |
-| Preference hydrate | `packages/shell/src/state/preferencesHydrated.ts` + a remote-sync listener |
 | HTTP contract | `services/core/api/openapi.yaml` |
 | Server binaries | `services/core/cmd/api/` (core API), `cmd/worker/` (jobs, §14), `cmd/realtime/` (live races) |
 | Server pipeline | `services/core/internal/typing/` (`metrics/`, `recording/`, `text/` port + `ingest/`), `internal/identity/`, `internal/profile/`, `internal/leaderboard/`, `internal/platform/` |

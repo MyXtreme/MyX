@@ -29,11 +29,16 @@ export const extendText = (): AppThunk => (dispatch, getState) => {
   dispatch(textChanged(current + textFor(typingPrefs.config, false)));
 };
 
-/** Settings that change which passage fits the test. */
+/**
+ * Settings that change which passage fits the test. Compared by value: synced
+ * preferences are new objects even when nothing in them changed.
+ */
 export const textConfigChanged = (
   previous: TypingConfiguration,
   next: TypingConfiguration,
 ) =>
   previous.completeOn !== next.completeOn ||
   previous.wordRange !== next.wordRange ||
-  previous.difficulty !== next.difficulty;
+  previous.difficulty.punctuation !== next.difficulty.punctuation ||
+  previous.difficulty.numbers !== next.difficulty.numbers ||
+  previous.difficulty.uppercase !== next.difficulty.uppercase;
