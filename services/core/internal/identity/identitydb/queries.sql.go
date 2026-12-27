@@ -214,3 +214,21 @@ func (q *Queries) SetPasswordHash(ctx context.Context, arg SetPasswordHashParams
 	_, err := q.db.Exec(ctx, setPasswordHash, arg.ID, arg.PasswordHash)
 	return err
 }
+
+const upgradePasswordHash = `-- name: UpgradePasswordHash :exec
+UPDATE identity.users SET password_hash = $1
+WHERE id = $2 AND password_hash = $3
+`
+
+type UpgradePasswordHashParams struct {
+	NewHash string
+	ID      pgtype.UUID
+	OldHash string
+}
+
+// Matches the old hash too, so it cannot undo a password reset that landed
+// in between.
+func (q *Queries) UpgradePasswordHash(ctx context.Context, arg UpgradePasswordHashParams) error {
+	_, err := q.db.Exec(ctx, upgradePasswordHash, arg.NewHash, arg.ID, arg.OldHash)
+	return err
+}

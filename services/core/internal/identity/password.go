@@ -108,3 +108,10 @@ func decodeHash(encoded string) (p argonParams, salt, key []byte, err error) {
 	}
 	return p, salt, key, nil
 }
+
+// needsUpgrade reports whether encoded was made with other settings than
+// today's. A hash it cannot read is left alone; verify already rejects those.
+func needsUpgrade(encoded string) bool {
+	p, _, _, err := decodeHash(encoded)
+	return err == nil && p != defaultParams
+}

@@ -215,6 +215,72 @@ func TestSignIn(t *testing.T) {
 	b.expect(200, "", "GET", "/v1/me", nil)
 }
 
+// oldHash is a hash of password from when the settings were weaker.
+func oldHash(password string) string {
+	return encodeHash(password, argonParams{memoryKiB: 8 * 1024, time: 1, threads: 1})
+}
+
+func (f *fixture) setHash(hash string) {
+	f.t.Helper()
+	if _, err := f.pool.Exec(f.t.Context(), "UPDATE identity.users SET password_hash = $1", hash); err != nil {
+		f.t.Fatal(err)
+	}
+}
+
+func (f *fixture) storedHash() (hash string) {
+	f.t.Helper()
+	if err := f.pool.QueryRow(f.t.Context(), "SELECT password_hash FROM identity.users").Scan(&hash); err != nil {
+		f.t.Fatal(err)
+	}
+	return hash
+}
+
+func TestSignInUpgradesOldHashes(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	old := oldHash(password)
+	f.setHash(old)
+
+	// A wrong password must not touch the hash.
+	f.browser().expect(401, "invalid-credentials", "POST", "/v1/auth/sign-in", credentials("wrong password"))
+	if f.storedHash() != old {
+		t.Fatal("a failed sign-in changed the hash")
+	}
+
+	f.browser().expect(200, "", "POST", "/v1/auth/sign-in", credentials(password))
+	upgraded := f.storedHash()
+	if needsUpgrade(upgraded) {
+		t.Fatalf("not upgraded: %s", upgraded)
+	}
+
+	// The new hash works, and an up-to-date hash is left alone.
+	f.browser().expect(200, "", "POST", "/v1/auth/sign-in", credentials(password))
+	if f.storedHash() != upgraded {
+		t.Error("hashed again although the settings already match")
+	}
+}
+
+func TestUpgradeDoesNotUndoAPasswordReset(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	old := oldHash(password)
+	f.setHash(old)
+	user, err := f.service.db.GetUserByEmail(t.Context(), email)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// The reset lands after sign-in read the old hash, before it saves.
+	reset := encodeHash("a brand new password", defaultParams)
+	f.setHash(reset)
+	if err := f.service.upgradeHash(t.Context(), user.ID, password, old); err != nil {
+		t.Fatal(err)
+	}
+	if f.storedHash() != reset {
+		t.Error("the upgrade brought the old password back")
+	}
+}
+
 func TestBruteForceIsLimitedPerAccount(t *testing.T) {
 	f := newFixture(t)
 	f.browser().signUp()

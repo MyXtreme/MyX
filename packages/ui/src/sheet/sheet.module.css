@@ -57,12 +57,14 @@
   display: flex;
   flex: 1 1 auto;
   min-height: 0;
-  padding: 0 var(--space-xs) var(--space-md) var(--space-lg);
+  /* 4px less on the left: the content gives it back, inside the scroller. */
+  padding: 0 var(--space-xs) var(--space-md) calc(var(--space-lg) - 4px);
 }
 
 .content {
-  /* Room for menus that open at the bottom of the last row. */
-  padding: 0 var(--space-sm) var(--space-xs) 0;
+  /* Room for menus that open at the bottom of the last row. The top and left
+     keep focus outlines from being clipped by the scroller's edges. */
+  padding: 4px var(--space-sm) var(--space-xs) 4px;
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -100,6 +102,6 @@
     padding: var(--space-sm) var(--space-sm) var(--space-xs);
   }
   .body {
-    padding: 0 var(--space-xxs) var(--space-sm) var(--space-sm);
+    padding: 0 var(--space-xxs) var(--space-sm) calc(var(--space-sm) - 4px);
   }
 }

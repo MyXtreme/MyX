@@ -147,7 +147,24 @@ func (s *Service) SignIn(ctx context.Context, email, password string) (User, str
 	if err != nil {
 		return User{}, "", err
 	}
+	// Sign-in is the only time the plain password is here to hash again. The
+	// user is signed in either way: on failure the next sign-in retries.
+	if needsUpgrade(row.PasswordHash) {
+		if err := s.upgradeHash(ctx, row.ID, password, row.PasswordHash); err != nil {
+			slog.WarnContext(ctx, "upgrade password hash", "err", err)
+		}
+	}
 	return User{ID: row.ID, Email: row.Email, Name: row.Name, EmailVerified: row.EmailVerifiedAt.Valid}, session, nil
+}
+
+// upgradeHash replaces old with a hash made with today's settings. If the
+// password changed since old was read, it does nothing.
+func (s *Service) upgradeHash(ctx context.Context, userID pgtype.UUID, password, old string) error {
+	hash, err := s.hasher.hash(ctx, password)
+	if err != nil {
+		return err
+	}
+	return s.db.UpgradePasswordHash(ctx, identitydb.UpgradePasswordHashParams{ID: userID, NewHash: hash, OldHash: old})
 }
 
 // SignOut ends the session. An unknown token is fine: it is signed out.

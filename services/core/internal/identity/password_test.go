@@ -25,6 +25,29 @@ func TestHashAndVerify(t *testing.T) {
 	}
 }
 
+func TestNeedsUpgrade(t *testing.T) {
+	t.Parallel()
+	// One setting changed at a time: any difference counts.
+	for name, tt := range map[string]struct {
+		change func(*argonParams)
+		want   bool
+	}{
+		"same":    {func(*argonParams) {}, false},
+		"memory":  {func(p *argonParams) { p.memoryKiB /= 2 }, true},
+		"time":    {func(p *argonParams) { p.time-- }, true},
+		"threads": {func(p *argonParams) { p.threads++ }, true},
+	} {
+		p := defaultParams
+		tt.change(&p)
+		if got := needsUpgrade(encodeHash("x", p)); got != tt.want {
+			t.Errorf("%s: needsUpgrade = %v, want %v", name, got, tt.want)
+		}
+	}
+	if needsUpgrade("broken") {
+		t.Error("a broken hash must be left alone")
+	}
+}
+
 // The reference vector pins us to real argon2id, not only to ourselves.
 // From the argon2 reference implementation's test suite (src/test.c).
 func TestVerifyReferenceVector(t *testing.T) {

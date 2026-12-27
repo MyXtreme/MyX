@@ -10,6 +10,12 @@ WHERE lower(email) = lower($1);
 -- name: SetPasswordHash :exec
 UPDATE identity.users SET password_hash = $2 WHERE id = $1;
 
+-- name: UpgradePasswordHash :exec
+-- Matches the old hash too, so it cannot undo a password reset that landed
+-- in between.
+UPDATE identity.users SET password_hash = @new_hash
+WHERE id = @id AND password_hash = @old_hash;
+
 -- name: MarkEmailVerified :exec
 UPDATE identity.users SET email_verified_at = coalesce(email_verified_at, now())
 WHERE id = $1;
