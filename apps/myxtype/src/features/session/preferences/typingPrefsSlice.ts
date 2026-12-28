@@ -14,6 +14,7 @@ import {
   PROGRESS_VARIANTS,
   type ProgressAppearance,
 } from "../progress/progressAppearance";
+import { RESTART_KEYS, type RestartKey } from "../restart/restartKey";
 
 /**
  * How the caret travels between characters, quickest first.
@@ -58,12 +59,15 @@ export interface TypingPrefsState {
   config: TypingConfiguration;
   results: ResultsConfiguration;
   appearance: TypingAppearance;
+  /** Drops a running test. */
+  restartKey: RestartKey;
 }
 
 export const DEFAULT_TYPING_PREFS: TypingPrefsState = {
   config: DEFAULT_TYPING_CONFIG,
   results: DEFAULT_RESULTS_CONFIGURATION,
   appearance: DEFAULT_TYPING_APPEARANCE,
+  restartKey: "Tab",
 };
 
 export const typingPrefsSlice = createSlice({
@@ -104,6 +108,9 @@ export const typingPrefsSlice = createSlice({
     ) {
       state.appearance.progress = action.payload;
     },
+    restartKeyChanged(state, action: PayloadAction<RestartKey>) {
+      state.restartKey = action.payload;
+    },
     /** The rolling and burst speed windows, in seconds. */
     speedWindowsChanged(state, action: PayloadAction<Partial<SpeedWindows>>) {
       Object.assign(state.results.speed.windows, action.payload);
@@ -134,6 +141,7 @@ export const {
   fontSizeChanged,
   startLineCueChanged,
   progressAppearanceChanged,
+  restartKeyChanged,
   speedWindowsChanged,
 } = typingPrefsSlice.actions;
 
@@ -145,6 +153,8 @@ export const selectResultsConfig = (state: WithPrefs) =>
   state.typingPrefs.results;
 export const selectTypingAppearance = (state: WithPrefs) =>
   state.typingPrefs.appearance;
+export const selectRestartKey = (state: WithPrefs) =>
+  state.typingPrefs.restartKey;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -248,5 +258,8 @@ export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
         ),
       },
     },
+    restartKey: pick(prefs.restartKey, base.restartKey, (v) =>
+      (RESTART_KEYS as readonly unknown[]).includes(v),
+    ),
   };
 }

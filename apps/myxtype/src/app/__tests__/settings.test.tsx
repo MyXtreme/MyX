@@ -137,6 +137,7 @@ describe("settings overlay", () => {
     choose(dialog, "Visible lines", "2 lines");
     choose(dialog, "Progress", "Bar, filling");
     choose(dialog, "Burst speed window", "5 s");
+    choose(dialog, "Restart key", "Enter");
 
     const prefs = store.getState().typingPrefs;
     expect(prefs.appearance).toMatchObject({
@@ -146,8 +147,10 @@ describe("settings overlay", () => {
       progress: { variant: "bar", direction: "grow" },
     });
     expect(prefs.results.speed.windows.burstWindowSec).toBe(5);
+    expect(prefs.restartKey).toBe("Enter");
     expect(storage.data["myxtype.typingPrefs"]).toMatchObject({
       appearance: { caretMotion: "flow", fontSize: "small" },
+      restartKey: "Enter",
     });
     expect(current(dialog, "Caret motion")).toBe("Flow");
   });

@@ -9,6 +9,11 @@ import {
   type VisibleLines,
 } from "../session/preferences/typingPrefsSlice";
 import type { ProgressAppearance } from "../session/progress/progressAppearance";
+import {
+  RESTART_KEYS,
+  RESTART_KEY_LABELS,
+  type RestartKey,
+} from "../session/restart/restartKey";
 
 const FONT_SIZE_LABELS: Record<FontSize, string> = {
   small: "Small",
@@ -47,6 +52,15 @@ export const VISIBLE_LINE_GROUPS: readonly SelectGroup<VisibleLines>[] = [
 
 export const ACTIVITY_GROUPS: readonly SelectGroup<TypingActivity>[] = [
   { options: ACTIVITY_CHOICES.map(({ id, label }) => ({ value: id, label })) },
+];
+
+export const RESTART_KEY_GROUPS: readonly SelectGroup<RestartKey>[] = [
+  {
+    options: RESTART_KEYS.map((key) => ({
+      value: key,
+      label: RESTART_KEY_LABELS[key],
+    })),
+  },
 ];
 
 /** Progress as one choice: the number, or a bar and the way it runs. */

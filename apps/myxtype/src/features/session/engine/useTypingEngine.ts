@@ -11,14 +11,15 @@ import { useLatestRef } from "@myx/hooks";
 import { useInputManager, type InputKeyEvent } from "@myx/input";
 import { selectOverlayOpen } from "@myx/shell";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
-import { selectTypingConfig } from "../preferences/typingPrefsSlice";
+import { selectRestartKey, selectTypingConfig } from "../preferences/typingPrefsSlice";
+import { isRestartPress } from "../restart/restartKey";
 import {
   selectActivity,
-  selectStatus,
   sessionFinished,
   sessionStarted,
 } from "../state/sessionSlice";
 import { extendText } from "../state/textThunks";
+import { useTypingLifecycle } from "../state/useTypingLifecycle";
 import { useRunClock } from "./useRunClock";
 import { useSessionRecorder } from "./useSessionRecorder";
 import { useSessionText } from "./useSessionText";
@@ -30,10 +31,11 @@ import { useSessionText } from "./useSessionText";
  */
 export function useTypingEngine() {
   const dispatch = useAppDispatch();
-  const status = useAppSelector(selectStatus);
+  const { status, restart } = useTypingLifecycle();
   const config = useAppSelector(selectTypingConfig);
   const activity = useAppSelector(selectActivity);
   const overlayOpen = useAppSelector(selectOverlayOpen);
+  const restartKey = useAppSelector(selectRestartKey);
   const text = useSessionText();
   const [typedText, setTypedText] = useState("");
   const recorder = useSessionRecorder(config);
@@ -69,6 +71,12 @@ export function useTypingEngine() {
     const { status, config, text, typedText, overlayOpen } = latest.current;
     // Keys pressed in a shell overlay belong to it, not to the test.
     if (overlayOpen) return;
+    // Only while running: at any other time Tab moves the focus, Enter
+    // presses a button and Escape closes things.
+    if (status === "running" && isRestartPress(input, restartKey)) {
+      input.preventDefault();
+      return restart();
+    }
     const intent = routeKey(input, {
       status,
       config,

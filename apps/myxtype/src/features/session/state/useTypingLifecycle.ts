@@ -27,6 +27,7 @@ export function useTypingLifecycle() {
     retry: () => reset(true),
     /** A new text. */
     next: () => reset(false),
-    forceExit: () => reset(false),
+    /** Drops the running test for a new one; nothing of it is kept. */
+    restart: () => reset(false),
   };
 }

@@ -102,7 +102,7 @@ These change per key or per frame. Dispatching them would run every subscribed s
 | Slice | Holds | Written by | Read by | Persisted |
 |---|---|---|---|---|
 | `session` | `activity`, `status`, `engagement`, `session` (the record) | engine (start, finish), text thunks, `useTypingLifecycle` (reset), `useSessionRecorder` (engagement) | `useTypingScreen`, engine, surface, results selector | no |
-| `typingPrefs` | `config`, `results` (graph lines, speed windows), `appearance` (caret motion, visible lines, font size, start-line cue, progress style) | `useConfigBar`, the legend picker, `useTypingSettings` (settings overlay) | engine, surface, text thunks, results selector | `myx:myxtype.typingPrefs` |
+| `typingPrefs` | `config`, `results` (graph lines, speed windows), `appearance` (caret motion, visible lines, font size, start-line cue, progress style), `restartKey` | `useConfigBar`, the legend picker, `useTypingSettings` (settings overlay) | engine, surface, text thunks, results selector | `myx:myxtype.typingPrefs` |
 | `shell.layout` | `mode`: `normal` or `focused` | listeners only | `MyxShell` (chrome fade), `useTypingScreen` | no |
 | `shell.preferences` | `theme` | `themeChanged`, from the settings overlay's General section | `MyxShell` (`useDocumentTheme`: `data-theme` on `<html>`) | `myx:shell.preferences` |
 | `shell.settings` | `open`: the shared settings overlay | `SettingsButton` (`settingsOpened`), `SettingsDialog` (`settingsClosed`) | `SettingsDialog`; the typing engine ignores keys while it is open | no |
@@ -143,6 +143,8 @@ Ask in order and stop at the first "yes":
      └──────────────────── sessionReset({ keepText, configuration }) ◄─────────────────┘
                               Retry = same text, Next = new text
 ```
+
+A running test can also go straight back to idle: the restart key (`typingPrefs.restartKey`: Tab, Enter or Esc) or the button under the text dispatches `sessionReset` with a new text. The run is dropped, never recorded. The key counts only while running, so Tab still moves the focus everywhere else. Every reset raises `session.attempt`, the React key of the test, so the next one mounts with nothing typed.
 
 The listener effects, all in `myxtype/store/listeners.ts` [now]:
 

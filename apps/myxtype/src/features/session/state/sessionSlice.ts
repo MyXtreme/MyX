@@ -14,6 +14,8 @@ export interface SessionState {
   status: TypingStatus;
   engagement: TypingEngagement;
   session: TypingSession;
+  /** Goes up with every reset, so the screen can start the next test clean. */
+  attempt: number;
 }
 
 const initialState: SessionState = {
@@ -21,6 +23,7 @@ const initialState: SessionState = {
   status: "idle",
   engagement: "passive",
   session: DEFAULT_TYPING_SESSION,
+  attempt: 0,
 };
 
 /** The current run: its lifecycle and, once finished, its record. */
@@ -37,7 +40,10 @@ export const sessionSlice = createSlice({
       state.session = action.payload;
       state.status = "finished";
     },
-    /** Back to a fresh run: the same text again (retry) or a new one. */
+    /**
+     * Back to a fresh run: the same text again (retry) or a new one. A run
+     * still going is dropped.
+     */
     sessionReset(
       state,
       action: PayloadAction<{
@@ -49,6 +55,7 @@ export const sessionSlice = createSlice({
       const text = keepText ? state.session.body.text : null;
       state.session = createEmptySession(configuration, text);
       state.status = "idle";
+      state.attempt += 1;
     },
     /** The passage the user types (generated, or extended while typing). */
     textChanged(state, action: PayloadAction<string>) {
@@ -79,4 +86,5 @@ export const selectStatus = (state: WithSession) => state.session.status;
 export const selectSession = (state: WithSession) => state.session.session;
 export const selectSessionText = (state: WithSession) =>
   state.session.session.body.text;
+export const selectAttempt = (state: WithSession) => state.session.attempt;
 export const selectActivity = (state: WithSession) => state.session.activity;
