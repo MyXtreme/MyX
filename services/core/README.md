@@ -1,6 +1,6 @@
 # MyX Core
 
-Go + PostgreSQL, later Redis. Built so far: the typing-core port and accounts (Phases 0–2); the rest is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
+Go + PostgreSQL, later Redis. Built so far: the typing-core port, accounts and synced preferences (Phases 0–3); the rest is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
 
 ## Run it
 
@@ -27,7 +27,7 @@ After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; afte
 
 ## Responsibilities
 
-- Accounts and profiles; synced preferences (the client's `PreferenceStorage` gets an API-backed counterpart).
+- Accounts and synced preferences. The server stores each app's document without looking inside; a new key goes in `openapi.yaml` and in `internal/profile/service.go`.
 - Typing results: the client uploads the **raw `TypingSession`** (events), never computed metrics. The API validates it, replays it and recomputes the metrics itself, so a client cannot alter its numbers.
 - History, personal bests, progress aggregates and leaderboards.
 - Live races (the realtime binary) and the practice coach's skill profiles (the worker).
@@ -48,7 +48,7 @@ Each binary deploys on its own. They share code through `internal/`, so the Go p
 cmd/api/  cmd/worker/  cmd/realtime/
 internal/platform/     config, logging, DB pool, Redis, HTTP middleware, session auth, outbox
 internal/identity/     accounts, password hashing (argon2id), auth sessions
-internal/profile/      profiles, synced preferences
+internal/profile/      synced preferences; profiles later
 internal/typing/       Go port of @myx/typing-core: model/, text/, recording/ (with
                        Verify, the replay check), metrics/; jsstr/ (JS string
                        semantics), typingtest/ (golden fixture loader)

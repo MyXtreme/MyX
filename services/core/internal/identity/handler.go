@@ -245,6 +245,5 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 			return
 		}
 	}
-	slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
-	httpx.WriteError(w, http.StatusInternalServerError, "internal", "something went wrong")
+	httpx.WriteInternalError(w, r, err)
 }

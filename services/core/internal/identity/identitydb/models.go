@@ -3,31 +3,3 @@
 //   sqlc v1.32.0
 
 package identitydb
-
-import (
-	"github.com/jackc/pgx/v5/pgtype"
-)
-
-type IdentityAuthSession struct {
-	TokenHash []byte
-	UserID    pgtype.UUID
-	CreatedAt pgtype.Timestamptz
-	ExpiresAt pgtype.Timestamptz
-}
-
-type IdentityEmailToken struct {
-	TokenHash []byte
-	UserID    pgtype.UUID
-	Purpose   string
-	CreatedAt pgtype.Timestamptz
-	ExpiresAt pgtype.Timestamptz
-}
-
-type IdentityUser struct {
-	ID              pgtype.UUID
-	Email           string
-	PasswordHash    string
-	CreatedAt       pgtype.Timestamptz
-	Name            string
-	EmailVerifiedAt pgtype.Timestamptz
-}

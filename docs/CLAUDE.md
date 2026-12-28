@@ -87,6 +87,6 @@ before finishing a task.
 
 ## Current focus
 
-Finish the MyXtype V1 polish and start the backend: `docs/BACKEND.md`
-Phases 0–1 (Go foundation, typing-core parity port). V1 ships with
-accounts, synced preferences and verified history (Phases 0–4).
+Finish the MyXtype V1 polish and the backend it ships with: Phases 0–3 of
+`docs/BACKEND.md` are built (accounts, synced preferences); next is Phase 4,
+verified history.

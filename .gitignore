@@ -23,7 +23,10 @@ dist-ssr
 *.sln
 *.sw?
 
-#working documents
-PLAN.md
-# Turborepo
+# Turborepo cache
 .turbo
+
+# Environment
+.env
+.env.*
+!.env.example

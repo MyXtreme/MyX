@@ -1,6 +1,7 @@
 package httpx
 
 import (
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -29,6 +30,15 @@ func TestGuardNeedsHeaderOnUnsafeMethods(t *testing.T) {
 		if rec.Code != tt.want {
 			t.Errorf("%s with header %q = %d, want %d", tt.method, tt.header, rec.Code, tt.want)
 		}
+	}
+}
+
+func TestWriteInternalErrorHidesTheCause(t *testing.T) {
+	rec := httptest.NewRecorder()
+	WriteInternalError(rec, httptest.NewRequest("GET", "/", nil), errors.New("password=1234"))
+	body := rec.Body.String()
+	if rec.Code != http.StatusInternalServerError || !strings.Contains(body, `"internal"`) || strings.Contains(body, "1234") {
+		t.Errorf("got %d %s", rec.Code, body)
 	}
 }
 

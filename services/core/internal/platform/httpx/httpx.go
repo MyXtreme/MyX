@@ -52,6 +52,12 @@ func WriteRateLimited(w http.ResponseWriter, retryAfter time.Duration) {
 	WriteError(w, http.StatusTooManyRequests, "rate-limited", "too many attempts, try again later")
 }
 
+// WriteInternalError logs an unexpected error and hides it from the client.
+func WriteInternalError(w http.ResponseWriter, r *http.Request, err error) {
+	slog.ErrorContext(r.Context(), "request failed", "method", r.Method, "path", r.URL.Path, "err", err)
+	WriteError(w, http.StatusInternalServerError, "internal", "something went wrong")
+}
+
 // ReadJSON decodes one JSON value with no unknown fields into dst. On failure
 // it writes the response itself and returns false.
 func ReadJSON(w http.ResponseWriter, r *http.Request, dst any) bool {

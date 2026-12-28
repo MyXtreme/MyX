@@ -8,3 +8,14 @@ sql:
         package: identitydb
         out: internal/identity/identitydb
         sql_package: pgx/v5
+        # The modules share one migrations folder; each gets only its tables.
+        omit_unused_structs: true
+  - engine: postgresql
+    schema: migrations
+    queries: internal/profile/queries.sql
+    gen:
+      go:
+        package: profiledb
+        out: internal/profile/profiledb
+        sql_package: pgx/v5
+        omit_unused_structs: true

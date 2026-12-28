@@ -17,6 +17,7 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/platform/config"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
+	"github.com/MyXtreme/MyX/services/core/internal/profile"
 )
 
 func main() {
@@ -57,7 +58,9 @@ func main() {
 
 	//set router
 	accounts := identity.NewService(pool, sender, cfg.AppURL)
-	mux := newMux(pool, identity.NewHandler(accounts, cfg.SecureCookies(), cfg.TrustProxy))
+	accountsHandler := identity.NewHandler(accounts, cfg.SecureCookies(), cfg.TrustProxy)
+	profiles := profile.NewHandler(profile.NewService(pool), accountsHandler.RequireUser)
+	mux := newMux(pool, accountsHandler, profiles)
 	//server
 	srv := &http.Server{
 		Addr:              addr,
