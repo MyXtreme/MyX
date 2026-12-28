@@ -1,4 +1,5 @@
 import type { RunSummary } from "@myx/typing-core";
+import { CloseButton } from "@myx/ui";
 import { useMetricsSheet } from "./useMetricsSheet";
 import styles from "./metrics-sheet.module.css";
 
@@ -22,14 +23,7 @@ export function MetricsSheet({ summary, open, onClose }: MetricsSheetProps) {
           <h2 id="rc-metrics-title" className={styles.title}>
             Metrics
           </h2>
-          <button
-            type="button"
-            className={styles.close}
-            aria-label="Close"
-            onClick={onClose}
-          >
-            close
-          </button>
+          <CloseButton onClick={onClose} />
         </header>
 
         <dl className={styles.rows}>

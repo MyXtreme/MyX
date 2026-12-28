@@ -1,4 +1,5 @@
-/* Native modal: the browser centers it; we only shape the surface. */
+/* Native modal: the browser centers it; we only shape the surface. The
+   backdrop and the motion are every dialog's (styles/dialog-motion.css). */
 .sheet {
   width: min(560px, calc(100vw - 2 * var(--space-sm)));
   max-height: calc(100svh - 2 * var(--space-lg));
@@ -19,14 +20,10 @@
   flex-direction: column;
 }
 
-.sheet::backdrop {
-  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
-}
-
 .head {
   display: flex;
   flex: none;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
   padding: var(--space-md) var(--space-lg) var(--space-sm);
@@ -38,18 +35,6 @@
   letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--color-secondary);
-}
-
-.close {
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  color: var(--color-secondary);
-}
-
-.close:focus-visible {
-  outline: 1px solid var(--color-accent);
-  outline-offset: 4px;
-  border-radius: var(--corner-sm);
 }
 
 /* The scroller's bar sits in the right gutter, clear of the content. */
@@ -65,36 +50,6 @@
   /* Room for menus that open at the bottom of the last row. The top and left
      keep focus outlines from being clipped by the scroller's edges. */
   padding: 4px var(--space-sm) var(--space-xs) 4px;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .sheet[open] {
-    animation: rise 220ms var(--rc-ease);
-  }
-
-  .sheet[open]::backdrop {
-    animation: fade 220ms var(--rc-ease);
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 @media (max-width: 719px) {

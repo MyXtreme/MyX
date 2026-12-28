@@ -97,6 +97,37 @@ describe("settings overlay", () => {
     expect(store.getState().shell.settings.open).toBe(false);
   });
 
+  it("fades out before it closes, still showing what it showed", async () => {
+    const { store } = renderApp();
+    const dialog = openSettings();
+    let end = () => {};
+    const finished = new Promise<void>((resolve) => (end = resolve));
+    // jsdom animates nothing, so the closing animation is played by hand.
+    dialog.getAnimations = () =>
+      [
+        { effect: { target: dialog }, finished },
+        { effect: { target: document.body }, finished: new Promise(() => {}) },
+      ] as unknown as Animation[];
+
+    // Escape: the browser asks first, and would close at once if let.
+    expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(false);
+    expect(store.getState().shell.settings.open).toBe(false);
+    expect(dialog.hasAttribute("open")).toBe(true);
+    expect(dialog.dataset.closing).toBe("");
+    expect(within(dialog).getByRole("button", { name: /^Theme: / })).toBeTruthy();
+
+    // Opened again on its way out: it stays.
+    openSettings();
+    expect(dialog.dataset.closing).toBeUndefined();
+    await act(async () => end());
+    expect(dialog.hasAttribute("open")).toBe(true);
+
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    await act(async () => {});
+    expect(dialog.hasAttribute("open")).toBe(false);
+    expect(within(dialog).queryByRole("button", { name: /^Theme: / })).toBeNull();
+  });
+
   it("changes typing appearance and results preferences and keeps them", () => {
     const { store, storage } = renderApp();
     const dialog = openSettings();

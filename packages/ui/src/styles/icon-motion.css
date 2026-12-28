@@ -18,6 +18,16 @@
     will-change: transform;
   }
 
+  [data-motion="grow"] .icon-slot {
+    transition: transform 160ms var(--rc-ease);
+  }
+
+  @media (hover: hover) {
+    [data-motion="grow"]:hover .icon-slot {
+      transform: scale(1.2);
+    }
+  }
+
   /* Tilt: an even ease in and out, both ways. */
   [data-motion="tilt"] .icon-slot {
     transition: transform 360ms cubic-bezier(0.4, 0, 0.2, 1);

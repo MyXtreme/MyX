@@ -1,0 +1,51 @@
+/* How every modal <dialog> comes and goes. The hook that opens it
+   (@myx/hooks useModalDialog) sets data-closing and waits for these
+   animations before it closes the dialog; `forwards` holds their end until
+   then. The page's colours return a little slower than the surface leaves. */
+dialog::backdrop {
+  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] {
+    animation: dialog-in 220ms var(--rc-ease);
+  }
+
+  dialog[open]::backdrop {
+    animation: backdrop-in 220ms var(--rc-ease);
+  }
+
+  dialog[data-closing] {
+    animation: dialog-out 200ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+
+  dialog[data-closing]::backdrop {
+    animation: backdrop-out 320ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes dialog-out {
+  to {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes backdrop-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes backdrop-out {
+  to {
+    opacity: 0;
+  }
+}
