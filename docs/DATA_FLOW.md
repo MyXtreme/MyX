@@ -3,7 +3,7 @@
 How data moves through MyXtype: from a key press to the screen, into the store, to the result card, and (planned) to the API and back.
 
 - **Client** parts describe the code at v0.2.2 (2026-12-07). They are marked **[now]**.
-- **Server** parts are the agreed direction (see `services/core/README.md` and, for the architecture and roadmap, `docs/BACKEND.md`) plus proposals. They are marked **[planned]**. Nothing on the server is built yet.
+- **Server** parts are the agreed direction (see `services/core/README.md` and, for the architecture and roadmap, `docs/BACKEND.md`) plus proposals. They are marked **[planned]** until built; `docs/BACKEND.md` says which phases are.
 - **State library:** Redux Toolkit. Server data will go through **RTK Query** (decided 2026-12-08).
 
 Path shorthands used below:
@@ -464,9 +464,7 @@ ResultActions (onRetry / onNext props) ◄─ TypingScreen ◄─ useTypingScree
 
 ---
 
-## 12. Flow: preferences sync
-
-The client half is built **[now]**; the server half (`internal/profile`) is Phase 3 work **[planned]**. Without it the request fails and preferences stay local.
+## 12. Flow: preferences sync [now]
 
 `PreferenceStorage.load` is synchronous and called while the store is built, so the first render is right for this device. The account's copies arrive later, as an action.
 
@@ -652,6 +650,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | Shared API base | `packages/shell/src/api/myxApi.ts` |
 | Account overlay | `packages/shell/src/account/`, `state/accountSlice.ts` |
 | Accounts (server) | `services/core/internal/identity/` |
+| Synced preferences (server) | `services/core/internal/profile/` |
 | Result sync bus | `apps/myxtype/src/features/results/state/resultViewSlice.ts`, `hooks.ts` |
 | Retry / Next | `apps/myxtype/src/features/session/state/useTypingLifecycle.ts` |
 
