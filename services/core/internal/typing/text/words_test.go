@@ -44,5 +44,9 @@ func TestTypedWordsSplitsLikeJS(t *testing.T) {
 		if diff := cmp.Diff(tt.want, got); diff != "" {
 			t.Errorf("TypedWords(%q) mismatch (-want +got):\n%s", tt.typed, diff)
 		}
+		index, word := CurrentWord(jsstr.From(tt.typed))
+		if last := len(tt.want) - 1; index != last || word.Go() != tt.want[last] {
+			t.Errorf("CurrentWord(%q) = %d %q, want %d %q", tt.typed, index, word.Go(), last, tt.want[last])
+		}
 	}
 }

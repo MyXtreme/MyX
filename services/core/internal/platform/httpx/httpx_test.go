@@ -1,6 +1,8 @@
 package httpx
 
 import (
+	"bytes"
+	"compress/gzip"
 	"errors"
 	"net/http"
 	"net/http/httptest"
@@ -60,6 +62,43 @@ func TestReadJSON(t *testing.T) {
 			ok := ReadJSON(rec, httptest.NewRequest("POST", "/", strings.NewReader(tt.body)), &dst)
 			if ok != (tt.want == http.StatusOK) || rec.Code != tt.want {
 				t.Errorf("ok %v, status %d; want status %d", ok, rec.Code, tt.want)
+			}
+		})
+	}
+}
+
+func TestReadUpload(t *testing.T) {
+	const limit = 1000
+	zipped := func(body string) string {
+		var out bytes.Buffer
+		w := gzip.NewWriter(&out)
+		_, _ = w.Write([]byte(body))
+		_ = w.Close()
+		return out.String()
+	}
+	valid := `{"a":"` + strings.Repeat("x", 900) + `"}`
+	tooLarge := `{"a":"` + strings.Repeat("x", limit) + `"}`
+	tests := map[string]struct {
+		body, encoding string
+		want           int
+	}{
+		"plain":                {valid, "", http.StatusOK},
+		"gzipped":              {zipped(valid), "gzip", http.StatusOK},
+		"plain, too large":     {tooLarge, "", http.StatusRequestEntityTooLarge},
+		"unpacks to too large": {zipped(tooLarge), "gzip", http.StatusRequestEntityTooLarge},
+		"not gzip":             {valid, "gzip", http.StatusBadRequest},
+		"cut off":              {zipped(valid)[:20], "gzip", http.StatusBadRequest},
+		"unknown field":        {zipped(`{"b":1}`), "gzip", http.StatusBadRequest},
+	}
+	for name, tt := range tests {
+		t.Run(name, func(t *testing.T) {
+			var dst struct{ A string }
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest("POST", "/", strings.NewReader(tt.body))
+			req.Header.Set("Content-Encoding", tt.encoding)
+			ok := ReadUpload(rec, req, &dst, limit)
+			if ok != (tt.want == http.StatusOK) || rec.Code != tt.want {
+				t.Errorf("ok = %v, status = %d, want %d", ok, rec.Code, tt.want)
 			}
 		})
 	}

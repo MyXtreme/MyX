@@ -18,6 +18,7 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
 	"github.com/MyXtreme/MyX/services/core/internal/profile"
+	"github.com/MyXtreme/MyX/services/core/internal/typing"
 )
 
 func main() {
@@ -60,7 +61,8 @@ func main() {
 	accounts := identity.NewService(pool, sender, cfg.AppURL)
 	accountsHandler := identity.NewHandler(accounts, cfg.SecureCookies(), cfg.TrustProxy)
 	profiles := profile.NewHandler(profile.NewService(pool), accountsHandler.RequireUser)
-	mux := newMux(pool, accountsHandler, profiles)
+	runs := typing.NewHandler(typing.NewService(pool), accountsHandler.RequireUser)
+	mux := newMux(pool, accountsHandler, profiles, runs)
 	//server
 	srv := &http.Server{
 		Addr:              addr,

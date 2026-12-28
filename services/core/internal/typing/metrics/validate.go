@@ -2,6 +2,7 @@ package metrics
 
 import (
 	"slices"
+	"unicode/utf8"
 
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 )
@@ -37,6 +38,7 @@ const (
 	NoSamples            SessionProblem = "no-samples"
 	BadTimeline          SessionProblem = "bad-timeline"
 	InvalidEvent         SessionProblem = "invalid-event"
+	TooLarge             SessionProblem = "too-large"
 )
 
 const (
@@ -48,10 +50,14 @@ const (
 	// honest runs. Tune them on real data.
 	maxSnapshotGapMs = 3 * model.LoopTickMs
 	timedToleranceMs = 1500
+
+	// Far above any honest run. Replaying reads the text once per key, so
+	// without limits a small upload could keep the server busy for minutes.
+	maxTextBytes = 10_000
+	maxKeys      = 10_000
 )
 
-// InvalidSessionError carries the problem, so the API can answer
-// 422 {"error": "invalid-session", "problem": "..."}.
+// InvalidSessionError is why an upload was refused (422 invalid-session).
 type InvalidSessionError struct {
 	Problem SessionProblem
 }
@@ -93,7 +99,7 @@ func findProblem(s model.TypingSession) SessionProblem {
 	if h.RecordVersion != model.RecordVersion {
 		return UnsupportedVersion
 	}
-	if h.StartTimestamp == nil || h.EndTimestamp == nil {
+	if h.StartTimestamp == nil || h.EndTimestamp == nil || *h.StartTimestamp <= 0 {
 		return NoTimestamps
 	}
 	if *h.EndTimestamp-*h.StartTimestamp < MinSessionMs {
@@ -115,6 +121,9 @@ func findProblem(s model.TypingSession) SessionProblem {
 	if h.ID == nil || *h.ID == "" || b.Text == nil || *b.Text == "" || b.Typed == nil ||
 		b.MistakeEvent == nil || b.PauseEvent == nil {
 		return IncompleteData
+	}
+	if len(*b.Text) > maxTextBytes || len(b.KeyEvent) > maxKeys {
+		return TooLarge
 	}
 	if len(b.TimeLine) == 0 {
 		return NoSamples
@@ -202,6 +211,11 @@ func eventsWellFormed(b model.TypingSessionBody) bool {
 			return false
 		}
 		if k.Key == "" || k.ElapsedMs < 0 {
+			return false
+		}
+		// Only a shortcut has a longer name ("Enter"); routeKey.ts sends
+		// every other key on as a single character.
+		if k.Action != model.ActionShortcut && k.Key != "Backspace" && utf8.RuneCountInString(k.Key) != 1 {
 			return false
 		}
 	}

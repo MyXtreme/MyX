@@ -1,0 +1,271 @@
+// Package typing keeps the runs users typed: it checks each upload, stores it
+// with the numbers computed here, and serves the history.
+package typing
+
+import (
+	"bytes"
+	"compress/gzip"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgtype"
+	"github.com/jackc/pgx/v5/pgxpool"
+
+	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/typingdb"
+)
+
+const historyPageSize = 10
+
+var (
+	ErrNotFound      = errors.New("no such run")
+	ErrTaken         = errors.New("this session id belongs to another run")
+	ErrInvalidID     = errors.New("a session id is a UUID")
+	ErrInvalidCursor = errors.New("not a cursor this API returned")
+)
+
+// Verdict is whether a stored run counts.
+type Verdict string
+
+const (
+	Accepted Verdict = "accepted"
+	Flagged  Verdict = "flagged" // kept, but never a best
+)
+
+// Run is a stored run without its key log, as the API sends it.
+type Run struct {
+	ID           string                 `json:"id"`
+	FinishedAt   time.Time              `json:"finishedAt"`
+	Mode         ingest.Mode            `json:"mode"`
+	Verdict      Verdict                `json:"verdict"`
+	PersonalBest bool                   `json:"personalBest"` // the user's fastest in this mode now
+	Metrics      metrics.SessionMetrics `json:"metrics"`
+}
+
+// Service stores and reads runs. HTTP lives in Handler.
+type Service struct {
+	pool *pgxpool.Pool
+	db   *typingdb.Queries
+}
+
+// NewService builds the service.
+func NewService(pool *pgxpool.Pool) *Service {
+	return &Service{pool: pool, db: typingdb.New(pool)}
+}
+
+// Submit checks a run and stores it. Submitting a stored run again returns it
+// unchanged, so a client that missed the answer can simply retry.
+//
+// Besides this package's errors it returns those of ingest.Check.
+func (s *Service) Submit(ctx context.Context, userID pgtype.UUID, session model.TypingSession) (Run, error) {
+	checked, err := ingest.Check(session)
+	if err != nil {
+		return Run{}, err
+	}
+	var id pgtype.UUID
+	if err := id.Scan(checked.ID); err != nil {
+		return Run{}, ErrInvalidID
+	}
+	if err := s.store(ctx, userID, id, checked); err != nil {
+		return Run{}, err
+	}
+	run, err := s.Run(ctx, userID, id)
+	if errors.Is(err, ErrNotFound) {
+		return Run{}, ErrTaken // stored, but by someone else
+	}
+	return run, err
+}
+
+func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.Checked) error {
+	record, err := pack(run.TypingSession)
+	if err != nil {
+		return err
+	}
+	computed, err := json.Marshal(run.Metrics)
+	if err != nil {
+		return err
+	}
+	verdict := Accepted
+	flags := make([]string, len(run.Flags))
+	for i, flag := range run.Flags {
+		verdict, flags[i] = Flagged, string(flag)
+	}
+	mode := run.Mode
+
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		db := s.db.WithTx(tx)
+		inserted, err := db.InsertSession(ctx, typingdb.InsertSessionParams{
+			ID:          id,
+			UserID:      userID,
+			FinishedAt:  finishedAt(run.EndTimestamp),
+			Activity:    string(mode.Activity),
+			CompleteOn:  string(mode.CompleteOn),
+			Amount:      int32(mode.Amount),
+			Punctuation: mode.Difficulty.Punctuation,
+			Numbers:     mode.Difficulty.Numbers,
+			Uppercase:   mode.Difficulty.Uppercase,
+			Verdict:     string(verdict),
+			Flags:       flags,
+			Metrics:     computed,
+		})
+		if err != nil || inserted == 0 {
+			return err
+		}
+		if err := db.InsertRecord(ctx, typingdb.InsertRecordParams{SessionID: id, Record: record}); err != nil {
+			return err
+		}
+		if verdict != Accepted || !run.Completed() {
+			return nil
+		}
+		return db.RaisePersonalBest(ctx, typingdb.RaisePersonalBestParams{
+			UserID:      userID,
+			Activity:    string(mode.Activity),
+			CompleteOn:  string(mode.CompleteOn),
+			Amount:      int32(mode.Amount),
+			Punctuation: mode.Difficulty.Punctuation,
+			Numbers:     mode.Difficulty.Numbers,
+			Uppercase:   mode.Difficulty.Uppercase,
+			Wpm:         run.Metrics.Summary.WPM,
+			SessionID:   id,
+		})
+	})
+}
+
+// finishedAt places the run in the history by the client's clock, so runs
+// typed offline keep their times. A clock that runs ahead counts as now.
+func finishedAt(endTimestamp int64) pgtype.Timestamptz {
+	at, now := time.UnixMilli(endTimestamp), time.Now()
+	if at.After(now) {
+		at = now
+	}
+	return pgtype.Timestamptz{Time: at, Valid: true}
+}
+
+// Run returns one of the user's runs.
+func (s *Service) Run(ctx context.Context, userID, id pgtype.UUID) (Run, error) {
+	row, err := s.db.GetSession(ctx, typingdb.GetSessionParams{ID: id, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return Run{}, ErrNotFound
+	}
+	if err != nil {
+		return Run{}, err
+	}
+	return toRun(row.TypingSession, row.PersonalBest)
+}
+
+// Record returns the uploaded session of one of the user's runs, as JSON.
+func (s *Service) Record(ctx context.Context, userID, id pgtype.UUID) (json.RawMessage, error) {
+	packed, err := s.db.GetRecord(ctx, typingdb.GetRecordParams{ID: id, UserID: userID})
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, ErrNotFound
+	}
+	if err != nil {
+		return nil, err
+	}
+	return unpack(packed)
+}
+
+// History returns a page of the user's runs, newest first, and the cursor of
+// the next page ("" on the last one). An empty cursor asks for the first page.
+func (s *Service) History(ctx context.Context, userID pgtype.UUID, cursor string) (runs []Run, next string, err error) {
+	before, err := parseCursor(cursor)
+	if err != nil {
+		return nil, "", err
+	}
+	rows, err := s.db.ListSessions(ctx, typingdb.ListSessionsParams{
+		UserID:     userID,
+		BeforeTime: before.finishedAt,
+		BeforeID:   before.id,
+		MaxRows:    historyPageSize + 1, // one more tells whether there is a next page
+	})
+	if err != nil {
+		return nil, "", err
+	}
+	if len(rows) > historyPageSize {
+		rows = rows[:historyPageSize]
+		last := rows[historyPageSize-1].TypingSession
+		next = position{finishedAt: last.FinishedAt, id: last.ID}.cursor()
+	}
+	runs = make([]Run, len(rows))
+	for i, row := range rows {
+		if runs[i], err = toRun(row.TypingSession, row.PersonalBest); err != nil {
+			return nil, "", err
+		}
+	}
+	return runs, next, nil
+}
+
+// position is a place in the history. Paging by position and not by page
+// number keeps pages in step while new runs arrive on top.
+type position struct {
+	finishedAt pgtype.Timestamptz
+	id         pgtype.UUID
+}
+
+func (p position) cursor() string {
+	return p.finishedAt.Time.UTC().Format(time.RFC3339Nano) + "_" + p.id.String()
+}
+
+func parseCursor(cursor string) (position, error) {
+	if cursor == "" { // before every run
+		return position{
+			finishedAt: pgtype.Timestamptz{InfinityModifier: pgtype.Infinity, Valid: true},
+			id:         pgtype.UUID{Valid: true},
+		}, nil
+	}
+	at, id, _ := strings.Cut(cursor, "_")
+	var p position
+	parsed, err := time.Parse(time.RFC3339Nano, at)
+	if err != nil || p.id.Scan(id) != nil {
+		return position{}, ErrInvalidCursor
+	}
+	p.finishedAt = pgtype.Timestamptz{Time: parsed, Valid: true}
+	return p, nil
+}
+
+func toRun(row typingdb.TypingSession, personalBest bool) (Run, error) {
+	run := Run{
+		ID:         row.ID.String(),
+		FinishedAt: row.FinishedAt.Time.UTC(),
+		Mode: ingest.Mode{
+			Activity:   model.Activity(row.Activity),
+			CompleteOn: model.CompletionType(row.CompleteOn),
+			Amount:     int(row.Amount),
+			Difficulty: model.Difficulty{Punctuation: row.Punctuation, Numbers: row.Numbers, Uppercase: row.Uppercase},
+		},
+		Verdict:      Verdict(row.Verdict),
+		PersonalBest: personalBest,
+	}
+	if err := json.Unmarshal(row.Metrics, &run.Metrics); err != nil {
+		return Run{}, fmt.Errorf("metrics of session %s: %w", run.ID, err)
+	}
+	return run, nil
+}
+
+func pack(session model.TypingSession) ([]byte, error) {
+	var packed bytes.Buffer
+	zw := gzip.NewWriter(&packed)
+	if err := json.NewEncoder(zw).Encode(session); err != nil {
+		return nil, err
+	}
+	if err := zw.Close(); err != nil {
+		return nil, err
+	}
+	return packed.Bytes(), nil
+}
+
+func unpack(packed []byte) (json.RawMessage, error) {
+	zr, err := gzip.NewReader(bytes.NewReader(packed))
+	if err != nil {
+		return nil, err
+	}
+	return io.ReadAll(zr)
+}

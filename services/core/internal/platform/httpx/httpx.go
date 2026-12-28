@@ -3,6 +3,7 @@
 package httpx
 
 import (
+	"compress/gzip"
 	"encoding/json"
 	"errors"
 	"io"
@@ -61,14 +62,40 @@ func WriteInternalError(w http.ResponseWriter, r *http.Request, err error) {
 // ReadJSON decodes one JSON value with no unknown fields into dst. On failure
 // it writes the response itself and returns false.
 func ReadJSON(w http.ResponseWriter, r *http.Request, dst any) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBodyBytes))
-	dec.DisallowUnknownFields()
-	err := dec.Decode(dst)
-	if err == nil {
-		if _, extra := dec.Token(); extra != io.EOF {
-			err = errors.New("data after the JSON body")
+	return writeReadError(w, DecodeJSON(http.MaxBytesReader(w, r.Body, maxBodyBytes), dst))
+}
+
+// ReadUpload is ReadJSON for a body too large for it, gzipped or not. The
+// limit counts unpacked bytes too, so a small body can't unpack into a huge
+// one.
+func ReadUpload(w http.ResponseWriter, r *http.Request, dst any, maxBytes int64) bool {
+	body := http.MaxBytesReader(w, r.Body, maxBytes)
+	if r.Header.Get("Content-Encoding") == "gzip" {
+		unpacked, err := gzip.NewReader(body)
+		if err != nil {
+			return writeReadError(w, err)
 		}
+		body = http.MaxBytesReader(w, unpacked, maxBytes)
 	}
+	return writeReadError(w, DecodeJSON(body, dst))
+}
+
+// DecodeJSON reads exactly one JSON value with no unknown fields.
+func DecodeJSON(r io.Reader, dst any) error {
+	dec := json.NewDecoder(r)
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(dst); err != nil {
+		return err
+	}
+	if _, err := dec.Token(); err != io.EOF {
+		return errors.Join(errors.New("data after the JSON body"), err)
+	}
+	return nil
+}
+
+// writeReadError answers for a body that could not be read. It returns true,
+// and writes nothing, when there was no error.
+func writeReadError(w http.ResponseWriter, err error) bool {
 	if err == nil {
 		return true
 	}

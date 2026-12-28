@@ -252,6 +252,90 @@ paths:
           description: saved, or a newer document is stored and stays
         default:
           $ref: "#/components/responses/Error"
+  /v1/typing/sessions:
+    post:
+      operationId: submitSession
+      summary: store a finished run; sending the same run again returns the first result
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+        - name: Content-Encoding
+          in: header
+          schema:
+            type: string
+            enum: [gzip]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [session]
+              properties:
+                session:
+                  $ref: "#/components/schemas/TypingSession"
+      responses:
+        "201":
+          description: stored, with the numbers the server computed from the key log
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TypingRun"
+        default:
+          $ref: "#/components/responses/Error"
+    get:
+      operationId: listSessions
+      summary: the user's runs, newest first
+      parameters:
+        - name: cursor
+          in: query
+          description: the previous page's next; leave it out for the first page
+          schema:
+            type: string
+      responses:
+        "200":
+          description: one page of runs
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, next]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/TypingRun"
+                  next:
+                    type: [string, "null"]
+                    description: the next page's cursor, null on the last page
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/typing/sessions/{id}:
+    get:
+      operationId: getSession
+      summary: one of the user's runs, with its key log
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        "200":
+          description: the run and its record
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [run, session]
+                properties:
+                  run:
+                    $ref: "#/components/schemas/TypingRun"
+                  session:
+                    $ref: "#/components/schemas/TypingSession"
+        default:
+          $ref: "#/components/responses/Error"
 security:
   - session: []
 components:
@@ -305,6 +389,126 @@ components:
         updatedAt:
           type: string
           format: date-time
+    TypingSession:
+      type: object
+      description: >-
+        The raw record of a run. Its shape is owned by
+        packages/typing-core/src/model/session.ts and its Go port in
+        internal/typing/model, versioned by header.recordVersion.
+      additionalProperties: true
+    TypingRun:
+      type: object
+      description: a stored run, without its key log
+      required: [id, finishedAt, mode, verdict, personalBest, metrics]
+      properties:
+        id:
+          type: string
+          format: uuid
+        finishedAt:
+          type: string
+          format: date-time
+          description: by the client's clock; a future time counts as now
+        mode:
+          $ref: "#/components/schemas/TypingMode"
+        verdict:
+          type: string
+          description: flagged runs are kept but never count as a best
+          enum: [accepted, flagged]
+        personalBest:
+          type: boolean
+          description: whether this is now the user's fastest run in its mode
+        metrics:
+          $ref: "#/components/schemas/SessionMetrics"
+    TypingMode:
+      type: object
+      description: what was typed; only runs of one mode compare
+      required: [activity, completeOn, amount, difficulty]
+      properties:
+        activity:
+          type: string
+          enum: [measure, practice, compete, explore]
+        completeOn:
+          type: string
+          enum: [timeEnd, textEnd]
+        amount:
+          type: integer
+          description: seconds for timeEnd, words for textEnd
+        difficulty:
+          type: object
+          required: [punctuation, numbers, uppercase]
+          properties:
+            punctuation:
+              type: boolean
+            numbers:
+              type: boolean
+            uppercase:
+              type: boolean
+    SessionMetrics:
+      type: object
+      required: [schemaVersion, summary, details]
+      properties:
+        schemaVersion:
+          type: integer
+        summary:
+          $ref: "#/components/schemas/RunSummary"
+        details:
+          $ref: "#/components/schemas/RunDetails"
+    RunSummary:
+      type: object
+      description: the numbers both sides compute; percentages are 0 to 100
+      required: [wpm, rawWpm, accuracy, consistency, pausedPercent, afkPercent]
+      properties:
+        wpm:
+          type: number
+        rawWpm:
+          type: number
+        accuracy:
+          type: number
+        consistency:
+          type: [number, "null"]
+          description: null when the run is too short to tell
+        pausedPercent:
+          type: number
+        afkPercent:
+          type: number
+    RunDetails:
+      type: object
+      description: the numbers only the server computes
+      required:
+        - durationMs
+        - strictWpm
+        - burstWpm
+        - strictAccuracy
+        - errors
+        - corrected
+        - uncorrected
+        - mistakesByType
+        - backspaces
+        - pauseCount
+      properties:
+        durationMs:
+          type: integer
+        strictWpm:
+          type: number
+        burstWpm:
+          type: number
+        strictAccuracy:
+          type: number
+        errors:
+          type: integer
+        corrected:
+          type: integer
+        uncorrected:
+          type: integer
+        mistakesByType:
+          type: object
+          description: only the types that occurred
+          additionalProperties:
+            type: integer
+        backspaces:
+          type: integer
+        pauseCount:
+          type: integer
     Error:
       type: object
       required: [code, message]
@@ -321,6 +525,11 @@ components:
             - invalid-password
             - invalid-token
             - invalid-preference
+            - invalid-session
+            - inconsistent-session
+            - session-conflict
+            - update-client
+            - not-found
             - email-taken
             - invalid-credentials
             - unauthenticated

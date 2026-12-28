@@ -71,13 +71,17 @@ type WordKey struct {
 // There may be more typed words than text words. JS reads undefined for a
 // word past the end; Go would panic, so every index into words is checked.
 func ResolveWordKey(passage, typed jsstr.String, key string) WordKey {
-	words := text.TextWords(passage)
-	inputs := text.TypedWords(typed) // never empty
-	wordIndex := len(inputs) - 1
-	input := inputs[wordIndex]
+	return resolveWordKey(passage, text.TextWords(passage), typed, key)
+}
+
+// resolveWordKey takes the passage's words too, so that replaying a whole run
+// splits the passage only once. For the same reason it finds the word in
+// progress with CurrentWord instead of splitting all of typed.
+func resolveWordKey(passage jsstr.String, words []text.TextWord, typed jsstr.String, key string) WordKey {
+	wordIndex, input := text.CurrentWord(typed)
 
 	if key == "Backspace" {
-		return resolveBackspace(passage, typed, words, inputs)
+		return resolveBackspace(passage, typed, words)
 	}
 
 	if wordIndex >= len(words) {
@@ -115,12 +119,11 @@ func ResolveWordKey(passage, typed jsstr.String, key string) WordKey {
 }
 
 // resolveBackspace is the Backspace branch of resolveWordKey.
-func resolveBackspace(passage, typed jsstr.String, words []text.TextWord, inputs []jsstr.String) WordKey {
+func resolveBackspace(passage, typed jsstr.String, words []text.TextWord) WordKey {
 	if len(typed) == 0 {
 		return WordKey{Kind: KindIgnore, Reason: NothingToDelete}
 	}
-	wordIndex := len(inputs) - 1
-	input := inputs[wordIndex]
+	wordIndex, input := text.CurrentWord(typed)
 
 	if len(input) > 0 {
 		word := text.TextWord{Start: len(passage), End: len(passage)}
@@ -139,7 +142,8 @@ func resolveBackspace(passage, typed jsstr.String, words []text.TextWord, inputs
 	at := 0
 	if previous := wordIndex - 1; previous < len(words) {
 		word := words[previous]
-		if slices.Equal(inputs[previous], passage[word.Start:word.End]) {
+		_, before := text.CurrentWord(typed[:len(typed)-1]) // without its space
+		if slices.Equal(before, passage[word.Start:word.End]) {
 			return WordKey{Kind: KindIgnore, Reason: LockedWord}
 		}
 		at = word.End

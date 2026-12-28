@@ -1,12 +1,14 @@
 package recording
 
 import (
+	"encoding/json"
 	"fmt"
 	"reflect"
 	"sort"
 
 	"github.com/MyXtreme/MyX/services/core/internal/typing/jsstr"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
 )
 
 // Replayed is what the server rebuilds from an uploaded key log alone.
@@ -32,8 +34,9 @@ type Replayed struct {
 // A timed run's text grows while it runs (extendText); replaying against
 // the final text gives the same result because the client keeps a buffer
 // of text ahead of the caret.
-func Replay(text string, keys []model.KeyStroke) Replayed {
-	passage := jsstr.From(text)
+func Replay(passageText string, keys []model.KeyStroke) Replayed {
+	passage := jsstr.From(passageText)
+	words := text.TextWords(passage)
 	var typed jsstr.String
 	capture := NewKeyCapture()
 	after := make([]model.TypingCounters, 0, len(keys)+1)
@@ -46,7 +49,7 @@ func Replay(text string, keys []model.KeyStroke) Replayed {
 		if key.Action == model.ActionShortcut {
 			capture.CountOtherKey(key.Key, cursor, at)
 		} else {
-			wordKey := ResolveWordKey(passage, typed, key.Key)
+			wordKey := resolveWordKey(passage, words, typed, key.Key)
 			if blocked := capture.Capture(key.Key, wordKey, cursor, at); !blocked {
 				if wordKey.Kind == KindDelete {
 					// JS typed.slice(0, -1): one UTF-16 unit, not one character.
@@ -78,7 +81,21 @@ func (m *Mismatch) Error() string {
 	if m.Index >= 0 {
 		at = fmt.Sprintf("[%d]", m.Index)
 	}
-	return fmt.Sprintf("replay: %s%s: rebuilt %+v, uploaded %+v", m.What, at, m.Want, m.Got)
+	return fmt.Sprintf("replay: %s%s: rebuilt %s, uploaded %s", m.What, at, brief(m.Want), brief(m.Got))
+}
+
+// brief prints a value for the log: as JSON, since %+v shows a pointer as its
+// address, and cut short, since a typed text can be thousands of characters.
+func brief(value any) string {
+	const maxBytes = 200
+	text, err := json.Marshal(value)
+	if err != nil {
+		return err.Error()
+	}
+	if len(text) > maxBytes {
+		return string(text[:maxBytes]) + "..."
+	}
+	return string(text)
 }
 
 // Verify replays the session's key log and checks that it explains the rest
