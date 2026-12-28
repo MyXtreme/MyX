@@ -36,6 +36,8 @@ function fakeServer({ signedIn = false } = {}) {
         return current ? { status: 200, body: user } : fail(401, "unauthenticated");
       case "/me/preferences":
         return { status: 200, body: { entries: {} } };
+      case "/typing/sessions":
+        return { status: 200, body: { items: [], next: null } };
       case "/auth/sign-in":
         if (body.password !== PASSWORD) return fail(401, "invalid-credentials");
         current = true;

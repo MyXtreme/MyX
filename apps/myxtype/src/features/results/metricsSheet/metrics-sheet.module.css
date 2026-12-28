@@ -36,6 +36,31 @@
   color: var(--color-secondary);
 }
 
+/* Beside the title; the close button keeps the far end. */
+.tag {
+  margin-right: auto;
+}
+
+.more {
+  width: fit-content;
+  margin-bottom: var(--space-xs);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--color-accent);
+}
+
+.more:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 4px;
+  border-radius: var(--corner-sm);
+}
+
 .rows {
   display: grid;
   gap: 2px;

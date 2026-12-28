@@ -1,0 +1,85 @@
+.day {
+  margin-top: var(--space-xs);
+  font-size: 0.65rem;
+  font-weight: 500;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+}
+
+.runs {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* Numbers first, the time at the far end; every column lines up. */
+.run {
+  display: grid;
+  grid-template-columns: 5.5rem 3.5rem minmax(0, 1fr) auto auto;
+  align-items: baseline;
+  gap: var(--space-xs);
+  width: 100%;
+  padding: 5px var(--space-xs);
+  margin-inline: calc(-1 * var(--space-xs));
+  box-sizing: content-box;
+  border-radius: var(--corner-sm);
+  font-size: 0.8rem;
+  text-align: left;
+  color: var(--color-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.run:hover {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+}
+
+.run:focus-visible,
+.more:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: -1px;
+}
+
+.wpm {
+  font-weight: 500;
+}
+
+.unit,
+.mode,
+.time {
+  color: var(--color-secondary);
+}
+
+.unit,
+.mark {
+  font-size: 0.7rem;
+}
+
+.mode {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mark {
+  align-self: center;
+  color: var(--color-accent);
+}
+
+.hint {
+  font-size: 0.8rem;
+  color: var(--color-secondary);
+}
+
+.more {
+  align-self: flex-start;
+  margin-top: var(--space-xs);
+  border-radius: var(--corner-sm);
+  font-size: 0.8rem;
+  color: var(--color-accent);
+}
+
+.more:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

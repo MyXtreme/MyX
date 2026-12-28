@@ -3,7 +3,9 @@ import type { components, operations } from "./schema";
 
 /** The signed-in user, as the server sends it. */
 export type User = components["schemas"]["User"];
-export type ApiError = components["schemas"]["Error"];
+/** Every type of the API contract, for the endpoints an app adds. */
+export type ApiSchemas = components["schemas"];
+export type ApiError = ApiSchemas["Error"];
 /** The documents the server keeps for an account; a new one starts there. */
 export type PreferenceKey = components["schemas"]["PreferenceKey"];
 export type PreferenceEntry = components["schemas"]["PreferenceEntry"];
@@ -27,8 +29,11 @@ export const myxApi = createApi({
     // Absolute, because outside a browser (tests) fetch rejects "/v1".
     baseUrl: `${globalThis.location?.origin ?? ""}/v1`,
     credentials: "include",
-    // The server refuses unsafe methods without it (CSRF protection).
-    headers: { "X-MyX-CSRF": "1" },
+    // The server refuses unsafe methods without it (CSRF protection). Set
+    // here because a request's own headers would replace a `headers` option.
+    prepareHeaders: (headers) => {
+      headers.set("X-MyX-CSRF", "1");
+    },
   }),
   tagTypes: ["User"],
   endpoints: (build) => ({

@@ -192,6 +192,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/typing/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** the user's runs, newest first */
+        get: operations["listSessions"];
+        put?: never;
+        /** store a finished run; sending the same run again returns the first result */
+        post: operations["submitSession"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/typing/sessions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** one of the user's runs, with its key log */
+        get: operations["getSession"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -218,12 +253,80 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
         };
+        /** @description The raw record of a run. Its shape is owned by packages/typing-core/src/model/session.ts and its Go port in internal/typing/model, versioned by header.recordVersion. */
+        TypingSession: {
+            [key: string]: unknown;
+        };
+        /** @description a stored run, without its key log */
+        TypingRun: {
+            /** Format: uuid */
+            id: string;
+            /**
+             * Format: date-time
+             * @description by the client's clock; a future time counts as now
+             */
+            finishedAt: string;
+            mode: components["schemas"]["TypingMode"];
+            /**
+             * @description flagged runs are kept but never count as a best
+             * @enum {string}
+             */
+            verdict: "accepted" | "flagged";
+            /** @description whether this is now the user's fastest run in its mode */
+            personalBest: boolean;
+            metrics: components["schemas"]["SessionMetrics"];
+        };
+        /** @description what was typed; only runs of one mode compare */
+        TypingMode: {
+            /** @enum {string} */
+            activity: "measure" | "practice" | "compete" | "explore";
+            /** @enum {string} */
+            completeOn: "timeEnd" | "textEnd";
+            /** @description seconds for timeEnd, words for textEnd */
+            amount: number;
+            difficulty: {
+                punctuation: boolean;
+                numbers: boolean;
+                uppercase: boolean;
+            };
+        };
+        SessionMetrics: {
+            schemaVersion: number;
+            summary: components["schemas"]["RunSummary"];
+            details: components["schemas"]["RunDetails"];
+        };
+        /** @description the numbers both sides compute; percentages are 0 to 100 */
+        RunSummary: {
+            wpm: number;
+            rawWpm: number;
+            accuracy: number;
+            /** @description null when the run is too short to tell */
+            consistency: number | null;
+            pausedPercent: number;
+            afkPercent: number;
+        };
+        /** @description the numbers only the server computes */
+        RunDetails: {
+            durationMs: number;
+            strictWpm: number;
+            burstWpm: number;
+            strictAccuracy: number;
+            errors: number;
+            corrected: number;
+            uncorrected: number;
+            /** @description only the types that occurred */
+            mistakesByType: {
+                [key: string]: number;
+            };
+            backspaces: number;
+            pauseCount: number;
+        };
         Error: {
             /**
              * @description what clients map to their own text
              * @enum {string}
              */
-            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "email-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
+            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "invalid-session" | "inconsistent-session" | "session-conflict" | "update-client" | "not-found" | "email-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
             /** @description for logs, not for users */
             message: string;
         };
@@ -567,6 +670,91 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content?: never;
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    listSessions: {
+        parameters: {
+            query?: {
+                /** @description the previous page's next; leave it out for the first page */
+                cursor?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description one page of runs */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["TypingRun"][];
+                        /** @description the next page's cursor, null on the last page */
+                        next: string | null;
+                    };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    submitSession: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description any value; a foreign page cannot send a custom header */
+                "X-MyX-CSRF": components["parameters"]["Csrf"];
+                "Content-Encoding"?: "gzip";
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    session: components["schemas"]["TypingSession"];
+                };
+            };
+        };
+        responses: {
+            /** @description stored, with the numbers the server computed from the key log */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypingRun"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getSession: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the run and its record */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        run: components["schemas"]["TypingRun"];
+                        session: components["schemas"]["TypingSession"];
+                    };
+                };
             };
             default: components["responses"]["Error"];
         };

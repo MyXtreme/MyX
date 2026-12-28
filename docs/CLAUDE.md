@@ -87,6 +87,6 @@ before finishing a task.
 
 ## Current focus
 
-Finish the MyXtype V1 polish and the backend it ships with: Phases 0–3 of
-`docs/BACKEND.md` are built (accounts, synced preferences); next is Phase 4,
-verified history.
+Finish the MyXtype V1 polish and release: Phases 0–4 of `docs/BACKEND.md` are
+built (accounts, synced preferences, verified history); next is the V1
+release (deploy and observe).

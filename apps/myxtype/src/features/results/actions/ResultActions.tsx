@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { useTransientFlag } from "@myx/hooks";
-import { ArrowRight, RotateCcw, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw, Send } from "lucide-react";
 import { IconButton } from "@myx/ui";
 import { ScrollTextIcon } from "./ScrollTextIcon";
 import styles from "./result-actions.module.css";
@@ -10,9 +10,15 @@ const ICON = { size: 20, "aria-hidden": true } as const;
 
 const NOTICE_MS = 2200;
 
-interface ResultActionsProps {
-  onRetry: () => void;
-  onNext: () => void;
+/** Where to go from a result; a button shows for each one given. */
+export interface RunActions {
+  onRetry?: () => void;
+  onNext?: () => void;
+  /** Leaves a past run. */
+  onBack?: () => void;
+}
+
+interface ResultActionsProps extends RunActions {
   /** Omitted when there are no results to show (the error state). */
   onOpenMetrics?: () => void;
 }
@@ -27,6 +33,7 @@ const keepFocus = (event: MouseEvent) => event.preventDefault();
 export function ResultActions({
   onRetry,
   onNext,
+  onBack,
   onOpenMetrics,
 }: ResultActionsProps) {
   const [notice, onShare] = useTransientFlag(NOTICE_MS);
@@ -34,29 +41,46 @@ export function ResultActions({
   return (
     <div className={styles.bar} role="group" aria-label="Next actions">
       <div className={styles.group}>
-        <IconButton
-          variant="bare"
-          className={styles.action}
-          label="Reset: same text again"
-          title="reset"
-          motion="spin-ccw"
-          onMouseDown={keepFocus}
-          onClick={onRetry}
-        >
-          <RotateCcw {...ICON} />
-        </IconButton>
-        <IconButton
-          variant="bare"
-          className={styles.action}
-          data-primary
-          label="Next test"
-          title="next"
-          motion="nudge-right"
-          onMouseDown={keepFocus}
-          onClick={onNext}
-        >
-          <ArrowRight {...ICON} />
-        </IconButton>
+        {onBack && (
+          <IconButton
+            variant="bare"
+            className={styles.action}
+            data-primary
+            label="Back to the test"
+            title="back"
+            onMouseDown={keepFocus}
+            onClick={onBack}
+          >
+            <ArrowLeft {...ICON} />
+          </IconButton>
+        )}
+        {onRetry && (
+          <IconButton
+            variant="bare"
+            className={styles.action}
+            label="Reset: same text again"
+            title="reset"
+            motion="spin-ccw"
+            onMouseDown={keepFocus}
+            onClick={onRetry}
+          >
+            <RotateCcw {...ICON} />
+          </IconButton>
+        )}
+        {onNext && (
+          <IconButton
+            variant="bare"
+            className={styles.action}
+            data-primary
+            label="Next test"
+            title="next"
+            motion="nudge-right"
+            onMouseDown={keepFocus}
+            onClick={onNext}
+          >
+            <ArrowRight {...ICON} />
+          </IconButton>
+        )}
       </div>
 
       {onOpenMetrics && (

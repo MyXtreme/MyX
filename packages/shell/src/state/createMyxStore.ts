@@ -22,8 +22,14 @@ export interface CreateMyxStoreOptions<R extends ReducersMapObject>
   ignoredActions?: readonly string[];
 }
 
-/** The state of a MyX store: the shell plus the app's slices. */
+/** The shared API cache, where every MyX store mounts it. */
+interface ApiRootState {
+  [myxApi.reducerPath]: ReturnType<typeof myxApi.reducer>;
+}
+
+/** The state of a MyX store: the shell, the API cache and the app's slices. */
 export type MyxStoreState<R extends ReducersMapObject> = ShellRootState &
+  ApiRootState &
   StateFromReducersMapObject<R>;
 
 /** A MyX store: plain actions and thunks (the default middleware). */

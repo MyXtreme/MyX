@@ -1,7 +1,13 @@
 import { consistencyOf } from "./consistency";
-import { idleMsOf, type IdleSegment } from "./idle";
-import { finalSample, ORIGIN_SAMPLE, type SpeedSample } from "./samples";
+import { idleMsOf, idleSegments, type IdleSegment } from "./idle";
+import {
+  finalSample,
+  ORIGIN_SAMPLE,
+  toSamples,
+  type SpeedSample,
+} from "./samples";
 import { accuracyBetween, wpmBetween } from "./speedFormulas";
+import type { FinishedSession } from "./validateSession";
 
 /**
  * The numbers that describe a run. The client shows them at once and the
@@ -39,4 +45,14 @@ export function computeSummary(
     pausedPercent: percentOfRun(idleMsOf(idle, "pause")),
     afkPercent: percentOfRun(idleMsOf(idle, "afk")),
   };
+}
+
+/** The summary of a finished session, straight from its record. */
+export function summarizeSession(session: FinishedSession): RunSummary {
+  const samples = toSamples(session);
+  const idle = idleSegments(
+    session.body.keyEvent,
+    finalSample(samples).elapsedMs,
+  );
+  return computeSummary(samples, idle);
 }

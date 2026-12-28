@@ -1,6 +1,6 @@
 import { useRef, type KeyboardEvent } from "react";
 import { rovingIndex } from "@myx/hooks";
-import type { TypingAnalysis } from "@myx/typing-core";
+import type { RunSummary } from "@myx/typing-core";
 import { useResultActions, useResultSync } from "../state/hooks";
 import { HERO_TAB_IDS, HERO_TABS } from "./heroTabs";
 
@@ -8,7 +8,7 @@ import { HERO_TAB_IDS, HERO_TABS } from "./heroTabs";
  * The headline numbers as canvas tabs: which one is selected, and roving
  * focus (arrows, Home, End) that moves and selects in one step.
  */
-export function useHeroTabs(results: TypingAnalysis) {
+export function useHeroTabs(summary: RunSummary) {
   const view = useResultSync((state) => state.view);
   const { setView } = useResultActions();
   const buttons = useRef<(HTMLButtonElement | null)[]>([]);
@@ -18,7 +18,7 @@ export function useHeroTabs(results: TypingAnalysis) {
     id: HERO_TAB_IDS[tab.view],
     label: tab.label,
     title: tab.title,
-    ...tab.value(results),
+    ...tab.value(summary),
     selected: tab.view === view,
     ref: (element: HTMLButtonElement | null) => {
       buttons.current[index] = element;

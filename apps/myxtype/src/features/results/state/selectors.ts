@@ -1,11 +1,11 @@
 import { createSelector } from "@reduxjs/toolkit";
-import { analyzeSession, validateSession } from "@myx/typing-core";
 import type { RootState } from "../../../store/store";
 import {
   selectSession,
   selectStatus,
 } from "../../session/state/sessionSlice";
 import { selectResultsConfig } from "../../session/preferences/typingPrefsSlice";
+import { sessionResults } from "../sessionResults";
 
 /**
  * The finished run, validated and analysed. Memoised: recomputed only when
@@ -13,24 +13,7 @@ import { selectResultsConfig } from "../../session/preferences/typingPrefsSlice"
  */
 export const selectSessionResults = createSelector(
   [selectSession, selectStatus, selectResultsConfig],
-  (session, status, config) => {
-    const check = validateSession(session, status);
-    if (!check.valid) {
-      return {
-        status:
-          check.problem === "not-finished"
-            ? ("idle" as const)
-            : ("invalid" as const),
-        results: null,
-        error: check.error,
-      };
-    }
-    return {
-      status: "ready" as const,
-      results: analyzeSession(check.session, config),
-      error: null,
-    };
-  },
+  sessionResults,
 );
 
 export const selectResultView = (state: RootState) => state.resultView;

@@ -78,9 +78,21 @@
   flex: 1;
 }
 
+/* The buttons stay in the middle whatever stands beside them. */
 .actions {
   grid-area: actions;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--space-xs);
   min-width: 0;
+}
+
+.caption {
+  justify-self: end;
+  font-size: 0.75rem;
+  text-align: right;
+  color: var(--color-secondary);
 }
 
 /* Width tiers for the hero numbers. */
@@ -155,5 +167,16 @@
   .hero {
     margin-right: 0;
     margin-bottom: calc(var(--rc-hero-gap) - var(--rc-gap-row));
+  }
+
+  /* No room beside the buttons: the texts go above and below them. */
+  .actions {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 0;
+    justify-items: center;
+  }
+
+  .caption {
+    justify-self: center;
   }
 }
