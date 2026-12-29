@@ -35,6 +35,8 @@ export interface TypingAppearance {
   caretMotion: CaretMotion;
   visibleLines: VisibleLines;
   fontSize: FontSize;
+  /** The same on a phone, chosen there (see session/text/useFontSize.ts). */
+  smallScreenFontSize: FontSize;
   /** The underline cue on the starting line when the screen turns idle. */
   startLineCue: boolean;
   /** How the time or words left are shown while typing. */
@@ -45,6 +47,7 @@ export const DEFAULT_TYPING_APPEARANCE: TypingAppearance = {
   caretMotion: "glide",
   visibleLines: 3,
   fontSize: "large",
+  smallScreenFontSize: "small",
   startLineCue: true,
   progress: DEFAULT_PROGRESS_APPEARANCE,
 };
@@ -99,6 +102,9 @@ export const typingPrefsSlice = createSlice({
     fontSizeChanged(state, action: PayloadAction<FontSize>) {
       state.appearance.fontSize = action.payload;
     },
+    smallScreenFontSizeChanged(state, action: PayloadAction<FontSize>) {
+      state.appearance.smallScreenFontSize = action.payload;
+    },
     startLineCueChanged(state, action: PayloadAction<boolean>) {
       state.appearance.startLineCue = action.payload;
     },
@@ -139,6 +145,7 @@ export const {
   caretMotionChanged,
   visibleLinesChanged,
   fontSizeChanged,
+  smallScreenFontSizeChanged,
   startLineCueChanged,
   progressAppearanceChanged,
   restartKeyChanged,
@@ -161,6 +168,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const pick = <T>(value: unknown, fallback: T, valid: (v: unknown) => boolean) =>
   valid(value) ? (value as T) : fallback;
 const isBool = (v: unknown) => typeof v === "boolean";
+const isFontSize = (v: unknown) =>
+  (FONT_SIZES as readonly unknown[]).includes(v);
 const isPositive = (v: unknown) => typeof v === "number" && v > 0;
 
 /** Restores saved preferences, field by field, falling back to defaults. */
@@ -239,8 +248,15 @@ export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
         base.appearance.visibleLines,
         (v) => v === 2 || v === 3,
       ),
-      fontSize: pick(appearance.fontSize, base.appearance.fontSize, (v) =>
-        (FONT_SIZES as readonly unknown[]).includes(v),
+      fontSize: pick(
+        appearance.fontSize,
+        base.appearance.fontSize,
+        isFontSize,
+      ),
+      smallScreenFontSize: pick(
+        appearance.smallScreenFontSize,
+        base.appearance.smallScreenFontSize,
+        isFontSize,
       ),
       startLineCue: pick(
         appearance.startLineCue,

@@ -10,6 +10,10 @@
  * centre and grows leftward, the right half packs to the centre and grows
  * rightward, so opening choices or showing a label never moves the button
  * under the cursor.
+ *
+ * Narrow screens have no room beside a button: there the choices drop down
+ * under it, and a modifier shows its label only right after it was clicked.
+ * Phones keep every button to its icon but the one in use.
  */
 .bar {
   --cb-row: 28px;
@@ -244,18 +248,100 @@
   }
 }
 
-/* Phones: no hints, tighter sections. */
-@media (max-width: 559px) {
+/* Below this the row can't hold every label and an open row of choices. */
+@media (max-width: 1139px) {
+  /* A menu centred under its own section, over the text. */
+  .menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 50%;
+    z-index: 5;
+    width: max-content;
+    grid-template-columns: 1fr;
+    grid-template-rows: 0fr;
+    transform: translateX(-50%);
+  }
+
+  .menu[data-open="true"] {
+    grid-template-rows: 1fr;
+  }
+
+  /* Only the menu's own: each button folds its label with the same class. */
+  .menu > .collapseInner {
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    border: 1px solid var(--rc-control-border);
+    border-radius: var(--rc-radius);
+    background: var(--color-bg);
+    box-shadow: 0 8px 24px
+      color-mix(in srgb, var(--color-primary) 16%, transparent);
+  }
+
+  .menu .choices {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 4px;
+  }
+
+  .menu .button {
+    justify-content: center;
+    min-width: 64px;
+    height: 40px;
+  }
+
+  /* On or off still shows: the color and the "+". */
+  .button[data-mark="true"][data-current="false"] .collapse {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+
+  .button[data-current="true"] .collapse {
+    grid-template-columns: 1fr;
+    opacity: 1;
+  }
+}
+
+@media (max-width: 1139px) and (prefers-reduced-motion: no-preference) {
+  .menu {
+    transition:
+      grid-template-rows 220ms var(--rc-ease),
+      opacity 180ms var(--rc-ease);
+  }
+}
+
+/* Phones: no hints, tighter sections, taller buttons to tap. The halves
+   take what they need: equal ones would cut off the right one. */
+@media (max-width: 719px) {
   .bar {
+    --cb-row: 40px;
     --cb-hint-space: 0px;
-    padding: 0 var(--space-xs);
+    grid-template-columns: auto auto auto;
+    justify-content: center;
+    padding: 0;
   }
 
   .half {
     gap: var(--space-xs);
   }
 
+  .button {
+    padding: 0 6px;
+  }
+
+  .button[data-current="false"] .collapse {
+    grid-template-columns: 0fr;
+    opacity: 0;
+  }
+
   .hint {
+    display: none;
+  }
+}
+
+/* A phone on its side with its keyboard open: only the text fits. */
+@container (max-height: 190px) {
+  .bar {
     display: none;
   }
 }

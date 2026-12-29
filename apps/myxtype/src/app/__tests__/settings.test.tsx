@@ -155,6 +155,31 @@ describe("settings overlay", () => {
     expect(current(dialog, "Caret motion")).toBe("Flow");
   });
 
+  it("starts small on a phone and keeps the size chosen there apart", () => {
+    const media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: query.includes("max-width"),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    try {
+      const { store } = renderApp();
+      const dialog = openSettings();
+      expect(current(dialog, "Font size")).toBe("Small");
+      choose(dialog, "Font size", "Medium");
+      expect(store.getState().typingPrefs.appearance).toMatchObject({
+        fontSize: "large",
+        smallScreenFontSize: "medium",
+      });
+    } finally {
+      cleanup();
+      media.mockRestore();
+    }
+  });
+
   it("picks the test length from grouped time and word choices", () => {
     const { store } = renderApp();
     const dialog = openSettings();

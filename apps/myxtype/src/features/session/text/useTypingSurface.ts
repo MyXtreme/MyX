@@ -11,6 +11,7 @@ import { FONT_SIZE_SCALE } from "./fontSizes";
 import { generateTextTokens } from "./textTokens";
 import { useAutoScroll } from "./useAutoScroll";
 import { useCaretPosition } from "./useCaretPosition";
+import { useFontSize } from "./useFontSize";
 
 /** No key for this long and the caret starts blinking. */
 const REST_AFTER_MS = 500;
@@ -20,6 +21,7 @@ export function useTypingSurface() {
   const status = useAppSelector(selectStatus);
   const config = useAppSelector(selectTypingConfig);
   const appearance = useAppSelector(selectTypingAppearance);
+  const { fontSize } = useFontSize();
   const { text, typedText, elapsedSeconds } = useTypingEngine();
 
   const { tokens, caret } = useMemo(
@@ -32,7 +34,7 @@ export function useTypingSurface() {
   );
   // What moves the text on screen without a key: the caret and the start
   // cue measure again when it changes.
-  const layoutKey = `${appearance.visibleLines}:${appearance.fontSize}`;
+  const layoutKey = `${appearance.visibleLines}:${fontSize}`;
   const caretRef = useCaretPosition({
     getAnchor: () => getSpan(caret.textIndex),
     moveKey: `${caret.textIndex}:${caret.extras}:${layoutKey}`,
@@ -48,7 +50,7 @@ export function useTypingSurface() {
   });
 
   const idle = status === "idle" && typedText.length === 0;
-  const scale = FONT_SIZE_SCALE[appearance.fontSize];
+  const scale = FONT_SIZE_SCALE[fontSize];
   const textStyle = {
     "--visible-lines": appearance.visibleLines,
     "--test-font-size": scale.font,

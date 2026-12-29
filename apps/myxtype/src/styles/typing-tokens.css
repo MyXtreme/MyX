@@ -55,6 +55,18 @@
   --data-teal: #4fbfc2;
 }
 
+/* Phones, either way up (SMALL_SCREEN in session/text/useFontSize.ts). */
+@media (max-width: 719px), (max-height: 500px) {
+  :root {
+    --time-font-size: 2rem;
+    --bottomer-height: 64px;
+  }
+}
+
+:root[data-keyboard="open"] {
+  --bottomer-height: 48px;
+}
+
 /* Typing only: the strip under the test that the results card reuses. */
 #bottomer {
   flex-direction: row;

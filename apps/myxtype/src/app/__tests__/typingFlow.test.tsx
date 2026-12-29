@@ -47,6 +47,93 @@ const press = (key: string, gapMs = 120) =>
 // longer budget than Vitest's 5 s default. Other suites keep the default.
 const FLOW_TIMEOUT_MS = 30_000;
 
+describe("before a test", () => {
+  const renderApp = () =>
+    render(
+      <Provider store={makeStore(memoryPreferences())}>
+        <App />
+      </Provider>,
+    );
+
+  it("offers no activity picker while only one activity is built", () => {
+    renderApp();
+    expect(screen.getByRole("button", { name: "Words" })).toBeTruthy();
+    for (const name of [/Activity/, "Practice", "Race", "Explore"]) {
+      expect(screen.queryByRole("button", { name })).toBeNull();
+    }
+  });
+});
+
+describe("on a phone", { timeout: FLOW_TIMEOUT_MS }, () => {
+  const isPhone = (query: string) =>
+    query === "(pointer: coarse)" || query.includes("max-width");
+  let media: { mockRestore: () => void };
+
+  beforeEach(() => {
+    media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          matches: isPhone(query),
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+  });
+  afterEach(() => {
+    cleanup();
+    media.mockRestore();
+  });
+
+  const renderApp = (store = makeStore(memoryPreferences())) => {
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>,
+    );
+    return store;
+  };
+
+  it("types with the on-screen keyboard, which only changes a field's text", () => {
+    const store = renderApp();
+    fireEvent.click(screen.getByRole("button", { name: "Words" }));
+    fireEvent.click(screen.getByRole("button", { name: "25" }));
+    fireEvent.click(screen.getByRole("button", { name: /Tap to type/ }));
+    const field = screen.getByLabelText<HTMLInputElement>("Type the test here");
+    expect(document.activeElement).toBe(field);
+    expect(screen.queryByRole("button", { name: /Tap to type/ })).toBeNull();
+
+    const enter = (value: string) => {
+      // Android names no key; the text says what was typed.
+      fireEvent.keyDown(field, { key: "Unidentified", keyCode: 229 });
+      fireEvent.input(field, { target: { value } });
+      act(() => vi.advanceTimersByTime(300));
+    };
+    const text = store.getState().session.session.body.text ?? "";
+    const [first, ...rest] = text.split(" ");
+    enter(`${field.value}${first}`); // a whole word, from a suggestion
+    enter(`${field.value}#`);
+    enter(field.value.slice(0, -1));
+    for (const word of rest) enter(`${field.value} ${word}`);
+
+    const { status, session } = store.getState().session;
+    expect(status).toBe("finished");
+    expect(session.body.typed).toBe(text);
+    expect(session.body.summary.gross.totalBackspaces).toBe(1);
+    expect(session.body.keyEvent.some(({ key }) => key === "Unidentified")).toBe(false);
+  });
+
+  it("keeps the keyboard's field through a restart", () => {
+    const store = renderApp();
+    fireEvent.click(screen.getByRole("button", { name: /Tap to type/ }));
+    press("a");
+    expect(store.getState().session.status).toBe("running");
+    fireEvent.click(screen.getByRole("button", { name: /restart/ }));
+    expect(store.getState().session.status).toBe("idle");
+    expect(document.activeElement).toBe(screen.getByLabelText("Type the test here"));
+  });
+});
+
 describe("typing flow", { timeout: FLOW_TIMEOUT_MS }, () => {
   it("types a 25-word test to the result card and retries it", () => {
     const store = makeStore(memoryPreferences());

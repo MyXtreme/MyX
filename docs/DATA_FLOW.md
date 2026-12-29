@@ -82,7 +82,7 @@ These change per key or per frame. Dispatching them would run every subscribed s
 
 | Data | Lives in | Written | Read by |
 |---|---|---|---|
-| Key event (`InputKeyEvent`) | argument of `onKey` (`@myx/input` `useInputManager`) | every keydown | `useTypingEngine` |
+| Key event (`InputKeyEvent`) | argument of `onKey` (`@myx/input` `useInputManager`) | every keydown, and every character a `KeyField` receives | `useTypingEngine` |
 | `typedText`: the raw input, letters and pressed spaces | `useState` in `myxtype/features/session/engine/useTypingEngine.ts` | every accepted key | `useTypingSurface` (tokens), `finish` |
 | Latest status, config, text and typed input | `useLatestRef` in the engine | each render | `onKey`, so the window listener subscribes only once |
 | Recorder: one object per run that starts and stops its parts together | closure of `createSessionRecorder` (`core/recording/`), one per mount via `useSessionRecorder` | start, each key, stop | the engine; `recorder.stop()` builds the record |
@@ -102,7 +102,7 @@ These change per key or per frame. Dispatching them would run every subscribed s
 | Slice | Holds | Written by | Read by | Persisted |
 |---|---|---|---|---|
 | `session` | `activity`, `status`, `engagement`, `session` (the record) | engine (start, finish), text thunks, `useTypingLifecycle` (reset), `useSessionRecorder` (engagement) | `useTypingScreen`, engine, surface, results selector | no |
-| `typingPrefs` | `config`, `results` (graph lines, speed windows), `appearance` (caret motion, visible lines, font size, start-line cue, progress style), `restartKey` | `useConfigBar`, the legend picker, `useTypingSettings` (settings overlay) | engine, surface, text thunks, results selector | `myx:myxtype.typingPrefs` |
+| `typingPrefs` | `config`, `results` (graph lines, speed windows), `appearance` (caret motion, visible lines, font size and its small-screen twin, start-line cue, progress style), `restartKey` | `useConfigBar`, the legend picker, `useTypingSettings` (settings overlay) | engine, surface, text thunks, results selector | `myx:myxtype.typingPrefs` |
 | `shell.layout` | `mode`: `normal` or `focused` | listeners only | `MyxShell` (chrome fade), `useTypingScreen` | no |
 | `shell.preferences` | `theme` | `themeChanged`, from the settings overlay's General section | `MyxShell` (`useDocumentTheme`: `data-theme` on `<html>`) | `myx:shell.preferences` |
 | `shell.settings` | `open`: the shared settings overlay | `SettingsButton` (`settingsOpened`), `SettingsDialog` (`settingsClosed`) | `SettingsDialog`; the typing engine ignores keys while it is open | no |
@@ -221,8 +221,8 @@ useSessionText ◄── selectSessionText ◄───────────�
 ## 6. Flow: the keystroke hot path (no store) [now]
 
 ```
-window keydown
-  └─ @myx/input useInputManager            → InputKeyEvent (bare Shift/Ctrl/Alt/Meta dropped)
+window keydown · window input (KeyField: on-screen keyboards, fieldKeys turns text into keys)
+  └─ @myx/input useInputManager            → InputKeyEvent (bare Shift/Ctrl/Alt/Meta and nameless keys dropped)
       └─ useTypingEngine.onKey             myxtype/features/session/engine/useTypingEngine.ts
           1. routeKey(press, {status, config, recording, elapsedMs})   core/recording/routeKey.ts
                finished → ignore · Ctrl/Alt/Meta or non-character → otherKey (counted only)

@@ -34,17 +34,24 @@ const ACTIVITIES: Partial<Record<TypingActivity, ActivityDefinition>> = {
 export const activityDefinition = (id: TypingActivity): ActivityDefinition =>
   ACTIVITIES[id] ?? MEASURE;
 
-/** Every activity the user can switch to, in picker order. */
-export const ACTIVITY_CHOICES: readonly { id: TypingActivity; label: string }[] =
-  [
-    { id: "measure", label: "Measure" },
-    { id: "practice", label: "Practice" },
-    { id: "compete", label: "Race" },
-    { id: "explore", label: "Explore" },
-  ];
+/** In picker order. Unbuilt ones too: a stored run can carry any of them. */
+const ACTIVITY_LABELS: Record<TypingActivity, string> = {
+  measure: "Measure",
+  practice: "Practice",
+  compete: "Race",
+  explore: "Explore",
+};
 
-export const activityLabel = (id: TypingActivity): string =>
-  ACTIVITY_CHOICES.find((choice) => choice.id === id)?.label ?? id;
+export const activityLabel = (id: TypingActivity): string => ACTIVITY_LABELS[id];
+
+/** The activities the user can switch to: only those that are built. */
+export const ACTIVITY_CHOICES: readonly { id: TypingActivity; label: string }[] =
+  (Object.keys(ACTIVITY_LABELS) as TypingActivity[])
+    .filter((id) => ACTIVITIES[id] !== undefined)
+    .map((id) => ({ id, label: ACTIVITY_LABELS[id] }));
+
+/** With a single activity there is nothing to pick, so no picker shows. */
+export const HAS_ACTIVITY_CHOICE = ACTIVITY_CHOICES.length > 1;
 
 export const DIFFICULTY_LABELS: Record<DifficultyKey, string> = {
   punctuation: "Punctuation",

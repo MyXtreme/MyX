@@ -1,4 +1,5 @@
 import { useCallback, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import {
   PERFORMANCE_THRESHOLDS,
   alignWords,
@@ -120,7 +121,11 @@ export function useTypingEngine() {
       dispatch(extendText());
     }
   };
-  useInputManager({ onInputReceive: onKey });
+  // An on-screen keyboard can deliver a whole word in one event. Each key
+  // needs the text the one before it left, so each is rendered on its own.
+  useInputManager({
+    onInputReceive: (input) => flushSync(() => onKey(input)),
+  });
 
   const elapsedSeconds = useRunClock({
     running: status === "running",

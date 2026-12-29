@@ -1,5 +1,6 @@
 import TypingDisplay from "../features/session/TypingDisplay";
 import { RestartButton } from "../features/session/restart/RestartButton";
+import { TouchTyping } from "../features/session/touch/TouchTyping";
 import { PastRun } from "../features/history/PastRun";
 import TypingResults from "../features/results/TypingResults";
 import { useTypingScreen } from "./useTypingScreen";
@@ -17,6 +18,7 @@ export default function TypingScreen() {
       {/* Typing only: the results screen uses this height for the card. */}
       {screen.showTest && (
         <section id="bottomer">
+          {screen.touchDevice && <TouchTyping />}
           {screen.running && (
             <RestartButton
               keyLabel={screen.restartKeyLabel}

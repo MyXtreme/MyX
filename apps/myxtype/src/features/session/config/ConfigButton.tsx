@@ -22,6 +22,8 @@ interface ConfigButtonProps {
   on: boolean;
   /** The label shows next to the icon; otherwise the icon stands alone. */
   labelShown?: boolean;
+  /** For a button that narrow screens name only while it is in use. */
+  current?: boolean;
   /** A small superscript "+" that appears while on (text modifiers). */
   mark?: boolean;
   pressed?: boolean;
@@ -42,6 +44,7 @@ export function ConfigButton({
   motion = "tilt",
   on,
   labelShown = true,
+  current,
   mark = false,
   pressed,
   expanded,
@@ -58,6 +61,8 @@ export function ConfigButton({
       type="button"
       className={styles.button}
       data-on={on}
+      data-mark={mark}
+      data-current={current}
       aria-label={ariaLabel ?? label}
       aria-pressed={pressed}
       aria-expanded={expanded}

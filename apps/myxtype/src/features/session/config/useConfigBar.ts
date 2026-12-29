@@ -1,10 +1,11 @@
 import { useRef, useState, type KeyboardEvent } from "react";
 import type { TypingActivity } from "@myx/typing-core";
-import { useDismiss } from "@myx/hooks";
+import { useDismiss, useMediaQuery } from "@myx/hooks";
 import { selectIsImmersive } from "@myx/shell";
 import {
   ACTIVITY_CHOICES,
   DIFFICULTY_LABELS,
+  HAS_ACTIVITY_CHOICE,
   activityDefinition,
   activityLabel,
   type DifficultyKey,
@@ -17,6 +18,9 @@ import {
   wordRangeChosen,
 } from "../preferences/typingPrefsSlice";
 import { activityChanged, selectActivity } from "../state/sessionSlice";
+
+/** Choices drop down under their button. The same query as in the CSS. */
+const NARROW = "(max-width: 1139px)";
 
 /** The settings that open a row of choices beside their button. */
 export type ConfigPanel = "activity" | "time" | "words";
@@ -41,6 +45,8 @@ export interface ConfigModifier {
   key: DifficultyKey;
   label: string;
   on: boolean;
+  /** Touched last: narrow screens name only this one. */
+  current: boolean;
   onToggle: () => void;
 }
 
@@ -58,16 +64,21 @@ export function useConfigBar() {
 
   const [openPanel, setOpenPanel] = useState<ConfigPanel | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
-  const close = () => setOpenPanel(null);
+  const [currentModifier, setCurrentModifier] = useState<DifficultyKey | null>(null);
+  const narrow = useMediaQuery(NARROW);
+  const close = () => {
+    setOpenPanel(null);
+    setCurrentModifier(null);
+  };
 
   // Typing hides the bar; it comes back closed.
   const [wasImmersive, setWasImmersive] = useState(immersive);
   if (immersive !== wasImmersive) {
     setWasImmersive(immersive);
-    if (immersive) setOpenPanel(null);
+    if (immersive) close();
   }
 
-  useDismiss(rootRef, openPanel !== null, close);
+  useDismiss(rootRef, openPanel !== null || currentModifier !== null, close);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "Escape" && openPanel !== null) {
@@ -82,6 +93,7 @@ export function useConfigBar() {
     onToggle: () => {
       if (openPanel !== id) onOpen?.();
       setOpenPanel(openPanel === id ? null : id);
+      setCurrentModifier(null);
     },
     onClose: close,
   });
@@ -138,19 +150,24 @@ export function useConfigBar() {
     key,
     label: DIFFICULTY_LABELS[key],
     on: config.difficulty[key],
-    onToggle: () =>
+    current: currentModifier === key,
+    onToggle: () => {
+      setCurrentModifier(key);
+      // Beside the button, an open row stays: closing it would move this one.
+      if (narrow) setOpenPanel(null);
       dispatch(
         difficultyChanged({
           ...config.difficulty,
           [key]: !config.difficulty[key],
         }),
-      ),
+      );
+    },
   }));
 
   return {
     immersive,
     rootProps: { ref: rootRef, onKeyDown },
-    activity: activityTrigger,
+    activity: HAS_ACTIVITY_CHOICE ? activityTrigger : null,
     time,
     words,
     modifiers,

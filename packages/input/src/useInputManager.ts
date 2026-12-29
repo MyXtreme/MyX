@@ -1,4 +1,5 @@
 import { useWindowListener } from "@myx/hooks";
+import { readKeyField } from "./KeyField";
 
 /** A key press as the apps see it: the parts that matter, no DOM event. */
 export interface InputKeyEvent {
@@ -13,11 +14,21 @@ export interface InputManagerOptions {
   onInputReceive: (event: InputKeyEvent) => void;
 }
 
-/** Bare modifier presses never reach the app. */
-const MODIFIER_KEYS = new Set(["Shift", "Control", "Alt", "Meta"]);
+/**
+ * Presses that never reach the app: bare modifiers, and an on-screen
+ * keyboard's nameless ones, whose text arrives through the key field.
+ */
+const SILENT_KEYS = new Set([
+  "Shift",
+  "Control",
+  "Alt",
+  "Meta",
+  "Unidentified",
+  "Process",
+]);
 
 export function toInputKeyEvent(event: KeyboardEvent): InputKeyEvent | null {
-  if (MODIFIER_KEYS.has(event.key)) return null;
+  if (SILENT_KEYS.has(event.key)) return null;
   return {
     key: event.key,
     ctrlKey: event.ctrlKey,
@@ -27,11 +38,26 @@ export function toInputKeyEvent(event: KeyboardEvent): InputKeyEvent | null {
   };
 }
 
-/** Routes every window keydown (minus bare modifiers) to one handler. */
+const typedKey = (key: string): InputKeyEvent => ({
+  key,
+  ctrlKey: false,
+  altKey: false,
+  metaKey: false,
+  preventDefault: () => {},
+});
+
+/**
+ * Routes every window keydown (minus the silent ones) to one handler, and
+ * what a KeyField receives without one. A keydown whose default is prevented
+ * writes nothing to the field, so no key counts twice.
+ */
 export function useInputManager({ onInputReceive }: InputManagerOptions) {
   useWindowListener("keydown", (event) => {
     const input = toInputKeyEvent(event);
     if (input) onInputReceive(input);
+  });
+  useWindowListener("input", (event) => {
+    for (const key of readKeyField(event.target)) onInputReceive(typedKey(key));
   });
 }
 
