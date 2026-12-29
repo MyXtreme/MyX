@@ -1,0 +1,8 @@
+# Secrets never go into an image.
+.env
+.env.*
+.turbo
+node_modules
+Dockerfile
+.dockerignore
+*.md
