@@ -1,5 +1,6 @@
 import {
   DIFFICULTY_LABELS,
+  HAS_ACTIVITY_CHOICE,
   activityDefinition,
   type DifficultyKey,
 } from "../activities/activities";
@@ -8,7 +9,6 @@ import {
   caretMotionChanged,
   difficultyChanged,
   durationChosen,
-  fontSizeChanged,
   progressAppearanceChanged,
   restartKeyChanged,
   selectRestartKey,
@@ -20,6 +20,7 @@ import {
   visibleLinesChanged,
   wordRangeChosen,
 } from "../session/preferences/typingPrefsSlice";
+import { useFontSize } from "../session/text/useFontSize";
 import { activityChanged, selectActivity } from "../session/state/sessionSlice";
 import {
   ACTIVITY_GROUPS,
@@ -53,6 +54,7 @@ export interface TypingModifierSetting {
 export function useTypingSettings() {
   const dispatch = useAppDispatch();
   const appearance = useAppSelector(selectTypingAppearance);
+  const { fontSize, onChange: onFontSizeChange } = useFontSize();
   const config = useAppSelector(selectTypingConfig);
   const { windows } = useAppSelector(selectResultsConfig).speed;
   const restartKey = useAppSelector(selectRestartKey);
@@ -70,10 +72,9 @@ export function useTypingSettings() {
   return {
     text: {
       fontSize: {
-        value: appearance.fontSize,
+        value: fontSize,
         groups: FONT_SIZE_GROUPS,
-        onChange: (size: typeof appearance.fontSize) =>
-          dispatch(fontSizeChanged(size)),
+        onChange: onFontSizeChange,
       },
       visibleLines: {
         value: appearance.visibleLines,
@@ -103,11 +104,13 @@ export function useTypingSettings() {
       },
     },
     session: {
-      activity: {
-        value: activityId,
-        groups: ACTIVITY_GROUPS,
-        onChange: (id: typeof activityId) => dispatch(activityChanged(id)),
-      },
+      activity: HAS_ACTIVITY_CHOICE
+        ? {
+            value: activityId,
+            groups: ACTIVITY_GROUPS,
+            onChange: (id: typeof activityId) => dispatch(activityChanged(id)),
+          }
+        : null,
       length: {
         value: lengthChoice(config),
         groups: lengthGroups(activity, config),

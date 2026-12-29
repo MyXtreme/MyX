@@ -1,3 +1,4 @@
+export { KeyField, type KeyFieldProps } from "./KeyField";
 export {
   useInputManager,
   toInputKeyEvent,

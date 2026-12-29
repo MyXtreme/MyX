@@ -1,7 +1,13 @@
 /* MyX shell layout: the page frame every MyX app shares.
    Apps render their own <main id="main" className="section"> inside it. */
+/* Shows around the app: behind an on-screen keyboard, on overscroll. */
+body {
+  background-color: var(--color-bg);
+}
+
 #app {
-  height: 100svh;
+  /* Set while an on-screen keyboard covers the rest (useSoftKeyboard). */
+  height: var(--visible-height, 100svh);
   min-height: 0;
   display: flex;
   flex-direction: column;
@@ -43,6 +49,17 @@
   height: var(--footer-height);
 }
 
+/* Phones: the empty footer's room goes to the main section. */
+@media (max-width: 719px), (max-height: 500px) {
+  #footer {
+    display: none;
+  }
+}
+
+:root[data-keyboard="open"] :where(#navigation, #footer) {
+  display: none;
+}
+
 .container {
   padding: var(--space-xxs);
   justify-content: space-evenly;
@@ -51,13 +68,6 @@
   gap: 1rem;
   display: flex;
   flex-direction: row;
-}
-
-.placeholder1 {
-  width: 3rem;
-  height: 3rem;
-  border-radius: var(--corner-lg);
-  border: var(--color-primary) 2px solid;
 }
 
 :where(#navigation, #footer) {

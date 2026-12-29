@@ -32,6 +32,8 @@
   padding-top: calc(var(--test-line-height) * (var(--visible-lines) - 2));
   font-size: var(--test-font-size);
   line-height: var(--test-line-height);
+  /* A word longer than the line breaks instead of being cut off. */
+  overflow-wrap: anywhere;
 }
 
 .idleChar {
@@ -65,6 +67,28 @@
 .endAnchor {
   display: inline-block;
   width: 0;
+}
+
+/* Little height (a phone with its keyboard open): the line being typed and
+   the next one. */
+@container (max-height: 250px) {
+  .typingArea {
+    /* The preference is an inline style. */
+    --visible-lines: 2 !important;
+  }
+}
+
+/* A phone on its side: the settings bar is gone too (config-bar.module.css),
+   and the progress moves beside the text. */
+@container (max-height: 190px) {
+  .typingText {
+    padding-right: 4rem;
+  }
+
+  .testProgress {
+    --time-font-size: 1.25rem;
+    right: var(--section-padding);
+  }
 }
 
 /* One caret for the text (useCaretPosition): `top` places its line and

@@ -11,4 +11,5 @@ export {
   type ApiSchemas,
   type User,
 } from "./api/myxApi";
+export { useSoftKeyboard } from "./softKeyboard/useSoftKeyboard";
 export * from "./state";

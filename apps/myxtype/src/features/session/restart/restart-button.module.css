@@ -23,6 +23,13 @@
   font-size: 0.7rem;
 }
 
+/* No such key on an on-screen keyboard. */
+@media (pointer: coarse) {
+  .key {
+    display: none;
+  }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .restart {
     animation: appear 400ms var(--rc-ease);

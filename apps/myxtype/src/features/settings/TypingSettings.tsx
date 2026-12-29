@@ -30,9 +30,11 @@ export function TypingSettings() {
       </SettingsSection>
 
       <SettingsSection title="Session">
-        <SettingRow name="Activity">
-          <Select label="Activity" {...session.activity} />
-        </SettingRow>
+        {session.activity && (
+          <SettingRow name="Activity">
+            <Select label="Activity" {...session.activity} />
+          </SettingRow>
+        )}
         <SettingRow name="Length">
           <Select label="Length" {...session.length} />
         </SettingRow>

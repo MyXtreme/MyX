@@ -26,11 +26,13 @@ MyX is a family of apps for training everyday skills: typing, reading and memory
 
 | App          | Skill   | Status         |
 | ------------ | ------- | -------------- |
-| **MyXtype**  | Typing  | In development |
+| **MyXtype**  | Typing  | [Beta](https://myxtype.vercel.app) |
 | **MyXread**  | Reading | Planned        |
 | **MyXevoke** | Memory  | Planned        |
 
-MyXtype is a typing test that shows where you lost speed and which mistakes you made, along with your final score.
+MyXtype is a typing test that shows where you lost speed and which mistakes you made, along with your final score. With an account, your runs are verified and saved, and your settings follow you between devices.
+
+**[Try MyXtype](https://myxtype.vercel.app)** (best on a computer with a real keyboard; phones work too).
 
 ## Getting started
 
@@ -52,7 +54,7 @@ Open http://localhost:5173 and start typing.
 
 ### Running the API
 
-The app runs without the API; only accounts need it. To run it, you also need [Go](https://go.dev) 1.27+, [Docker](https://www.docker.com) and [goose](https://github.com/pressly/goose).
+The app runs without the API; accounts, synced settings and the run history need it. To run it, you also need [Go](https://go.dev) 1.27+, [Docker](https://www.docker.com) and [goose](https://github.com/pressly/goose).
 
 ```sh
 docker compose -f deploy/docker-compose.yml up -d   # PostgreSQL
@@ -73,7 +75,8 @@ pnpm check   # typecheck, lint, test and build (needs Go)
 
 1. **Record.** While you type, the app records every key press and its timing as a session.
 2. **Analyse.** `typing-core` turns the session into a summary (speed, accuracy, consistency, pauses), the graph and the replay, all in the browser.
-3. **Verify** (in progress). The Go service will replay the same session and recalculate the summary, so saved results can be trusted. The calculation is written and tested against the same sample sessions as the browser version. Accounts work; uploads and history come next.
+3. **Verify.** If you are signed in, the finished run is uploaded. The Go service replays every key and recalculates the summary itself, so saved results can be trusted. Both versions of the calculation are tested against the same sample sessions.
+4. **Save.** The run goes into your history with your personal best for each mode. A run finished offline waits in the browser and is sent later.
 
 ## Project structure
 

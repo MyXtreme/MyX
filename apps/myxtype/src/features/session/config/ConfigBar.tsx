@@ -13,13 +13,14 @@ const ICON_SIZE = 16;
  * The test settings, read like a sentence: activity │ complete on │
  * modifiers. The centre sits between time and words and never moves:
  * everything left of it opens leftward, everything right of it rightward, so
- * the button under the cursor stays put.
+ * the button under the cursor stays put. On narrow screens the choices drop
+ * down under their button instead.
  */
 export default function ConfigBar() {
   const { immersive, rootProps, activity, time, words, modifiers } =
     useConfigBar();
   const id = useId();
-  const ActivityIcon = ACTIVITY_ICONS[activity.id];
+  const ActivityIcon = activity && ACTIVITY_ICONS[activity.id];
   const activityRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLButtonElement>(null);
   const wordsRef = useRef<HTMLButtonElement>(null);
@@ -32,29 +33,34 @@ export default function ConfigBar() {
       aria-label="Test settings"
     >
       <div className={styles.half} data-side="start">
-        <Section hint="activity" hintId={`${id}-activity`}>
-          <Choices
-            id={`${id}-activity-choices`}
-            side="start"
-            trigger={activity}
-            triggerRef={activityRef}
-            iconFor={(key) => {
-              const Icon = ACTIVITY_ICONS[key];
-              return <Icon size={ICON_SIZE} aria-hidden />;
-            }}
-          />
-          <ConfigButton
-            ref={activityRef}
-            icon={<ActivityIcon size={ICON_SIZE} aria-hidden />}
-            label={activity.label}
-            ariaLabel={`Activity: ${activity.label}`}
-            on
-            expanded={activity.open}
-            controls={`${id}-activity-choices`}
-            onClick={activity.onToggle}
-          />
-        </Section>
-        <span className={styles.rule} aria-hidden="true" />
+        {activity && ActivityIcon && (
+          <>
+            <Section hint="activity" hintId={`${id}-activity`}>
+              <Choices
+                id={`${id}-activity-choices`}
+                side="start"
+                trigger={activity}
+                triggerRef={activityRef}
+                iconFor={(key) => {
+                  const Icon = ACTIVITY_ICONS[key];
+                  return <Icon size={ICON_SIZE} aria-hidden />;
+                }}
+              />
+              <ConfigButton
+                ref={activityRef}
+                icon={<ActivityIcon size={ICON_SIZE} aria-hidden />}
+                label={activity.label}
+                ariaLabel={`Activity: ${activity.label}`}
+                on
+                current={activity.open}
+                expanded={activity.open}
+                controls={`${id}-activity-choices`}
+                onClick={activity.onToggle}
+              />
+            </Section>
+            <span className={styles.rule} aria-hidden="true" />
+          </>
+        )}
         <Section hint="complete on" hintId={`${id}-complete`}>
           <Choices
             id={`${id}-time-choices`}
@@ -73,6 +79,7 @@ export default function ConfigBar() {
             }
             on={time.chosen}
             labelShown={time.chosen}
+            current={time.open}
             expanded={time.open}
             controls={`${id}-time-choices`}
             onClick={time.onToggle}
@@ -95,6 +102,7 @@ export default function ConfigBar() {
             ariaLabel={words.chosen ? `Words: ${words.value}` : "Words"}
             on={words.chosen}
             labelShown={words.chosen}
+            current={words.open}
             expanded={words.open}
             controls={`${id}-words-choices`}
             onClick={words.onToggle}
@@ -116,6 +124,7 @@ export default function ConfigBar() {
                 icon={<Icon size={ICON_SIZE} aria-hidden />}
                 label={modifier.label}
                 on={modifier.on}
+                current={modifier.current}
                 labelShown={modifier.on}
                 mark
                 pressed={modifier.on}
@@ -159,7 +168,8 @@ function Section({
 }
 
 /**
- * A trigger's choices, folded away beside it until it is opened. Picking one
+ * A trigger's choices, folded away beside it (under it on narrow screens)
+ * until it is opened. Picking one
  * folds the row on release: a click already fires on release, Space too;
  * Enter fires on press, so the row waits for its key up, then hands focus
  * back to the trigger.
@@ -188,7 +198,7 @@ function Choices<K extends string | number>({
   return (
     <span
       id={id}
-      className={styles.collapse}
+      className={clsx(styles.collapse, styles.menu)}
       data-open={trigger.open}
       inert={!trigger.open}
     >
