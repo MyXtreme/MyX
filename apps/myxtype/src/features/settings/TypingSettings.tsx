@@ -45,6 +45,9 @@ export function TypingSettings() {
             />
           </SettingRow>
         ))}
+        <SettingRow name="Restart key" hint="Drops a running test for a new one">
+          <Select label="Restart key" {...session.restartKey} />
+        </SettingRow>
       </SettingsSection>
 
       <SettingsSection title="Results">

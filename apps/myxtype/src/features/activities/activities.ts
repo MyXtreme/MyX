@@ -14,6 +14,10 @@ export interface ActivityDefinition {
   difficulty: readonly DifficultyKey[];
 }
 
+/**
+ * The API refuses runs with any other duration or word range: add a value to
+ * services/core/internal/typing/ingest/integrity.go first.
+ */
 export const MEASURE: ActivityDefinition = {
   id: "measure",
   label: "Measure",

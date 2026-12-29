@@ -4,6 +4,7 @@ import { useState, type AnimationEvent, type PointerEvent } from "react";
  * Icon button motions; the keyframes live in styles/icon-motion.css and run
  * on the IconSlot wrapped around the icon.
  * - tilt: the default, a slight lean right held while hovered.
+ * - grow: slightly larger while hovered.
  * - spin-ccw: one full counterclockwise turn.
  * - nudge-right: out to the right quickly, back slowly.
  * - nudge-up-right: the same along a 45° heading (the paper plane's).
@@ -16,6 +17,7 @@ import { useState, type AnimationEvent, type PointerEvent } from "react";
  */
 export type IconMotion =
   | "tilt"
+  | "grow"
   | "spin-ccw"
   | "nudge-right"
   | "nudge-up-right"

@@ -1,13 +1,16 @@
+import type { ReactNode } from "react";
 import type { User } from "../api/myxApi";
 import { useAccountPanel } from "./useAccountPanel";
 import styles from "./account.module.css";
 
 export interface AccountPanelProps {
   user: User;
+  /** The app's own sections, between the user and the actions. */
+  children?: ReactNode;
 }
 
 /** Who is signed in, whether their email is confirmed, and the way out. */
-export function AccountPanel({ user }: AccountPanelProps) {
+export function AccountPanel({ user, children }: AccountPanelProps) {
   const { onSignOut, onResend, pending, resent, error } = useAccountPanel();
   return (
     <div className={styles.stack}>
@@ -22,6 +25,7 @@ export function AccountPanel({ user }: AccountPanelProps) {
             : "Confirm your email with the link we sent you."}
         </p>
       )}
+      {children}
       {error && (
         <p className={styles.error} role="alert">
           {error}

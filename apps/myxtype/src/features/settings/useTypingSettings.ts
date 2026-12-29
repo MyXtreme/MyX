@@ -10,6 +10,8 @@ import {
   durationChosen,
   fontSizeChanged,
   progressAppearanceChanged,
+  restartKeyChanged,
+  selectRestartKey,
   selectResultsConfig,
   selectTypingAppearance,
   selectTypingConfig,
@@ -25,6 +27,7 @@ import {
   CARET_MOTION_GROUPS,
   FONT_SIZE_GROUPS,
   PROGRESS_GROUPS,
+  RESTART_KEY_GROUPS,
   ROLLING_WINDOWS_SEC,
   VISIBLE_LINE_GROUPS,
   lengthChoice,
@@ -52,6 +55,7 @@ export function useTypingSettings() {
   const appearance = useAppSelector(selectTypingAppearance);
   const config = useAppSelector(selectTypingConfig);
   const { windows } = useAppSelector(selectResultsConfig).speed;
+  const restartKey = useAppSelector(selectRestartKey);
   const activityId = useAppSelector(selectActivity);
   const activity = activityDefinition(activityId);
 
@@ -113,6 +117,11 @@ export function useTypingSettings() {
         },
       },
       modifiers,
+      restartKey: {
+        value: restartKey,
+        groups: RESTART_KEY_GROUPS,
+        onChange: (key: typeof restartKey) => dispatch(restartKeyChanged(key)),
+      },
     },
     results: {
       rollingWindow: {

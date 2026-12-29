@@ -1,0 +1,45 @@
+// Package ingest decides whether an uploaded run can be stored, and computes
+// its numbers (docs/DATA_FLOW.md §9.3, stages 3 to 7). It knows neither HTTP
+// nor the database.
+package ingest
+
+import (
+	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/recording"
+)
+
+// Checked is a run whose key log explains everything it claims.
+type Checked struct {
+	metrics.FinishedSession
+	Mode Mode
+	// Why the run doesn't look typed by hand; empty for most runs.
+	Flags   []Flag
+	Metrics metrics.SessionMetrics
+}
+
+// Completed reports whether the run went to its end. One the user cut short
+// is stored, but its speed doesn't compare with a full run's.
+func (c Checked) Completed() bool { return c.Header.Reason != model.EndExit }
+
+// Check runs the stages in order, cheapest first. The error is a
+// *metrics.InvalidSessionError when the session is broken or impossible, or a
+// *recording.Mismatch when its key log doesn't explain the rest of it.
+func Check(session model.TypingSession) (Checked, error) {
+	finished, err := metrics.ValidateSession(session)
+	if err != nil {
+		return Checked{}, err
+	}
+	if problem := findIntegrityProblem(finished); problem != "" {
+		return Checked{}, &metrics.InvalidSessionError{Problem: problem}
+	}
+	if err := recording.Verify(session); err != nil {
+		return Checked{}, err
+	}
+	return Checked{
+		FinishedSession: finished,
+		Mode:            modeOf(session.Header),
+		Flags:           findFlags(finished),
+		Metrics:         metrics.ComputeMetrics(finished),
+	}, nil
+}

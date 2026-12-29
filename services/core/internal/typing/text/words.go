@@ -45,3 +45,16 @@ func TypedWords(typed jsstr.String) []jsstr.String {
 	}
 	return append(words, typed[start:])
 }
+
+// CurrentWord is the last of TypedWords and its index, found without building
+// the others.
+func CurrentWord(typed jsstr.String) (index int, word jsstr.String) {
+	start := 0
+	for i, unit := range typed {
+		if unit == ' ' {
+			index++
+			start = i + 1
+		}
+	}
+	return index, typed[start:]
+}

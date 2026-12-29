@@ -1,5 +1,5 @@
 import clsx from "clsx";
-import type { TypingAnalysis } from "@myx/typing-core";
+import type { RunSummary } from "@myx/typing-core";
 import { CANVAS_PANEL_ID } from "./heroTabs";
 import { useHeroTabs } from "./useHeroTabs";
 import styles from "./hero-metrics.module.css";
@@ -8,8 +8,8 @@ import styles from "./hero-metrics.module.css";
  * The two primary numbers, stacked in the left column. They carry the most
  * weight on the card and double as the canvas tabs.
  */
-export function HeroMetrics({ results }: { results: TypingAnalysis }) {
-  const { tabs, onKeyDown } = useHeroTabs(results);
+export function HeroMetrics({ summary }: { summary: RunSummary }) {
+  const { tabs, onKeyDown } = useHeroTabs(summary);
   const selectedIndex = tabs.findIndex((tab) => tab.selected);
 
   return (

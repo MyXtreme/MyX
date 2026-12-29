@@ -2,6 +2,7 @@ package recording
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
@@ -122,3 +123,19 @@ func clone(t *testing.T, s model.TypingSession) model.TypingSession {
 }
 
 func ref[T any](v T) *T { return &v }
+
+func TestMismatchReadsWellInALog(t *testing.T) {
+	correct := true
+	got := (&Mismatch{
+		What:  "keyEvent",
+		Index: 3,
+		Want:  model.KeyStroke{Key: "a", Correct: &correct},
+		Got:   strings.Repeat("x", 10_000),
+	}).Error()
+	if !strings.Contains(got, `"correct":true`) || strings.Contains(got, "0x") {
+		t.Errorf("pointers are not readable: %s", got)
+	}
+	if len(got) > 600 {
+		t.Errorf("message is %d bytes long", len(got))
+	}
+}

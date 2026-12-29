@@ -1,0 +1,25 @@
+/* The padding is room to click; the margin gives it back, so the X itself
+   ends where the content does. */
+.close {
+  flex: none;
+  padding: 6px;
+  margin: -6px;
+  border-radius: var(--corner-sm);
+  color: var(--color-secondary);
+}
+
+.close:focus-visible {
+  outline: 1px solid var(--color-accent);
+}
+
+@media (hover: hover) {
+  .close:hover {
+    color: var(--color-incorrect);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .close {
+    transition: color 160ms var(--rc-ease);
+  }
+}

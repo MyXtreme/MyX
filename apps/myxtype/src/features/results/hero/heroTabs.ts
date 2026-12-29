@@ -1,4 +1,4 @@
-import type { TypingAnalysis } from "@myx/typing-core";
+import type { RunSummary } from "@myx/typing-core";
 import { formatToStringIfEmptyFill } from "@myx/utils";
 import type { ResultView } from "../state/resultViewSlice";
 
@@ -14,7 +14,7 @@ export interface HeroTab {
   view: ResultView;
   label: string;
   title: string; // accessible name
-  value: (results: TypingAnalysis) => { number: string; unit?: string };
+  value: (summary: RunSummary) => { number: string; unit?: string };
 }
 
 /** Each headline number owns one canvas view: speed → graph, accuracy → passage. */
@@ -23,16 +23,16 @@ export const HERO_TABS: readonly HeroTab[] = [
     view: "graph",
     label: "WPM",
     title: "Words per minute: show the speed graph",
-    value: (results) => ({
-      number: formatToStringIfEmptyFill(results.summary.wpm),
+    value: (summary) => ({
+      number: formatToStringIfEmptyFill(summary.wpm),
     }),
   },
   {
     view: "inspect",
     label: "ACC",
     title: "Accuracy: show the annotated passage",
-    value: (results) => ({
-      number: formatToStringIfEmptyFill(results.summary.accuracy),
+    value: (summary) => ({
+      number: formatToStringIfEmptyFill(summary.accuracy),
       unit: "%",
     }),
   },

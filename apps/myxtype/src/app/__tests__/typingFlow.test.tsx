@@ -10,6 +10,7 @@ import { memoryPreferences, selectLayoutMode } from "@myx/shell";
 import App from "../App";
 import { makeStore } from "../../store/store";
 import { stubApi } from "./fakeApi";
+import { restartKeyChanged } from "../../features/session/preferences/typingPrefsSlice";
 import { selectSessionResults } from "../../features/results/state/selectors";
 
 beforeEach(() => {
@@ -122,6 +123,54 @@ describe("typing flow", { timeout: FLOW_TIMEOUT_MS }, () => {
     expect(store.getState().session.session.body.typed).toBe(
       [first + "zz", second[0], ...rest].join(" "),
     );
+  });
+
+  it("drops a running test for a new one with the restart key or button", () => {
+    const store = makeStore(memoryPreferences());
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>,
+    );
+    const textNow = () => store.getState().session.session.body.text ?? "";
+    const statusNow = () => store.getState().session.status;
+    const typedShown = () =>
+      document.querySelectorAll('#main [class*="correctChar"]').length;
+    const startTyping = () => {
+      for (const character of textNow().slice(0, 5)) press(character);
+      expect(statusNow()).toBe("running");
+      expect(typedShown()).toBe(5);
+    };
+
+    // Before a run there is nothing to drop, and Tab moves the focus.
+    const first = textNow();
+    const idleTab = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+    act(() => void window.dispatchEvent(idleTab));
+    expect(idleTab.defaultPrevented).toBe(false);
+    expect(textNow()).toBe(first);
+    expect(screen.queryByRole("button", { name: /restart/ })).toBeNull();
+
+    startTyping();
+    press("Tab");
+    expect(statusNow()).toBe("idle");
+    expect(selectLayoutMode(store.getState())).toBe("normal");
+    expect(textNow()).not.toBe(first);
+    expect(typedShown()).toBe(0);
+
+    // The next run starts clean, and only the chosen key ends it.
+    act(() => void store.dispatch(restartKeyChanged("Escape")));
+    startTyping();
+    press("Tab");
+    expect(statusNow()).toBe("running");
+    press("Escape");
+    expect(statusNow()).toBe("idle");
+
+    startTyping();
+    fireEvent.click(screen.getByRole("button", { name: "restart Esc" }));
+    expect(statusNow()).toBe("idle");
+    // The dropped runs' timers are gone: none of them ends as a result.
+    act(() => void vi.advanceTimersByTime(120_000));
+    expect(statusNow()).toBe("idle");
   });
 
   it("ends a timed test when its time is up", () => {

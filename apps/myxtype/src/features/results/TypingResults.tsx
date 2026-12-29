@@ -9,12 +9,17 @@ interface TypingResultsProps {
 }
 
 export default function TypingResults({ onRetry, onNext }: TypingResultsProps) {
-  const { results, error } = useSessionResults();
+  const { results, submission, error } = useSessionResults();
 
   return (
     <div className={resultStyles.resultsArea}>
       {results ? (
-        <ResultCard results={results} onRetry={onRetry} onNext={onNext} />
+        <ResultCard
+          results={results}
+          submission={submission}
+          onRetry={onRetry}
+          onNext={onNext}
+        />
       ) : (
         <div className={resultStyles.resultWrapper}>
           <span className={resultStyles.label}>{error}</span>

@@ -1,4 +1,5 @@
-/* Native modal: the browser centers it; we only shape the surface. */
+/* Native modal: the browser centers it; we only shape the surface. The
+   backdrop and the motion are every dialog's (@myx/ui dialog-motion.css). */
 .sheet {
   width: min(400px, calc(100vw - 2 * var(--space-sm)));
   max-height: calc(100svh - 2 * var(--space-lg));
@@ -13,10 +14,6 @@
   scrollbar-width: thin;
 }
 
-.sheet::backdrop {
-  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
-}
-
 .panel {
   display: flex;
   flex-direction: column;
@@ -26,7 +23,7 @@
 
 .head {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
 }
@@ -39,13 +36,26 @@
   color: var(--color-secondary);
 }
 
-.close {
-  font-size: 0.8rem;
-  letter-spacing: 0.08em;
-  color: var(--color-secondary);
+/* Beside the title; the close button keeps the far end. */
+.tag {
+  margin-right: auto;
 }
 
-.close:focus-visible {
+.more {
+  width: fit-content;
+  margin-bottom: var(--space-xs);
+  font-size: 0.75rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-secondary);
+  cursor: pointer;
+}
+
+.more:hover {
+  color: var(--color-accent);
+}
+
+.more:focus-visible {
   outline: 1px solid var(--color-accent);
   outline-offset: 4px;
   border-radius: var(--corner-sm);
@@ -94,36 +104,6 @@
 
 .row[title] .label {
   cursor: help;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-  .sheet[open] {
-    animation: rise 220ms var(--rc-ease);
-  }
-
-  .sheet[open]::backdrop {
-    animation: fade 220ms var(--rc-ease);
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: none;
-  }
-}
-
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
 }
 
 @media (max-width: 719px) {

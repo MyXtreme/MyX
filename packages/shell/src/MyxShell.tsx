@@ -14,6 +14,8 @@ export interface MyxShellProps {
    * one). They should change only the app's own slices.
    */
   settings?: ReactNode;
+  /** The app's sections of the account overlay, for a signed-in user. */
+  account?: ReactNode;
   children: ReactNode;
 }
 
@@ -21,7 +23,12 @@ export interface MyxShellProps {
  * The frame every MyX app shares: navigation, the app's main, footer and
  * the settings and account overlays. In focused mode (from the store) the chrome fades.
  */
-export function MyxShell({ appName, settings, children }: MyxShellProps) {
+export function MyxShell({
+  appName,
+  settings,
+  account,
+  children,
+}: MyxShellProps) {
   const { immersive } = useShellChrome();
   return (
     <div id="app">
@@ -29,7 +36,7 @@ export function MyxShell({ appName, settings, children }: MyxShellProps) {
       {children}
       <Footer immersive={immersive} />
       <SettingsDialog>{settings}</SettingsDialog>
-      <AccountDialog />
+      <AccountDialog>{account}</AccountDialog>
     </div>
   );
 }

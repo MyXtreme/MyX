@@ -6,6 +6,7 @@ import (
 	"flag"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
@@ -106,6 +107,10 @@ func TestValidateSessionProblems(t *testing.T) {
 			s.Body.TimeLine = append(s.Body.TimeLine, last, last, last)
 		}},
 		{InvalidEvent, func(s *model.TypingSession) { s.Body.KeyEvent[0].Action = "paste" }},
+		{InvalidEvent, func(s *model.TypingSession) { s.Body.KeyEvent[0].Key = "whole words" }},
+		{NoTimestamps, func(s *model.TypingSession) { s.Header.StartTimestamp = new(int64(0)) }},
+		{TooLarge, func(s *model.TypingSession) { s.Body.Text = new(strings.Repeat("a ", maxTextBytes)) }},
+		{TooLarge, func(s *model.TypingSession) { s.Body.KeyEvent = make([]model.KeyStroke, maxKeys+1) }},
 	}
 	for _, tt := range tests {
 		t.Run(string(tt.want), func(t *testing.T) {

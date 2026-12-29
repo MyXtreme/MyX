@@ -1,0 +1,17 @@
+.tag {
+  font-size: 0.75rem;
+  letter-spacing: 0.04em;
+  color: var(--color-secondary);
+}
+
+.tag[title] {
+  cursor: help;
+}
+
+.tag[data-tone="good"] {
+  color: var(--color-correct);
+}
+
+.tag[data-tone="bad"] {
+  color: var(--color-incorrect);
+}

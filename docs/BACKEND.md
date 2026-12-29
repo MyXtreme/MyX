@@ -2,7 +2,7 @@
 
 The shape of the backend that serves every MyX app, how its data is stored, and the order to build it in.
 
-- **Status:** Phases 0–3 are built: the Go service, the typing-core port, accounts and synced preferences. V1 of MyXtype ships with Phases 0–4 (§8).
+- **Status:** Phases 0–4 are built: the Go service, the typing-core port, accounts, synced preferences and verified history. V1 of MyXtype ships with them; next is the V1 release (§8).
 - **Related docs:**
   - [DATA_FLOW.md](DATA_FLOW.md) describes the client ↔ API flows: the upload and trust pipeline, preference sync, the HTTP contract and the jobs. "DATA_FLOW §n" below points to its sections.
   - [services/core/README.md](../services/core/README.md) describes the Go module layout.
@@ -107,8 +107,8 @@ The client is never trusted. Everything it sends is checked again on the server.
 | Edited metrics, forged results | Upload raw events only. The server replays them and recomputes the metrics (DATA_FLOW §9.3, stages 3–7) |
 | The user edits their own outgoing traffic | TLS stops third parties, not the user. Signing on the client doesn't help, because the key ships inside the client. The only defense is that the server trusts nothing and replays everything |
 | Bots and scripted input | Plausibility scoring (stage 6). In races, also claimed timing against arrival timing. A flagged run is stored but not ranked |
-| Re-sending an old good run | Single-use, expiring tickets; the server issues the passage; idempotency key (DATA_FLOW §9.5) |
-| Clock manipulation | Metrics use elapsed time; wall-clock time is checked against receipt time; in races the server clock is the truth |
+| Re-sending an old good run | Single-use, expiring tickets; the server issues the passage (DATA_FLOW §9.5, Phase 5). Until then an id is stored once, but a copy under a new id counts as another run in the user's own history |
+| Clock manipulation | Metrics use elapsed time; a wall clock that disagrees with it flags the run; in races the server clock is the truth |
 | SQL injection | Only sqlc-generated, parameterised queries; no SQL built from strings |
 | Oversized or malformed payloads | Body and array size caps, strict OpenAPI schema, `recordVersion` |
 | Brute force, credential stuffing | argon2id; rate limits per IP and per account; growing backoff |
@@ -162,7 +162,7 @@ Preference keys stay separate documents (`shell.preferences`, `myxtype.typingPre
 ### 5.4 Keeping reads fast
 
 - **Keep raw key logs out of hot tables.** `typing.sessions` stays narrow: ids, config, metrics, verdict. The compressed raw log goes in `typing.session_raw`, so history lists never load it. Later the raw logs move to object storage (S3 or R2; MinIO locally), keyed by session id.
-- **Keyset pagination:** `WHERE (created_at, id) < $cursor`, with an index on `(user_id, created_at DESC)`.
+- **Keyset pagination:** `WHERE (finished_at, id) < $cursor`, with an index on `(user_id, finished_at DESC, id DESC)`. By the time the run ended, not when it arrived: a run typed offline belongs where it was typed.
 - **Precompute** `personal_bests` and `daily_progress`, so a profile reads a few rows instead of every session.
 - **Partition** sessions by month only once the table reaches tens of millions of rows.
 
@@ -307,7 +307,7 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 - Build:
   - The `typing` schema: `sessions`, `session_raw`, `personal_bests`.
   - `POST /v1/typing/sessions`: DATA_FLOW §9.3 stages 1–5 and 7–9, a first stage 6 with 2–3 simple rules, and idempotency.
-  - Client: the submission slice and outbox (DATA_FLOW §9.1).
+  - Client: the submission flow and outbox (DATA_FLOW §9.1).
   - Client: the server's summary replaces the local one, with a "verified" tag, and "More" shows the details (DATA_FLOW §9.4).
   - History with keyset pagination, and the past-run card.
 - Done when:
@@ -330,6 +330,7 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 - Build:
   - `cmd/worker` on River, fed by outbox events such as `session.accepted` that update bests, `daily_progress` and the leaderboard.
   - Redis: rate limits move here; daily, weekly and all-time leaderboards as sorted sets; run tickets for solo `compete` (DATA_FLOW §9.5).
+  - One board per mode (15, 30 or 60 seconds; 25, 50 or 100 words; the same punctuation, numbers and uppercase), ranked by WPM alone. Lengths never share a board, because a 15-second sprint is faster than a minute by the same person. Accuracy is shown but doesn't rank. `typing.personal_bests` compares the same way.
   - The DATA_FLOW §14 jobs: snapshot, rollups, ticket cleanup.
 - Done when: a ranked run shows up on the board, and after wiping Redis the board is rebuilt from the Postgres snapshot.
 

@@ -68,7 +68,11 @@ export {
   type SessionCheck,
   type SessionProblem,
 } from "./metrics/validateSession";
-export { computeSummary, type RunSummary } from "./metrics/summary";
+export {
+  computeSummary,
+  summarizeSession,
+  type RunSummary,
+} from "./metrics/summary";
 export { idleSegments, type IdleSegment } from "./metrics/idle";
 export { toSamples, finalSample, type SpeedSample } from "./metrics/samples";
 export type { AccuracyMode } from "./metrics/speedFormulas";

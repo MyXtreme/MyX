@@ -1,6 +1,6 @@
 # MyXtype data flow
 
-How data moves through MyXtype: from a key press to the screen, into the store, to the result card, and (planned) to the API and back.
+How data moves through MyXtype: from a key press to the screen, into the store, to the result card, to the API and back.
 
 - **Client** parts describe the code at v0.2.2 (2026-12-07). They are marked **[now]**.
 - **Server** parts are the agreed direction (see `services/core/README.md` and, for the architecture and roadmap, `docs/BACKEND.md`) plus proposals. They are marked **[planned]** until built; `docs/BACKEND.md` says which phases are.
@@ -27,23 +27,24 @@ Path shorthands used below:
 │                  lifecycle    │                 │ finished TypingSession             │
 │                  actions only ▼                 ▼                                    │
 │           ┌───────────────── Redux store ─────────────────────────┐                  │
-│           │ session · typingPrefs · resultView · shell · api*      │ ─► localStorage  │
-│           └────────────────────────────────────────────────────────┘    (prefs)       │
+│           │ session · typingPrefs · resultView · history · shell · │ ─► localStorage  │
+│           │ myxApi                                                 │    (prefs, runs  │
+│           └────────────────────────────────────────────────────────┘     to upload)   │
 │                │ selectors                    ▲ verdict, history,                    │
 │                ▼                              │ bests, leaderboards*                  │
 │           view hooks ─► React ─► DOM          │                                      │
 │           (animation, measuring, caret)       │                                      │
 └───────────────────────────────────────────────┼──────────────────────────────────────┘
-                     raw TypingSession (JSON)*   │  HTTPS
-┌───────────────────────────────────────────────┼─────── services/core (Go)* ──────────┐
-│  auth · rate limit · validation + anti-cheat · metrics (Go port) · history · ranks   │
+                     raw TypingSession (JSON)    │  HTTPS
+┌───────────────────────────────────────────────┼─────── services/core (Go) ───────────┐
+│  auth · rate limit · validation + anti-cheat · metrics (Go port) · history · ranks*  │
 │  PostgreSQL: users, sessions (raw + metrics), aggregates                             │
-│  Redis: leaderboards, rate limits, caches        jobs: recompute, snapshots, ...     │
+│  Redis*: leaderboards, rate limits, caches       jobs*: recompute, snapshots, ...    │
 └──────────────────────────────────────────────────────────────────────────────────────┘
                                                                       * = [planned]
 ```
 
-| Concern | Client | Server [planned] |
+| Concern | Client | Server |
 |---|---|---|
 | Rendering, animation, DOM measuring, focus | all of it | none |
 | Keyboard capture, what a key means, recording | all of it | replays the key log to check it |
@@ -101,22 +102,22 @@ These change per key or per frame. Dispatching them would run every subscribed s
 | Slice | Holds | Written by | Read by | Persisted |
 |---|---|---|---|---|
 | `session` | `activity`, `status`, `engagement`, `session` (the record) | engine (start, finish), text thunks, `useTypingLifecycle` (reset), `useSessionRecorder` (engagement) | `useTypingScreen`, engine, surface, results selector | no |
-| `typingPrefs` | `config`, `results` (graph lines, speed windows), `appearance` (caret motion, visible lines, font size, start-line cue, progress style) | `useConfigBar`, the legend picker, `useTypingSettings` (settings overlay) | engine, surface, text thunks, results selector | `myx:myxtype.typingPrefs` |
+| `typingPrefs` | `config`, `results` (graph lines, speed windows), `appearance` (caret motion, visible lines, font size, start-line cue, progress style), `restartKey` | `useConfigBar`, the legend picker, `useTypingSettings` (settings overlay) | engine, surface, text thunks, results selector | `myx:myxtype.typingPrefs` |
 | `shell.layout` | `mode`: `normal` or `focused` | listeners only | `MyxShell` (chrome fade), `useTypingScreen` | no |
 | `shell.preferences` | `theme` | `themeChanged`, from the settings overlay's General section | `MyxShell` (`useDocumentTheme`: `data-theme` on `<html>`) | `myx:shell.preferences` |
 | `shell.settings` | `open`: the shared settings overlay | `SettingsButton` (`settingsOpened`), `SettingsDialog` (`settingsClosed`) | `SettingsDialog`; the typing engine ignores keys while it is open | no |
 | `resultView` | `view`, `hover`, `highlight`, `inspectTarget`, `scrollRequest`, `viewport` | result widgets | result widgets (§10) | no |
-| `myxApi` [planned] | RTK Query cache: user, history, bests, leaderboards | endpoints | views | no (it is a cache) |
-| `submission` [planned] | upload status per session id (§9.1) | submission listener | result card badge | no (the pending sessions are persisted separately) |
+| `history` | `openRunId`: the past run on screen | the history list, the card's back button | `useTypingScreen`, `usePastRun` | no |
+| `myxApi` | RTK Query cache: user, uploads, history, past runs (later leaderboards) | endpoints | views | no (it is a cache) |
 
 ### 2.3 Derived data: computed, never stored [now]
 
 - `selectSessionResults` (`myxtype/features/results/state/selectors.ts`) turns `session` + `status` + `typingPrefs.results` into `validateSession` → `analyzeSession` → `TypingAnalysis`. It is memoised by `createSelector`, so it runs once per finished run (and again if the graph-line preference changes).
 - `selectIsImmersive`, `selectTheme`, `selectTypingConfig` and the like are plain field selectors.
 
-### 2.4 Server state [planned]
+### 2.4 Server state [now]
 
-The result of a submission (verdict and server metrics), the current user, history pages, personal bests and leaderboards. **These live only in the RTK Query cache.** They are never copied into a hand-written slice, so loading, error, refetch and invalidation come from one place.
+The result of a submission (verdict and server metrics), the current user, history pages and, later, leaderboards. **These live only in the RTK Query cache.** They are never copied into a hand-written slice, so loading, error, refetch and invalidation come from one place.
 
 ### 2.5 Where does new data go?
 
@@ -143,6 +144,8 @@ Ask in order and stop at the first "yes":
                               Retry = same text, Next = new text
 ```
 
+A running test can also go straight back to idle: the restart key (`typingPrefs.restartKey`: Tab, Enter or Esc) or the button under the text dispatches `sessionReset` with a new text. The run is dropped, never recorded. The key counts only while running, so Tab still moves the focus everywhere else. Every reset raises `session.attempt`, the React key of the test, so the next one mounts with nothing typed.
+
 The listener effects, all in `myxtype/store/listeners.ts` [now]:
 
 | Action | Listener effect | Why it lives in a listener |
@@ -150,16 +153,19 @@ The listener effects, all in `myxtype/store/listeners.ts` [now]:
 | `sessionStarted` | `layoutModeChanged("focused")` | the session slice doesn't know the shell exists |
 | `sessionFinished`, `sessionReset` | `layoutModeChanged("normal")`, `resultViewReset()` | chrome comes back, and the result card never shows stale hover or scroll |
 | `durationChosen`, `wordRangeChosen`, `difficultyChanged`, `preferencesHydrated` while idle | `regenerateText()` if `textConfigChanged(previous, next)` | compares `getOriginalState()` with the new state by value, so re-picking the same option or taking equal settings from the account does nothing |
-| `sessionFinished` [planned] | submission flow (§9.1) | the upload must outlive the result card |
+| `sessionFinished`, `getMe` answered, back online | submission flow (§9.1), in `features/submission/submissionListeners.ts` | the upload must outlive the result card |
+| `runOpened`, `runClosed` | `resultViewReset()`; opening also closes the account overlay and drops an unfinished test | a past run takes the screen (§13) |
+| signed out | `runClosed()` | the past run belonged to the account |
 
-**Submission sub-state [planned].** Each finished session also gets an upload status. It never blocks the lifecycle: the user can Retry or Next while it uploads.
+**Submission status.** Each finished session also has an upload status (`submissionOf`, §9.1). It never blocks the lifecycle: the user can Retry or Next while it uploads.
 
 ```
-local-only            (signed out, or failed client validation: never uploaded)
-queued ─► submitting ─► verified   (accepted, ranked if it had a ticket)
-             │      └─► flagged    (stored, not ranked, re-scored later)
-             │      └─► rejected   (4xx: malformed or impossible; never retried)
-             └─► queued            (offline or 5xx: retried later)
+local                 (signed out, or failed client validation: never uploaded)
+submitting ─► accepted   (stored; can be a personal best)
+    │    └──► flagged    (stored, never a best)
+    │    └──► rejected   (malformed or impossible; never retried)
+    ├───────► queued     (offline, 5xx, 401 or 429: retried later)
+    └───────► outdated   (`update-client`: retried after a reload)
 ```
 
 ---
@@ -188,7 +194,7 @@ After the first render, none of it blocking (the test is usable at once):
 
 1. `getMe` (RTK Query) learns whether the user is signed in. [now]
 2. If signed in: `getPreferences` → `preferencesHydrated` (§12). [now]
-3. [planned] If the pending queue holds sessions for this user and the browser is online, flush them (§9.1).
+3. If the outbox holds runs of this user, send them (§9.1). [now]
 
 ---
 
@@ -307,7 +313,7 @@ finish(reason)                                 guarded: runs once per run
   └─ dispatch(sessionFinished(session))
         ├─ sessionSlice: session = record, status = "finished"
         ├─ listener: layoutModeChanged("normal"), resultViewReset()
-        └─ [planned] listener: submission flow (§9.1)
+        └─ listener: submission flow (§9.1)
 
 status "finished" → useTypingScreen swaps the views:
   TypingDisplay UNMOUNTS → recorder, typedText, timers and span refs are discarded
@@ -321,7 +327,7 @@ status "finished" → useTypingScreen swaps the views:
               = TypingAnalysis → view hooks → pure *Model.ts helpers → presentational components
 ```
 
-**The record (`core/model/session.ts`)** is what the server will receive:
+**The record (`core/model/session.ts`)** is what the server receives:
 
 - `header`: `id` (made by `crypto.randomUUID()` when typing starts), `startTimestamp`, `endTimestamp`, `configuration` (the config **when typing started**) and `reason`.
 - `body`: `text`, `typed`, `keyEvent[]`, `mistakeEvent[]`, `pauseEvent[]`, `timeLine[]` (counter snapshots) and `summary` (derived from the counters).
@@ -332,49 +338,49 @@ The finished record holds every event, so the store skips it in the dev checks (
 
 ---
 
-## 9. Flow: upload and server verification [planned]
+## 9. Flow: upload and server verification [now]
 
 ### 9.1 Trigger and queue (client)
 
 ```
 sessionFinished(session)
   └─ listener                                   myxtype/features/submission/submissionListeners.ts
-       1. validateSession(session, "finished") invalid?  → submission "local-only", stop
-       2. not signed in?                                 → submission "local-only", stop (§9.6)
+       1. validateSession(session, "finished") invalid?  → stop, the run stays local
+       2. not signed in?                                 → stop, the run stays local (§9.6)
        3. pendingSessions.add({ userId, session })       ← written BEFORE any network call
-       4. submissionChanged({ id, status: "submitting" })
-       5. await dispatch(myxApi.endpoints.submitSession.initiate(payload)).unwrap()
-            201      → pendingSessions.remove(id)
-                       submissionChanged({ id, "verified" | "flagged", verdict, metrics })
-                       tags invalidated: History, Bests, Leaderboard  → open lists refetch
-            4xx      → pendingSessions.remove(id); submissionChanged({ id, "rejected", code })
-                       never retried: the same payload would fail again
-            5xx / offline / timeout → stays in pendingSessions; status "queued"
-                       retried on the window "online" event, at the next boot, after the next finish
+       4. dispatch(submitSession.initiate(session, { fixedCacheKey: id }))
+            201            → pendingSessions.remove(id); tag History → an open list refetches;
+                             then the other waiting runs are sent
+            refused        → pendingSessions.remove(id), never sent again:
+                             the same payload would fail again
+            anything else  → stays in pendingSessions
 ```
 
+Waiting runs are sent again when `getMe` answers (page load, sign-in), when the browser is back online, and after a new run got through. They go one at a time, oldest first, and stop at the first answer that says the server is away.
+
 - **Why a listener and not a component.** `TypingResults` unmounts on Retry or Next. A request started by a component would be tied to that component's life. The listener runs inside the store, so it survives screen changes.
-- **Why write to storage first.** If the tab closes between the finish and the response, the run isn't lost. The next boot sends it again with the same `id`, and the server deduplicates it.
-- **`pendingSessions`** is a small module next to the listener, using its own localStorage key (`myx:myxtype.pendingSessions`), capped at about 20 sessions. A 60-second run is roughly 50 to 100 KB of JSON. It is not a `PreferenceStorage` preference and not a slice: it is a durable outbox. IndexedDB is the upgrade path if the size limit starts to bite.
+- **Why write to storage first.** If the tab closes between the finish and the response, the run isn't lost. The next page load sends it again with the same `id`, and the server stores it once.
+- **`pendingSessions`** is a small module next to the listener: a durable outbox, not a preference and not a slice. Each run has its own localStorage key (`myx:myxtype.pendingSession:<id>`), so two tabs never overwrite each other's runs. It keeps the newest 20. IndexedDB is the upgrade path if the size limit starts to bite.
+- **There is no `submission` slice.** The status is derived (`submissionOf`) from two things that already exist: the mutation's state in the RTK Query cache, which a component finds by the session id, and the outbox.
+- **Which refusals are final.** Only an answer about the run itself: `invalid-session`, `inconsistent-session`, `session-conflict` and the like. 401 (sign in again), 429 (later) and `update-client` (after a reload) keep the run.
 
 ### 9.2 The payload
 
 ```
 POST /v1/typing/sessions
-Idempotency-Key: <header.id>
 Content-Encoding: gzip
 
 {
-  "session": { "header": { "recordVersion", "activity", ... }, "body": { "text", "typed", "keyEvent", "mistakeEvent",
-                                            "pauseEvent", "timeLine", "summary" } },
-  "client":  { "app": "myxtype", "appVersion": "0.2.2" },
-  "ticket":  "<runId>" | null
+  "session": { "header": { "id", "recordVersion", "activity", ... },
+               "body": { "text", "typed", "keyEvent", "mistakeEvent", "pauseEvent", "timeLine", "summary" } }
 }
 ```
 
-It never contains metrics, the analysis or insights. The server would ignore them anyway.
+- It never contains metrics, the analysis or insights. The server would refuse them: unknown fields are an error.
+- `header.id` is the idempotency key, so there is no `Idempotency-Key` header that could disagree with it.
+- Ranked runs will add a `ticket` (§9.5).
 
-### 9.3 The server pipeline (`api/internal/typing/ingest`)
+### 9.3 The server pipeline (`internal/typing/ingest`)
 
 ```
 request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─► 5 replay ─► 6 plausibility
@@ -384,25 +390,33 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 
 | # | Stage | Checks | On failure |
 |---|---|---|---|
-| 1 | Edge | session cookie → user id; rate limit (a Redis token bucket per user and IP); body size cap (for example 1 MB); idempotency: same `id` and same user → return the stored result | 401 / 429 / 413; a known id returns the stored result, or 409 for another user |
-| 2 | Shape | JSON matches `openapi.yaml`; array length caps; `recordVersion` is supported | 422 `invalid-session`, or `update-client` |
+| 1 | Edge | session cookie → user id; rate limit per user (30 at once, then one per 2 s; in process until Redis arrives); at most 1 MB, counted after unpacking, so a gzip bomb stops there | 401 / 429 / 413 |
+| 2 | Shape | `recordVersion` is read first, so an unknown version gets its own answer; then strict JSON; at most 10,000 keys and 10,000 bytes of text | 422 `update-client`, else `invalid-session` |
 | 3 | Structure | `metrics.ValidateSession`: the client's `validateSession` rules (§8), made stricter. Every field must be present (only `pauseEvent` and `mistakeEvent` may be empty), the reason must fit the configuration, snapshots must cover the run about once a second, and each event must be well formed | 422 `invalid-session` |
-| 4 | Integrity | `elapsedMs` never decreases across `keyEvent`; snapshots increase; events lie within the run; `end − start` (wall) ≈ last elapsed (± tolerance); `endTimestamp` isn't in the future relative to receipt time (± skew); config values are in the activity's allowed sets; timed runs end at ≈ `duration`; word runs cover all words; ranked: the ticket is valid (§9.5) | 422, or `flagged` for soft issues |
+| 4 | Integrity | the duration or word count is one the app offers; a word run has that many words and typed all of them; no key comes after the run ended, or after the time was up | 422 `invalid-session` |
 | 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier (`recording.Verify`): the rebuilt key events, `typed` and mistakes must equal the uploaded ones, and each snapshot must equal the counters after the keys before its `elapsedTimeMs` (keys logged in the same millisecond may fall on either side). Every key is logged, blocked, ignored and shortcut keys included, so every counter is accounted for. Only a shortcut's action is taken on trust: modifiers aren't logged, and a shortcut never changes the text | 422 `inconsistent-session` |
-| 6 | Plausibility | scored heuristics, not hard rules (thresholds to tune on real data): many inter-key gaps under a human floor; near-constant gaps (very low variation, scripted input); sustained speed far above human records; paste-like bursts (many characters in the same millisecond); long runs with no pause and no variation | verdict `flagged` (stored, not ranked) |
-| 7 | Metrics | `internal/typing/metrics` (the Go port of `core/metrics/`, plus the server-only details) → `SessionMetrics { schemaVersion, summary, details }` | 500 (a server bug; the client keeps the session queued) |
-| 8 | Persist | one transaction: a `sessions` row (user, raw JSONB, metrics JSONB, `schemaVersion`, verdict, ranked flag), personal bests, progress aggregates. After the commit, `ZADD` to the leaderboard if ranked and accepted | 500 |
-| 9 | Respond | `201 { sessionId, verdict, metrics, personalBest, rank }` | none |
+| 6 | Plausibility | four signs of a run not typed by hand: `too-fast` (over 350 WPM), `too-even` (key gaps that vary by less than 10%), `burst` (ten correct keys within 100 ms), `clock-mismatch` (wall clock and elapsed time over 2 s apart). First guesses, to tune on real runs; the signs are stored, never sent | verdict `flagged`: stored, never a best |
+| 7 | Metrics | `internal/typing/metrics` (the Go port of `core/metrics/`, plus the server-only details) → `SessionMetrics { schemaVersion, summary, details }` | 500 (a server bug; the client keeps the run) |
+| 8 | Persist | one transaction: `typing.sessions` (mode, verdict, metrics), `typing.session_raw` (the gzipped record) and, for an accepted run that went to its end, `typing.personal_bests` | 500 |
+| 9 | Respond | `201` with the `TypingRun`: `{ id, finishedAt, mode, verdict, personalBest, metrics }` | none |
+
+**Sending a run twice.** A run already stored for this user is returned as it was stored, whatever the second upload says. An id that belongs to another user gets 409 `session-conflict`.
+
+**Why the wall clock only flags.** Speeds are measured on elapsed time, so a wrong clock can't change a result; it only decides where the run sits in the history. A time in the future counts as now.
 
 **Why stage 5 matters.** The metrics port alone only proves that the numbers follow from the timeline. A script can fabricate a self-consistent timeline. Replaying every keystroke and requiring `typed`, every snapshot and every mistake to agree makes a forged log as hard to produce as typing the run. This needs a Go port of `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`) and the `core/text/` helpers they call, not just `core/metrics/`.
+
+**What it doesn't stop.** A stored run uploaded again under a new id is a second, valid run, and a script that simulates believable gaps passes stage 6. That is acceptable for a private history; the leaderboard needs tickets first (§9.5).
+
+**Adding a duration or word count:** add it to `ingest/integrity.go` and deploy before the client offers it. A refused run is not sent again.
 
 ### 9.4 Client reconcile
 
 - The result card already shows the local summary the moment the run ends. When the response arrives:
   - the hero and the metrics sheet switch to the server's `summary`;
-  - they get a tag: verified, not ranked (flagged) or not counted (rejected, where the local numbers stay);
+  - they get a tag: verified (with "personal best" when it is one), not ranked (flagged) or not counted (rejected, where the local numbers stay). Until then it says saving, waiting to upload, or reload to save (`update-client`);
   - "More" appears at the bottom of the sheet with the server's `details`. Without a server result (signed out, offline, rejected) there is no "More".
-- The numbers should not move, because both sides run the same formulas and the golden fixtures pin them. A difference is logged as a parity bug, and the server's number is the one shown.
+- The numbers should not move, because both sides run the same formulas and the golden fixtures pin them. A difference is logged as a parity bug (`console.error`), and the server's number is the one shown.
 - Insights (graph, replay, rhythm, minimap) are always computed locally. The server never sends them.
 
 ### 9.5 Ranked runs: server-issued tickets (proposal)
@@ -422,9 +436,9 @@ server: the ticket exists, belongs to the user, is unused, config matches,
 - **Alternative:** send a `seed`. `generateText` already accepts an injectable `random`, so a seeded generator makes the passage reproducible. The server would then need a Go port of `generateText` and its corpus. This is worth it only if the passages get very long.
 - One ticket allows one upload (replay protection), and it expires (for example after `duration` + 10 minutes).
 
-### 9.6 Signed-out users (decision needed)
+### 9.6 Signed-out users
 
-- **v1 (recommended):** `local-only`. Results show locally and nothing is uploaded.
+- **Now:** the run stays `local`. Results show and nothing is uploaded.
 - **Later:** keep the last few local sessions and offer to "claim" them on sign-in. They would upload as unranked, because they had no ticket.
 
 ---
@@ -460,7 +474,9 @@ ResultActions (onRetry / onNext props) ◄─ TypingScreen ◄─ useTypingScree
         └─ useSessionText: text null (Next) → ensureText() · same text (Retry) → reuse it
 ```
 
-[planned] A previous run that is still uploading is not affected. The submission listener and the outbox belong to the store, not to the screen.
+Retry keeps the text only while it still fits the settings: the settings overlay can change the word count on the results screen, and the server refuses a 50-word run over a 25-word text.
+
+A previous run that is still uploading is not affected. The submission listener and the outbox belong to the store, not to the screen.
 
 ---
 
@@ -496,7 +512,7 @@ Next to each document the browser keeps a mark, `<key>.sync` = `{ userId, update
 
 ---
 
-## 13. Flow: user and account data [planned]
+## 13. Flow: user and account data [now]
 
 **Authentication.**
 
@@ -510,8 +526,8 @@ Next to each document the browser keeps a mark, `<key>.sync` = `{ userId, update
 shell/api/myxApi.ts                 createApi({ baseQuery: fetchBaseQuery({ baseUrl: "/v1",
                                     credentials: "include" }), tagTypes, endpoints })
   base endpoints:                   getMe, signIn, signOut, getPreferences, putPreference
-myxtype/store/api.ts                myxApi.injectEndpoints({ submitSession, getRunTicket,
-                                    getSessions, getSession, getBests, getLeaderboard })
+myxtype/store/api.ts                myxApi.injectEndpoints({ submitSession, getHistory, getRun })
+                                    later: getRunTicket, getLeaderboard
 store                               reducer[myxApi.reducerPath],
                                     middleware.concat(myxApi.middleware)
                                     (myxStoreParts can add both, like it adds the shell reducer)
@@ -524,23 +540,24 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
 | Endpoint | Kind | Provides | Invalidates |
 |---|---|---|---|
 | `getMe` | query | `User` | none |
-| `signIn` | mutation | none | `User`, `History`, `Bests` |
+| `signIn` | mutation | none | `User` (history pages are kept per user id) |
 | `signOut` | mutation | none | everything, via `myxApi.util.resetApiState()` |
 | `getPreferences` / `putPreference` | query / mutation | none | none (the slices hold the preferences; only the sync listener calls these) |
-| `getRunTicket` | mutation | none | none |
-| `submitSession` | mutation | none | `History`, `Bests`, `Leaderboard` |
-| `getSessions(cursor)` | query | `History` | none |
-| `getSession(id)` | query | `{ Session, id }` | none |
-| `getBests` | query | `Bests` | none |
-| `getLeaderboard(board)` | query | `{ Leaderboard, board }` | none |
+| `submitSession` | mutation | none | `History`, when the run was stored |
+| `getHistory(userId)` | infinite query | `History` | none |
+| `getRun(id)` | query | `History`: a newer run can take its "personal best" | none |
+| `getRunTicket` [planned] | mutation | none | none |
+| `getLeaderboard(board)` [planned] | query | `{ Leaderboard, board }` | none |
 
 **Sign out:**
 
-- Reset the API cache and clear the `submission` statuses.
+- Reset the API cache, and close a past run that is open.
 - Local preferences stay, because they belong to the device.
-- Queued sessions stay but carry their `userId`. They are only ever sent for that user.
+- Waiting runs stay but carry their `userId`. They are only ever sent for that user.
 
-**Viewing a past run.** `getSession(id)` returns the stored raw session plus the server metrics. Because insights are computed on the client, the same `analyzeSession` can rebuild the full result card (graph, replay, minimap) for any past run. This needs a selector or hook that takes a session as an argument, beside today's `selectSessionResults`, which reads the current run.
+**History.** The account overlay has a slot for the app's own section (`<MyxShell account={<RunHistory />}>`), as the settings overlay has. The list is newest first, ten runs a page. The overlay is only its first home: as the user's own data grows (profile, bests, progress), the account button becomes a way to a page of its own, and the overlay keeps sign-in.
+
+**Viewing a past run.** `getRun(id)` returns the stored raw session plus the server's run. Because insights are computed on the client, the same `analyzeSession` rebuilds the full result card (graph, replay, minimap). `usePastRun` and `selectSessionResults` share one helper for it (`features/results/sessionResults.ts`). The card takes the place of the test until the user goes back.
 
 ---
 
@@ -560,7 +577,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 ---
 
-## 15. The client ↔ API contract [planned]
+## 15. The client ↔ API contract [now]
 
 - **Source of truth:** `services/core/api/openapi.yaml`. TypeScript request and response types are generated from it, not written by hand.
 - **Versions:**
@@ -568,7 +585,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
   - `recordVersion` covers the shape of `TypingSession`.
   - `schemaVersion` covers the shape and meaning of `SessionMetrics`.
   - An unsupported `recordVersion` gets 422 `update-client`.
-- **Error shape:** `{ "code": string, "message": string }`. The client maps codes, not messages: `invalid-session`, `inconsistent-session`, `rate-limited`, `ticket-expired`, `update-client`.
+- **Error shape:** `{ "code": string, "message": string }`. The client maps codes, not messages: `invalid-session`, `inconsistent-session`, `session-conflict`, `rate-limited`, `update-client`, later `ticket-expired`.
 - **Route namespaces:** shared routes (`/v1/auth/*`, `/v1/me/*`) serve every MyX app. Each app's own routes live under its name: `/v1/typing/*` now, `/v1/reading/*` later.
 
 | Method and path | Body → response | Used by |
@@ -581,12 +598,12 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | `POST /v1/auth/password-reset`, `…/password-reset/confirm` | `{ email }` → 202; `{ token, password }` → 204 | shell, emailed link |
 | `GET /v1/me/preferences` | → `{ entries: { key: { value, updatedAt } } }`, only the saved keys | page load and sign-in (§12) |
 | `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204, also when a newer copy stays; 422 `invalid-preference` | sync listener (§12) |
-| `POST /v1/typing/runs` | `{ activity, config }` → `{ runId, text, issuedAt, expiresAt }` | ranked idle |
-| `POST /v1/typing/sessions` | §9.2 → `{ sessionId, verdict, metrics, personalBest, rank }` | submission listener |
-| `GET /v1/typing/sessions?cursor=` | → `{ items: [{ id, metrics, config, createdAt }], next }` | history |
-| `GET /v1/typing/sessions/:id` | → `{ session, metrics, verdict }` | past-run card |
-| `GET /v1/typing/bests` | → the signed-in user's bests per config | profile |
-| `GET /v1/typing/leaderboards/:board` | → `{ entries: [{ user, wpm, accuracy, rank }], you }` | leaderboard view |
+| `POST /v1/typing/runs` [planned] | `{ activity, config }` → `{ runId, text, issuedAt, expiresAt }` | ranked idle |
+| `POST /v1/typing/sessions` | §9.2 → 201, the `TypingRun` (§9.3) | submission listener |
+| `GET /v1/typing/sessions?cursor=` | → `{ items: [TypingRun], next }`, newest first | history |
+| `GET /v1/typing/sessions/:id` | → `{ run, session }` | past-run card |
+| `GET /v1/typing/bests` [planned] | → the signed-in user's bests per mode | profile |
+| `GET /v1/typing/leaderboards/:board` [planned; a board is one mode, `docs/BACKEND.md` Phase 5] | → `{ entries: [{ user, wpm, accuracy, rank }], you }` | leaderboard view |
 
 ---
 
@@ -594,34 +611,36 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 | Case | What happens |
 |---|---|
-| Offline when a run ends | the session stays in `pendingSessions` with status `queued`, and is sent on `online`, at the next boot or after the next finish |
+| Offline when a run ends | the session stays in `pendingSessions` with status `queued`, and is sent when the browser is back online, at the next page load or after the next finish |
 | Tab closed after finish, before the response | the session is already in `pendingSessions`; the next boot resends it with the same `id` |
 | Tab closed mid-run | the run is lost (the hot state is in memory only). This is intended: an unfinished run has no result |
-| Double submit (a retry racing a response) | `Idempotency-Key` = `header.id`; the server returns the first result |
-| Client clock wrong | metrics use `performance.now()`-based elapsed times; wall timestamps are only sanity-checked against receipt time with a tolerance |
+| Double submit (a retry racing a response) | `header.id` is the key; the server returns the run it stored first |
+| Client clock wrong | metrics use `performance.now()`-based elapsed times; a clock that jumps during the run flags it, and a time in the future counts as now |
 | Huge payload (a stuck key, a long timed run) | spam is already blocked from the text; there is a server body cap, gzip, and array caps |
-| Session fails client validation | never uploaded (`local-only`); the card shows the validation error |
-| Server rejects (4xx) | removed from the queue, a "not counted" badge, never retried |
-| Server error (5xx) | stays queued, retried with backoff |
-| Outdated client | 422 `update-client` → a prompt to reload; the session stays queued until a new version can send it |
+| Session fails client validation | never uploaded (`local`); the card shows the validation error |
+| Server refuses the run (§9.1) | removed from the outbox, a "not counted" tag, never retried |
+| Server error (5xx), 401 or 429 | stays queued, retried on the same triggers as an offline run |
+| Outdated client | 422 `update-client` → a "reload to save" tag; the session stays in the outbox until a new version can send it |
 | Signed out with queued sessions | the sessions keep their `userId` and are sent only after that user signs in again |
 | Local and server metrics differ | the server wins for history; logged as a parity bug |
 
 ---
 
-## 17. Gaps to close before the first upload
+## 17. Gaps
+
+What the first upload needed is done; the open ones are for later phases.
 
 - [x] Add `recordVersion` to the `TypingSession` header. This changes the golden fixtures, so do it in its own commit.
 - [x] Log every key in `keyEvent` (actions `block`, `ignore` and `shortcut` besides `insert` and `delete`), so the replay accounts for every counter. Before this, spam-blocked keys, ignored keys and shortcuts changed the counters without an event.
 - [x] `preferencesHydrated` (in `@myx/shell`) + `extraReducers` per persisted slice + the sync listener; add the action to the text-regeneration matcher.
-- [ ] `features/submission/`: the `submission` slice, the `pendingSessions` outbox and the listener.
+- [x] `features/submission/`: the `pendingSessions` outbox and the listener. No slice was needed (§9.1).
 - [x] `myxApi` base in `@myx/shell`.
-- [ ] The MyXtype `injectEndpoints`.
+- [x] The MyXtype `injectEndpoints`.
 - [ ] Ranked tickets, and a ticket-text path in `ensureText`/`regenerateText` for the `compete` activity.
 - [x] Go port scope: `core/metrics/` **and** `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`) plus the `core/text/` helpers they use, all checked by the fixtures.
-- [ ] The metrics sheet and the hero read a server result when there is one (§9.4): override, tag and "More".
+- [x] The metrics sheet and the hero read a server result when there is one (§9.4): override, tag and "More".
 - [ ] `session.engagement` is written but never read. Either show it (an AFK indicator) or drop it.
-- [ ] A session-taking variant of the results selector, for past runs.
+- [x] A session-taking variant of the results selector, for past runs.
 
 ---
 
@@ -651,6 +670,11 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | Account overlay | `packages/shell/src/account/`, `state/accountSlice.ts` |
 | Accounts (server) | `services/core/internal/identity/` |
 | Synced preferences (server) | `services/core/internal/profile/` |
+| MyXtype endpoints | `apps/myxtype/src/store/api.ts` |
+| Submission flow | `apps/myxtype/src/features/submission/` (`submissionListeners.ts`, `pendingSessions.ts`, `submission.ts`) |
+| History, past run | `apps/myxtype/src/features/history/` |
+| Runs (server) | `services/core/internal/typing/` (`handler.go`, `service.go`), `ingest/` (the checks), `metrics/`, `recording/`, `text/` (the port) |
+| HTTP contract | `services/core/api/openapi.yaml` |
 | Result sync bus | `apps/myxtype/src/features/results/state/resultViewSlice.ts`, `hooks.ts` |
 | Retry / Next | `apps/myxtype/src/features/session/state/useTypingLifecycle.ts` |
 
@@ -658,9 +682,6 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 
 | Concern | File |
 |---|---|
-| MyXtype endpoints | `apps/myxtype/src/store/api.ts` |
-| Submission flow | `apps/myxtype/src/features/submission/` (`submissionSlice.ts`, `pendingSessions.ts`, `submissionListeners.ts`) |
-| HTTP contract | `services/core/api/openapi.yaml` |
-| Server binaries | `services/core/cmd/api/` (core API), `cmd/worker/` (jobs, §14), `cmd/realtime/` (live races) |
-| Server pipeline | `services/core/internal/typing/` (`metrics/`, `recording/`, `text/` port + `ingest/`), `internal/identity/`, `internal/profile/`, `internal/leaderboard/`, `internal/platform/` |
+| Server binaries | `services/core/cmd/worker/` (jobs, §14), `cmd/realtime/` (live races) |
+| Leaderboards | `services/core/internal/leaderboard/` |
 | Architecture and roadmap | `docs/BACKEND.md` |

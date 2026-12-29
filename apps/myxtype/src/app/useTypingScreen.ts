@@ -1,15 +1,23 @@
-import { selectIsImmersive } from "@myx/shell";
+import { selectOpenRunId } from "../features/history/historySlice";
+import { selectRestartKey } from "../features/session/preferences/typingPrefsSlice";
+import { RESTART_KEY_LABELS } from "../features/session/restart/restartKey";
+import { selectAttempt } from "../features/session/state/sessionSlice";
 import { useTypingLifecycle } from "../features/session/state/useTypingLifecycle";
 import { useAppSelector } from "../store/hooks";
 
-/** Which half of the typing screen shows: the test or its results. */
+/** What the typing screen shows: a past run, the test or its results. */
 export function useTypingScreen() {
-  const { status, retry, next } = useTypingLifecycle();
+  const { status, retry, next, restart } = useTypingLifecycle();
+  const pastRunId = useAppSelector(selectOpenRunId);
   return {
-    showTest: status === "idle" || status === "running",
-    showResults: status === "finished",
-    immersive: useAppSelector(selectIsImmersive),
+    pastRunId,
+    showTest: pastRunId === null && status !== "finished",
+    showResults: pastRunId === null && status === "finished",
+    running: status === "running",
+    attempt: useAppSelector(selectAttempt),
+    restartKeyLabel: RESTART_KEY_LABELS[useAppSelector(selectRestartKey)],
     retry,
     next,
+    restart,
   };
 }
