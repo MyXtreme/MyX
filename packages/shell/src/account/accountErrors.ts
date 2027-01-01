@@ -4,10 +4,12 @@ const UNREACHABLE = "Can't reach the server. Try again in a moment.";
 
 const MESSAGES: Partial<Record<ApiError["code"], string>> = {
   "invalid-email": "That doesn't look like an email address.",
-  "invalid-name": "Use a name of 1 to 40 visible characters.",
+  "invalid-username": "Use a username of 3 to 20 letters, digits or underscores.",
+  "invalid-name": "Use a name of up to 40 visible characters.",
   "invalid-password": "Use a password of 10 to 128 characters.",
   "invalid-token": "This link has expired or was already used.",
   "email-taken": "This email already has an account.",
+  "username-taken": "This username is taken. Try another.",
   "invalid-credentials": "Wrong email or password.",
   unauthenticated: "You are signed out. Sign in again.",
   "rate-limited": "Too many attempts. Wait a little and try again.",

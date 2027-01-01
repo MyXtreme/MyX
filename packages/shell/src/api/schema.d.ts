@@ -171,7 +171,8 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /** change the username, the name or both; what is left out stays */
+        patch: operations["updateMe"];
         trace?: never;
     };
     "/v1/me/preferences": {
@@ -265,13 +266,18 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description the signed-in user; others only ever get the username */
         User: {
             /** Format: uuid */
             id: string;
+            username: components["schemas"]["Username"];
+            /** @description empty when they gave none */
             name: string;
             email: string;
             emailVerified: boolean;
         };
+        /** @description unique, whatever the case */
+        Username: string;
         NewPassword: string;
         /**
          * @description one document per app, so no app overwrites another's
@@ -345,7 +351,7 @@ export interface components {
         };
         LeaderboardEntry: {
             rank: number;
-            name: string;
+            username: components["schemas"]["Username"];
             wpm: number;
             accuracy: number;
         };
@@ -385,7 +391,7 @@ export interface components {
              * @description what clients map to their own text
              * @enum {string}
              */
-            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "invalid-session" | "inconsistent-session" | "session-conflict" | "update-client" | "not-found" | "email-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
+            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-username" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "invalid-session" | "inconsistent-session" | "session-conflict" | "update-client" | "not-found" | "email-taken" | "username-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
             /** @description for logs, not for users */
             message: string;
         };
@@ -475,7 +481,7 @@ export interface operations {
                 "application/json": {
                     /** Format: email */
                     email: string;
-                    name: string;
+                    username: components["schemas"]["Username"];
                     password: components["schemas"]["NewPassword"];
                 };
             };
@@ -663,6 +669,38 @@ export interface operations {
         requestBody?: never;
         responses: {
             /** @description signed in */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["User"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    updateMe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description any value; a foreign page cannot send a custom header */
+                "X-MyX-CSRF": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username?: components["schemas"]["Username"];
+                    /** @description empty removes it */
+                    name?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description changed; the user as they are now */
             200: {
                 headers: {
                     [name: string]: unknown;

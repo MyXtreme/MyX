@@ -36,7 +36,19 @@
   outline-offset: 2px;
 }
 
-.name {
+.user {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-md);
+}
+
+/* A long email breaks, rather than push the button out of sight. */
+.names {
+  min-width: 0;
+}
+
+.username {
   font-weight: 600;
 }
 
@@ -88,6 +100,7 @@
 }
 
 .link {
+  flex: none;
   border-radius: var(--corner-sm);
   font-size: 0.8rem;
   color: var(--color-secondary);

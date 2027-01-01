@@ -27,7 +27,13 @@ import { makeStore } from "../../store/store";
 import { stubApi, type FakeRequest } from "./fakeApi";
 import { storedRun } from "./fakeRuns";
 
-const USER = { id: "1", name: "Iks", email: "iks@myx.example", emailVerified: true };
+const USER = {
+  id: "1",
+  username: "Iks",
+  name: "",
+  email: "iks@myx.example",
+  emailVerified: true,
+};
 const FLOW_TIMEOUT_MS = 30_000;
 
 beforeEach(() => {
@@ -108,7 +114,7 @@ function fakeServer() {
 }
 
 /** The app on the Race activity. */
-async function openRace(account = USER.name) {
+async function openRace(account = USER.username) {
   const store = makeStore(memoryPreferences());
   render(
     <Provider store={store}>
@@ -243,9 +249,9 @@ describe("a race", { timeout: FLOW_TIMEOUT_MS }, () => {
 });
 
 describe("the leaderboard", () => {
-  const entry = (rank: number, name: string) => ({
+  const entry = (rank: number, username: string) => ({
     rank,
-    name,
+    username,
     wpm: 100 - rank / 100,
     accuracy: 97.6,
   });

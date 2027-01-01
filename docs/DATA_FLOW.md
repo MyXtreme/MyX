@@ -530,7 +530,7 @@ Next to each document the browser keeps a mark, `<key>.sync` = `{ userId, update
 **Authentication.**
 
 - The server keeps a session in an `httpOnly`, `Secure`, `SameSite=Lax` cookie.
-- Unsafe methods (POST, PUT, DELETE) need CSRF protection: `SameSite` plus a custom header (`X-MyX-CSRF`).
+- Unsafe methods (POST, PUT, PATCH, DELETE) need CSRF protection: `SameSite` plus a custom header (`X-MyX-CSRF`).
 - No tokens in localStorage, where any injected script could read them.
 
 **One API definition shared by the apps.**
@@ -538,7 +538,7 @@ Next to each document the browser keeps a mark, `<key>.sync` = `{ userId, update
 ```
 shell/api/myxApi.ts                 createApi({ baseQuery: fetchBaseQuery({ baseUrl: "/v1",
                                     credentials: "include" }), tagTypes, endpoints })
-  base endpoints:                   getMe, signIn, signOut, getPreferences, putPreference
+  base endpoints:                   getMe, updateMe, signIn, signOut, getPreferences, putPreference
 myxtype/store/api.ts                myxApi.injectEndpoints({ submitSession, getHistory, getRun })
                                     later: getRunTicket, getLeaderboard
 store                               reducer[myxApi.reducerPath],
@@ -553,6 +553,7 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
 | Endpoint | Kind | Provides | Invalidates |
 |---|---|---|---|
 | `getMe` | query | `User` | none |
+| `updateMe` | mutation | none | none: the answer is the new user, and goes into `getMe`'s cache |
 | `signIn` | mutation | none | `User` (history pages are kept per user id) |
 | `signOut` | mutation | none | everything, via `myxApi.util.resetApiState()` |
 | `getPreferences` / `putPreference` | query / mutation | none | none (the slices hold the preferences; only the sync listener calls these) |
@@ -613,8 +614,9 @@ The parity check is not a job but a CI test: Go table tests over `packages/typin
 
 | Method and path | Body → response | Used by |
 |---|---|---|
-| `GET /v1/me` | → `{ id, name, email, emailVerified } \| 401` | boot, shell account overlay |
-| `POST /v1/auth/sign-up` | `{ email, name, password }` → 201, the user, session cookie | shell |
+| `GET /v1/me` | → `{ id, username, name, email, emailVerified } \| 401`; `name` is empty when the user gave none | boot, shell account overlay |
+| `PATCH /v1/me` | `{ username?, name? }` → the user; 409 `username-taken`; 422 `invalid-username`, `invalid-name` | account overlay, "Edit profile" |
+| `POST /v1/auth/sign-up` | `{ email, username, password }` → 201, the user, session cookie; 409 `email-taken`, `username-taken` | shell |
 | `POST /v1/auth/sign-in` | `{ email, password }` → the user, session cookie | shell |
 | `POST /v1/auth/sign-out` | → 204 | shell |
 | `POST /v1/auth/verify-email`, `…/verify-email/resend` | `{ token }` → 204; resend → 202 | emailed link, shell |
@@ -626,7 +628,7 @@ The parity check is not a job but a CI test: Go table tests over `packages/typin
 | `GET /v1/typing/sessions?cursor=` | → `{ items: [TypingRun], next }`, newest first | history |
 | `GET /v1/typing/sessions/:id` | → `{ run, session }` | past-run card |
 | `GET /v1/typing/bests` [planned] | → the signed-in user's bests per mode | profile |
-| `GET /v1/typing/leaderboard?period=day\|week\|all&completeOn=&amount=&…` | one mode's board → `{ entries: [{ rank, name, wpm, accuracy }], you, players }`, the top 50 | leaderboard sheet |
+| `GET /v1/typing/leaderboard?period=day\|week\|all&completeOn=&amount=&…` | one mode's board → `{ entries: [{ rank, username, wpm, accuracy }], you, players }`, the top 50 | leaderboard sheet |
 
 ---
 

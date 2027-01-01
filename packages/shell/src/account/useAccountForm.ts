@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from "react";
 import { useDispatch } from "react-redux";
 import type { ThunkDispatch, UnknownAction } from "@reduxjs/toolkit";
-import { myxApi } from "../api/myxApi";
+import { myxApi, useGetMeQuery } from "../api/myxApi";
 import {
   accountClosed,
   accountViewChanged,
@@ -15,7 +15,7 @@ type Values = Record<AccountField["name"], string>;
 /** The request each view sends. */
 function submission(
   view: AccountView,
-  { email, name, password }: Values,
+  { email, username, name, password }: Values,
   token: string,
 ) {
   const { endpoints } = myxApi;
@@ -23,7 +23,9 @@ function submission(
     case "sign-in":
       return endpoints.signIn.initiate({ email, password });
     case "sign-up":
-      return endpoints.signUp.initiate({ email, name, password });
+      return endpoints.signUp.initiate({ email, username, password });
+    case "profile":
+      return endpoints.updateMe.initiate({ username, name });
     case "forgot-password":
       return endpoints.requestPasswordReset.initiate({ email });
     case "reset-password":
@@ -41,7 +43,10 @@ export function useAccountForm(view: AccountView, token: string | null) {
   const dispatch = useDispatch<ThunkDispatch<unknown, unknown, UnknownAction>>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { data: user } = useGetMeQuery();
   const spec = ACCOUNT_FORMS[view];
+  /** What the fields start with: what the account has already. */
+  const saved: Partial<Values> = user ?? {};
 
   const onSubmit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -50,6 +55,7 @@ export function useAccountForm(view: AccountView, token: string | null) {
     const value = (name: AccountField["name"]) => String(data.get(name) ?? "");
     const values = {
       email: value("email").trim(),
+      username: value("username"),
       name: value("name"),
       password: value("password"),
     };
@@ -71,6 +77,7 @@ export function useAccountForm(view: AccountView, token: string | null) {
 
   return {
     spec,
+    saved,
     pending,
     error,
     onSubmit,

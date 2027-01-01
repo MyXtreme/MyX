@@ -47,6 +47,7 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/auth/password-reset", h.limited(h.requestReset))
 	mux.HandleFunc("POST /v1/auth/password-reset/confirm", h.limited(h.confirmReset))
 	mux.HandleFunc("GET /v1/me", h.RequireUser(h.me))
+	mux.HandleFunc("PATCH /v1/me", h.limited(h.RequireUser(h.updateMe)))
 }
 
 // UserHandler is a handler that runs only for a signed-in user.
@@ -82,6 +83,7 @@ func (h *Handler) limited(next http.HandlerFunc) http.HandlerFunc {
 
 type userResponse struct {
 	ID            string `json:"id"`
+	Username      string `json:"username"`
 	Name          string `json:"name"`
 	Email         string `json:"email"`
 	EmailVerified bool   `json:"emailVerified"`
@@ -89,7 +91,7 @@ type userResponse struct {
 
 func writeUser(w http.ResponseWriter, status int, user User) {
 	httpx.WriteJSON(w, status, userResponse{
-		ID: user.ID.String(), Name: user.Name, Email: user.Email, EmailVerified: user.EmailVerified,
+		ID: user.ID.String(), Username: user.Username, Name: user.Name, Email: user.Email, EmailVerified: user.EmailVerified,
 	})
 }
 
@@ -97,12 +99,26 @@ func (h *Handler) me(w http.ResponseWriter, _ *http.Request, user User) {
 	writeUser(w, http.StatusOK, user)
 }
 
-func (h *Handler) signUp(w http.ResponseWriter, r *http.Request) {
-	var body struct{ Email, Name, Password string }
+func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request, user User) {
+	// Starts as what the user has, so a field left out stays as it is.
+	body := struct{ Username, Name string }{user.Username, user.Name}
 	if !httpx.ReadJSON(w, r, &body) {
 		return
 	}
-	user, session, err := h.service.SignUp(r.Context(), body.Email, body.Name, body.Password)
+	user, err := h.service.Rename(r.Context(), user, body.Username, body.Name)
+	if err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+	writeUser(w, http.StatusOK, user)
+}
+
+func (h *Handler) signUp(w http.ResponseWriter, r *http.Request) {
+	var body struct{ Email, Username, Password string }
+	if !httpx.ReadJSON(w, r, &body) {
+		return
+	}
+	user, session, err := h.service.SignUp(r.Context(), body.Email, body.Username, body.Password)
 	if err != nil {
 		writeServiceError(w, r, err)
 		return
@@ -236,10 +252,12 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		code   string
 	}{
 		{ErrInvalidEmail, http.StatusUnprocessableEntity, "invalid-email"},
+		{ErrInvalidUsername, http.StatusUnprocessableEntity, "invalid-username"},
 		{ErrInvalidName, http.StatusUnprocessableEntity, "invalid-name"},
 		{ErrInvalidPassword, http.StatusUnprocessableEntity, "invalid-password"},
 		{ErrInvalidToken, http.StatusUnprocessableEntity, "invalid-token"},
 		{ErrEmailTaken, http.StatusConflict, "email-taken"},
+		{ErrUsernameTaken, http.StatusConflict, "username-taken"},
 		{ErrInvalidCredentials, http.StatusUnauthorized, "invalid-credentials"},
 		{ErrUnauthenticated, http.StatusUnauthorized, "unauthenticated"},
 	} {

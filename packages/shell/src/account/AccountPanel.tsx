@@ -11,12 +11,19 @@ export interface AccountPanelProps {
 
 /** Who is signed in, whether their email is confirmed, and the way out. */
 export function AccountPanel({ user, children }: AccountPanelProps) {
-  const { onSignOut, onResend, pending, resent, error } = useAccountPanel();
+  const { onEdit, onSignOut, onResend, pending, resent, error } =
+    useAccountPanel();
   return (
     <div className={styles.stack}>
-      <div>
-        <p className={styles.name}>{user.name}</p>
-        <p className={styles.hint}>{user.email}</p>
+      <div className={styles.user}>
+        <div className={styles.names}>
+          <p className={styles.username}>{user.username}</p>
+          {user.name && <p className={styles.hint}>{user.name}</p>}
+          <p className={styles.hint}>{user.email}</p>
+        </div>
+        <button type="button" className={styles.link} onClick={onEdit}>
+          Edit profile
+        </button>
       </div>
       {!user.emailVerified && (
         <p className={styles.hint} role="status">

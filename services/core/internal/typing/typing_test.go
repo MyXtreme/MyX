@@ -97,7 +97,7 @@ func (f *fixture) user(t *testing.T, name string) *user {
 	}
 	u := &user{t, f, &http.Client{Jar: jar}}
 	if name != "" {
-		body := fmt.Sprintf(`{"email": "%s@myx.example", "name": "%s", "password": "correct horse battery"}`, name, name)
+		body := fmt.Sprintf(`{"email": "%s@myx.example", "username": "%s", "password": "correct horse battery"}`, name, name)
 		if status, answer := u.send("POST", "/v1/auth/sign-up", []byte(body), false); status != 201 {
 			t.Fatalf("sign up = %d %s", status, answer)
 		}

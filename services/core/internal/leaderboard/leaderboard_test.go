@@ -60,15 +60,15 @@ func TestScoresOrderBySpeedThenAge(t *testing.T) {
 	}
 }
 
-// fakeNames names everyone after their id.
-type fakeNames struct{}
+// fakeAccounts calls everyone by their id.
+type fakeAccounts struct{}
 
-func (fakeNames) Names(_ context.Context, ids []pgtype.UUID) (map[pgtype.UUID]string, error) {
-	names := map[pgtype.UUID]string{}
+func (fakeAccounts) Usernames(_ context.Context, ids []pgtype.UUID) (map[pgtype.UUID]string, error) {
+	usernames := map[pgtype.UUID]string{}
 	for _, id := range ids {
-		names[id] = id.String()
+		usernames[id] = id.String()
 	}
-	return names, nil
+	return usernames, nil
 }
 
 type fixture struct {
@@ -83,10 +83,10 @@ func newFixture(t *testing.T, users int) *fixture {
 	t.Parallel()
 	client, prefix := redistest.New(t)
 	pool := dbtest.New(t)
-	f := &fixture{t: t, Service: NewService(pool, jobstest.Queue(t, pool), client, prefix, fakeNames{})}
+	f := &fixture{t: t, Service: NewService(pool, jobstest.Queue(t, pool), client, prefix, fakeAccounts{})}
 	f.wipe = func() { redistest.Wipe(t.Context(), t, client, prefix) }
 	rows, err := pool.Query(t.Context(), `
-		INSERT INTO identity.users (email, name, password_hash)
+		INSERT INTO identity.users (email, username, password_hash)
 		SELECT n || '@myx.example', n, '' FROM generate_series(1, $1::integer) n RETURNING id`, users)
 	if err != nil {
 		t.Fatal(err)
@@ -130,7 +130,7 @@ func TestTiesGoToTheOlderRun(t *testing.T) {
 		got := f.standings(AllTime, 0)
 		want := []string{f.users[1].String(), f.users[0].String(), f.users[2].String()}
 		for i, entry := range got.Entries {
-			if entry.Name != want[i] || entry.Rank != i+1 {
+			if entry.Username != want[i] || entry.Rank != i+1 {
 				t.Errorf("%s: %+v", when, got.Entries)
 				break
 			}
@@ -208,7 +208,7 @@ func TestRebuildingLosesNoRun(t *testing.T) {
 			t.Fatalf("round %d: %+v", round, got)
 		}
 		for i, entry := range got.Entries {
-			if entry.Name != f.users[users-1-i].String() {
+			if entry.Username != f.users[users-1-i].String() {
 				t.Fatalf("round %d: %+v", round, got.Entries)
 			}
 		}

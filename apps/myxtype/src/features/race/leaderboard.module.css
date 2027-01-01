@@ -84,7 +84,7 @@
   border-top: var(--rc-divider-weight) solid var(--rc-divider);
 }
 
-.name {
+.username {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

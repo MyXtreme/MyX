@@ -1,13 +1,19 @@
 import type { AccountView } from "../state/accountSlice";
 
 export interface AccountField {
-  name: "email" | "name" | "password";
+  name: "email" | "username" | "name" | "password";
   label: string;
   type: "email" | "text" | "password";
   /** Tells password managers what to fill in or save. */
   autoComplete: string;
+  /** Phones start a text with a capital unless told not to. */
+  autoCapitalize?: "none";
+  optional?: boolean;
   minLength?: number;
   maxLength?: number;
+  pattern?: string;
+  /** What the pattern asks for; the browser shows it when it isn't met. */
+  title?: string;
 }
 
 export interface AccountFormSpec {
@@ -29,11 +35,25 @@ const EMAIL: AccountField = {
   maxLength: 254,
 };
 
+const USERNAME: AccountField = {
+  name: "username",
+  label: "Username (others see it)",
+  type: "text",
+  // Not "username": to a password manager that is the email, as you sign in
+  // with it.
+  autoComplete: "nickname",
+  autoCapitalize: "none",
+  maxLength: 20,
+  pattern: "[A-Za-z0-9_]{3,20}",
+  title: "3 to 20 letters, digits or underscores",
+};
+
 const NAME: AccountField = {
   name: "name",
-  label: "Name",
+  label: "Name (optional, only you see it)",
   type: "text",
-  autoComplete: "nickname",
+  autoComplete: "name",
+  optional: true,
   maxLength: 40,
 };
 
@@ -67,10 +87,17 @@ export const ACCOUNT_FORMS: Record<AccountView, AccountFormSpec> = {
   },
   "sign-up": {
     title: "Create an account",
-    fields: [NAME, EMAIL, NEW_PASSWORD],
+    fields: [USERNAME, EMAIL, NEW_PASSWORD],
     submit: "Create account",
     links: [TO_SIGN_IN],
     // Signed in by then, so the overlay shows the account instead.
+    done: { view: "sign-in" },
+  },
+  profile: {
+    title: "Edit profile",
+    fields: [USERNAME, NAME],
+    submit: "Save",
+    links: [{ view: "sign-in", label: "Cancel" }],
     done: { view: "sign-in" },
   },
   "forgot-password": {

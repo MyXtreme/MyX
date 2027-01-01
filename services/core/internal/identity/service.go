@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -40,14 +41,22 @@ const (
 	maxPasswordRunes = 128
 
 	uniqueViolation = "23505"
+	// usernameIndex is the index that refuses a username someone has.
+	usernameIndex = "users_username_lower_key"
 )
+
+// usernamePattern allows only ASCII: other alphabets have letters that look
+// the same, and one user could pass for another.
+var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{3,20}$`)
 
 // What can go wrong for reasons the user can act on.
 var (
 	ErrInvalidEmail       = errors.New("not a valid email address")
-	ErrInvalidName        = fmt.Errorf("a name has 1 to %d printable characters", maxNameRunes)
+	ErrInvalidUsername    = errors.New("a username has 3 to 20 letters, digits or underscores")
+	ErrInvalidName        = fmt.Errorf("a name has at most %d printable characters", maxNameRunes)
 	ErrInvalidPassword    = fmt.Errorf("a password has %d to %d characters", minPasswordRunes, maxPasswordRunes)
 	ErrEmailTaken         = errors.New("this email already has an account")
+	ErrUsernameTaken      = errors.New("this username is taken")
 	ErrInvalidCredentials = errors.New("wrong email or password")
 	ErrInvalidToken       = errors.New("this link is invalid or has expired")
 	ErrUnauthenticated    = errors.New("not signed in")
@@ -56,8 +65,9 @@ var (
 // User is an account as the rest of the server sees it.
 type User struct {
 	ID            pgtype.UUID
+	Username      string // the only name others see
+	Name          string // for the user alone; empty when they gave none
 	Email         string
-	Name          string
 	EmailVerified bool
 }
 
@@ -78,9 +88,8 @@ func NewService(pool *pgxpool.Pool, queue jobs.Queue, sender mailer.Sender, appU
 }
 
 // SignUp creates an account and signs it in. It returns the session token.
-func (s *Service) SignUp(ctx context.Context, email, name, password string) (User, string, error) {
-	name = strings.TrimSpace(name)
-	if err := errors.Join(checkEmail(email), checkName(name), checkPassword(password)); err != nil {
+func (s *Service) SignUp(ctx context.Context, email, username, password string) (User, string, error) {
+	if err := errors.Join(checkEmail(email), checkUsername(username), checkPassword(password)); err != nil {
 		return User{}, "", err
 	}
 	hash, err := s.hasher.hash(ctx, password)
@@ -92,14 +101,11 @@ func (s *Service) SignUp(ctx context.Context, email, name, password string) (Use
 	var session string
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		db := s.db.WithTx(tx)
-		row, err := db.CreateUser(ctx, identitydb.CreateUserParams{Email: email, Name: name, PasswordHash: hash})
+		id, err := db.CreateUser(ctx, identitydb.CreateUserParams{Email: email, Username: username, PasswordHash: hash})
 		if err != nil {
-			if pgErr, ok := errors.AsType[*pgconn.PgError](err); ok && pgErr.Code == uniqueViolation {
-				return ErrEmailTaken
-			}
-			return err
+			return takenError(err)
 		}
-		user = User{ID: row.ID, Email: row.Email, Name: row.Name}
+		user = User{ID: id, Username: username, Email: email}
 		if session, err = createSession(ctx, db, user.ID); err != nil {
 			return err
 		}
@@ -146,7 +152,9 @@ func (s *Service) SignIn(ctx context.Context, email, password string) (User, str
 			slog.WarnContext(ctx, "upgrade password hash", "err", err)
 		}
 	}
-	return User{ID: row.ID, Email: row.Email, Name: row.Name, EmailVerified: row.EmailVerifiedAt.Valid}, session, nil
+	return User{
+		ID: row.ID, Username: row.Username, Name: row.Name, Email: row.Email, EmailVerified: row.EmailVerifiedAt.Valid,
+	}, session, nil
 }
 
 // upgradeHash replaces old with a hash made with today's settings. If the
@@ -173,7 +181,23 @@ func (s *Service) UserBySession(ctx context.Context, session string) (User, erro
 	if err != nil {
 		return User{}, err
 	}
-	return User{ID: row.ID, Email: row.Email, Name: row.Name, EmailVerified: row.EmailVerifiedAt.Valid}, nil
+	return User{
+		ID: row.ID, Username: row.Username, Name: row.Name, Email: row.Email, EmailVerified: row.EmailVerifiedAt.Valid,
+	}, nil
+}
+
+// Rename sets the user's username and name, and returns the user with them.
+func (s *Service) Rename(ctx context.Context, user User, username, name string) (User, error) {
+	name = strings.TrimSpace(name)
+	if err := errors.Join(checkUsername(username), checkName(name)); err != nil {
+		return User{}, err
+	}
+	err := s.db.RenameUser(ctx, identitydb.RenameUserParams{ID: user.ID, Username: username, Name: name})
+	if err != nil {
+		return User{}, takenError(err)
+	}
+	user.Username, user.Name = username, name
+	return user, nil
 }
 
 // SendVerification emails a new verification link, which replaces older ones.
@@ -231,17 +255,17 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) err
 	})
 }
 
-// Names returns the names of the users that exist, by id.
-func (s *Service) Names(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]string, error) {
-	rows, err := s.db.GetNames(ctx, ids)
+// Usernames returns the usernames of the users that exist, by id.
+func (s *Service) Usernames(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]string, error) {
+	rows, err := s.db.GetUsernames(ctx, ids)
 	if err != nil {
 		return nil, err
 	}
-	names := make(map[pgtype.UUID]string, len(rows))
+	usernames := make(map[pgtype.UUID]string, len(rows))
 	for _, row := range rows {
-		names[row.ID] = row.Name
+		usernames[row.ID] = row.Username
 	}
-	return names, nil
+	return usernames, nil
 }
 
 func (s *Service) replaceEmailToken(ctx context.Context, userID pgtype.UUID, purpose string, ttl time.Duration) (token string, err error) {
@@ -291,6 +315,20 @@ func expiresIn(ttl time.Duration) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: time.Now().Add(ttl), Valid: true}
 }
 
+// takenError says what is taken when a unique index refused the query, and
+// returns any other error as it is.
+func takenError(err error) error {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	switch {
+	case !ok || pgErr.Code != uniqueViolation:
+		return err
+	case pgErr.ConstraintName == usernameIndex:
+		return ErrUsernameTaken
+	default:
+		return ErrEmailTaken
+	}
+}
+
 // checkEmail accepts a bare ASCII address. ASCII keeps lower-casing the same
 // in Go and Postgres, so an account has one rate-limit key.
 func checkEmail(email string) error {
@@ -306,8 +344,15 @@ func checkEmail(email string) error {
 	return nil
 }
 
+func checkUsername(username string) error {
+	if !usernamePattern.MatchString(username) {
+		return ErrInvalidUsername
+	}
+	return nil
+}
+
 func checkName(name string) error {
-	if n := utf8.RuneCountInString(name); n < 1 || n > maxNameRunes {
+	if utf8.RuneCountInString(name) > maxNameRunes {
 		return ErrInvalidName
 	}
 	// IsPrint leaves out control characters and the invisible ones that

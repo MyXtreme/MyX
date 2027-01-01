@@ -54,7 +54,7 @@ func (cleanup) Kind() string { return "leaderboard.cleanup" }
 // Entry is a user's place on a board.
 type Entry struct {
 	Rank     int     `json:"rank"` // from 1
-	Name     string  `json:"name"`
+	Username string  `json:"username"`
 	WPM      float64 `json:"wpm"`
 	Accuracy float64 `json:"accuracy"`
 }
@@ -66,24 +66,24 @@ type Standings struct {
 	Players int     `json:"players"`
 }
 
-// Names finds the names of users; identity does.
-type Names interface {
-	Names(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]string, error)
+// Accounts finds the usernames of users; identity does.
+type Accounts interface {
+	Usernames(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]string, error)
 }
 
 // Service keeps and reads the boards.
 type Service struct {
-	pool  *pgxpool.Pool
-	db    *leaderboarddb.Queries
-	queue jobs.Queue
-	names Names
-	order order
+	pool     *pgxpool.Pool
+	db       *leaderboarddb.Queries
+	queue    jobs.Queue
+	accounts Accounts
+	order    order
 }
 
 // NewService builds the service. Its keys in Redis start with prefix.
-func NewService(pool *pgxpool.Pool, queue jobs.Queue, client *redis.Client, prefix string, names Names) *Service {
+func NewService(pool *pgxpool.Pool, queue jobs.Queue, client *redis.Client, prefix string, accounts Accounts) *Service {
 	return &Service{
-		pool: pool, db: leaderboarddb.New(pool), queue: queue, names: names,
+		pool: pool, db: leaderboarddb.New(pool), queue: queue, accounts: accounts,
 		order: order{redis: client, prefix: prefix + "leaderboard:"},
 	}
 }
@@ -183,7 +183,7 @@ func (s *Service) rebuild(ctx context.Context, board, period string) error {
 	return s.order.complete(ctx, board, period, scores)
 }
 
-// describe adds what the order leaves out: names and results.
+// describe adds what the order leaves out: usernames and results.
 func (s *Service) describe(ctx context.Context, board, period string, userID pgtype.UUID, top ranking) (Standings, error) {
 	standings := Standings{Entries: []Entry{}, Players: top.players}
 	ids := top.users
@@ -193,7 +193,7 @@ func (s *Service) describe(ctx context.Context, board, period string, userID pgt
 	if len(ids) == 0 {
 		return standings, nil
 	}
-	names, err := s.names.Names(ctx, ids)
+	usernames, err := s.accounts.Usernames(ctx, ids)
 	if err != nil {
 		return Standings{}, err
 	}
@@ -203,7 +203,7 @@ func (s *Service) describe(ctx context.Context, board, period string, userID pgt
 	}
 	results := make(map[pgtype.UUID]Entry, len(rows))
 	for _, row := range rows {
-		results[row.UserID] = Entry{Name: names[row.UserID], WPM: row.Wpm, Accuracy: row.Accuracy}
+		results[row.UserID] = Entry{Username: usernames[row.UserID], WPM: row.Wpm, Accuracy: row.Accuracy}
 	}
 	for i, id := range top.users {
 		// A user deleted since the set was built is still in it.

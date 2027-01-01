@@ -1,10 +1,13 @@
 -- name: CreateUser :one
-INSERT INTO identity.users (email, name, password_hash)
+INSERT INTO identity.users (email, username, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, email, name, email_verified_at;
+RETURNING id;
+
+-- name: RenameUser :exec
+UPDATE identity.users SET username = @username, name = @name WHERE id = @id;
 
 -- name: GetUserByEmail :one
-SELECT id, email, name, password_hash, email_verified_at FROM identity.users
+SELECT id, email, username, name, password_hash, email_verified_at FROM identity.users
 WHERE lower(email) = lower($1);
 
 -- name: SetPasswordHash :exec
@@ -25,7 +28,7 @@ INSERT INTO identity.auth_sessions (token_hash, user_id, expires_at)
 VALUES ($1, $2, $3);
 
 -- name: GetSessionUser :one
-SELECT u.id, u.email, u.name, u.email_verified_at
+SELECT u.id, u.email, u.username, u.name, u.email_verified_at
 FROM identity.auth_sessions s
 JOIN identity.users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now();
@@ -52,7 +55,7 @@ WHERE token_hash = $1 AND purpose = $2 AND expires_at > now()
 RETURNING user_id;
 
 -- name: GetUser :one
-SELECT id, email, name, email_verified_at FROM identity.users WHERE id = $1;
+SELECT id, email, email_verified_at FROM identity.users WHERE id = $1;
 
--- name: GetNames :many
-SELECT id, name FROM identity.users WHERE id = ANY(@ids::uuid[]);
+-- name: GetUsernames :many
+SELECT id, username FROM identity.users WHERE id = ANY(@ids::uuid[]);

@@ -68,34 +68,22 @@ func (q *Queries) CreateSession(ctx context.Context, arg CreateSessionParams) er
 }
 
 const createUser = `-- name: CreateUser :one
-INSERT INTO identity.users (email, name, password_hash)
+INSERT INTO identity.users (email, username, password_hash)
 VALUES ($1, $2, $3)
-RETURNING id, email, name, email_verified_at
+RETURNING id
 `
 
 type CreateUserParams struct {
 	Email        string
-	Name         string
+	Username     string
 	PasswordHash string
 }
 
-type CreateUserRow struct {
-	ID              pgtype.UUID
-	Email           string
-	Name            string
-	EmailVerifiedAt pgtype.Timestamptz
-}
-
-func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (CreateUserRow, error) {
-	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.Name, arg.PasswordHash)
-	var i CreateUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.Name,
-		&i.EmailVerifiedAt,
-	)
-	return i, err
+func (q *Queries) CreateUser(ctx context.Context, arg CreateUserParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, createUser, arg.Email, arg.Username, arg.PasswordHash)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
 }
 
 const deleteEmailTokens = `-- name: DeleteEmailTokens :exec
@@ -139,37 +127,8 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID pgtype.UUID) er
 	return err
 }
 
-const getNames = `-- name: GetNames :many
-SELECT id, name FROM identity.users WHERE id = ANY($1::uuid[])
-`
-
-type GetNamesRow struct {
-	ID   pgtype.UUID
-	Name string
-}
-
-func (q *Queries) GetNames(ctx context.Context, ids []pgtype.UUID) ([]GetNamesRow, error) {
-	rows, err := q.db.Query(ctx, getNames, ids)
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	var items []GetNamesRow
-	for rows.Next() {
-		var i GetNamesRow
-		if err := rows.Scan(&i.ID, &i.Name); err != nil {
-			return nil, err
-		}
-		items = append(items, i)
-	}
-	if err := rows.Err(); err != nil {
-		return nil, err
-	}
-	return items, nil
-}
-
 const getSessionUser = `-- name: GetSessionUser :one
-SELECT u.id, u.email, u.name, u.email_verified_at
+SELECT u.id, u.email, u.username, u.name, u.email_verified_at
 FROM identity.auth_sessions s
 JOIN identity.users u ON u.id = s.user_id
 WHERE s.token_hash = $1 AND s.expires_at > now()
@@ -178,6 +137,7 @@ WHERE s.token_hash = $1 AND s.expires_at > now()
 type GetSessionUserRow struct {
 	ID              pgtype.UUID
 	Email           string
+	Username        string
 	Name            string
 	EmailVerifiedAt pgtype.Timestamptz
 }
@@ -188,6 +148,7 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Username,
 		&i.Name,
 		&i.EmailVerifiedAt,
 	)
@@ -195,36 +156,31 @@ func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSess
 }
 
 const getUser = `-- name: GetUser :one
-SELECT id, email, name, email_verified_at FROM identity.users WHERE id = $1
+SELECT id, email, email_verified_at FROM identity.users WHERE id = $1
 `
 
 type GetUserRow struct {
 	ID              pgtype.UUID
 	Email           string
-	Name            string
 	EmailVerifiedAt pgtype.Timestamptz
 }
 
 func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (GetUserRow, error) {
 	row := q.db.QueryRow(ctx, getUser, id)
 	var i GetUserRow
-	err := row.Scan(
-		&i.ID,
-		&i.Email,
-		&i.Name,
-		&i.EmailVerifiedAt,
-	)
+	err := row.Scan(&i.ID, &i.Email, &i.EmailVerifiedAt)
 	return i, err
 }
 
 const getUserByEmail = `-- name: GetUserByEmail :one
-SELECT id, email, name, password_hash, email_verified_at FROM identity.users
+SELECT id, email, username, name, password_hash, email_verified_at FROM identity.users
 WHERE lower(email) = lower($1)
 `
 
 type GetUserByEmailRow struct {
 	ID              pgtype.UUID
 	Email           string
+	Username        string
 	Name            string
 	PasswordHash    string
 	EmailVerifiedAt pgtype.Timestamptz
@@ -236,11 +192,41 @@ func (q *Queries) GetUserByEmail(ctx context.Context, lower string) (GetUserByEm
 	err := row.Scan(
 		&i.ID,
 		&i.Email,
+		&i.Username,
 		&i.Name,
 		&i.PasswordHash,
 		&i.EmailVerifiedAt,
 	)
 	return i, err
+}
+
+const getUsernames = `-- name: GetUsernames :many
+SELECT id, username FROM identity.users WHERE id = ANY($1::uuid[])
+`
+
+type GetUsernamesRow struct {
+	ID       pgtype.UUID
+	Username string
+}
+
+func (q *Queries) GetUsernames(ctx context.Context, ids []pgtype.UUID) ([]GetUsernamesRow, error) {
+	rows, err := q.db.Query(ctx, getUsernames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetUsernamesRow
+	for rows.Next() {
+		var i GetUsernamesRow
+		if err := rows.Scan(&i.ID, &i.Username); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }
 
 const markEmailVerified = `-- name: MarkEmailVerified :exec
@@ -250,6 +236,21 @@ WHERE id = $1
 
 func (q *Queries) MarkEmailVerified(ctx context.Context, id pgtype.UUID) error {
 	_, err := q.db.Exec(ctx, markEmailVerified, id)
+	return err
+}
+
+const renameUser = `-- name: RenameUser :exec
+UPDATE identity.users SET username = $1, name = $2 WHERE id = $3
+`
+
+type RenameUserParams struct {
+	Username string
+	Name     string
+	ID       pgtype.UUID
+}
+
+func (q *Queries) RenameUser(ctx context.Context, arg RenameUserParams) error {
+	_, err := q.db.Exec(ctx, renameUser, arg.Username, arg.Name, arg.ID)
 	return err
 }
 

@@ -119,7 +119,7 @@ func (b *browser) expect(status int, code, method, path string, body map[string]
 
 func (b *browser) signUp() response {
 	b.f.t.Helper()
-	return b.expect(201, "", "POST", "/v1/auth/sign-up", map[string]string{"email": email, "name": " Iks ", "password": password})
+	return b.expect(201, "", "POST", "/v1/auth/sign-up", map[string]string{"email": email, "username": "Iks", "password": password})
 }
 
 func credentials(password string) map[string]string {
@@ -158,7 +158,7 @@ func TestSignUpStaysSignedInUntilSignOut(t *testing.T) {
 		}
 	}
 	me := b.expect(200, "", "GET", "/v1/me", nil)
-	if me.Name != "Iks" || me.Email != email || me.EmailVerified || me.ID == "" || me.ID != created.ID {
+	if me.Username != "Iks" || me.Name != "" || me.Email != email || me.EmailVerified || me.ID == "" || me.ID != created.ID {
 		t.Errorf("unexpected user %+v", me.userResponse)
 	}
 
@@ -185,23 +185,75 @@ func TestSignUpRejects(t *testing.T) {
 	f := newFixture(t)
 	f.browser().signUp()
 	tests := []struct {
-		email, name, password string
-		status                int
-		code                  string
+		email, username, password string
+		status                    int
+		code                      string
 	}{
 		{strings.ToUpper(email), "Other", password, 409, "email-taken"},
-		{"nobody", "Iks", password, 422, "invalid-email"},
-		{"Iks <a@b.example>", "Iks", password, 422, "invalid-email"},
-		{"a@b.example\r\nBcc: c@d.example", "Iks", password, 422, "invalid-email"},
-		{"a@b.example", "  ", password, 422, "invalid-name"},
-		{"a@b.example", "evil\u202ename", password, 422, "invalid-name"},
-		{"a@b.example", strings.Repeat("x", 41), password, 422, "invalid-name"},
-		{"a@b.example", "Iks", "too short", 422, "invalid-password"},
+		{"a@b.example", "IKS", password, 409, "username-taken"},
+		{"nobody", "Other", password, 422, "invalid-email"},
+		{"Iks <a@b.example>", "Other", password, 422, "invalid-email"},
+		{"a@b.example\r\nBcc: c@d.example", "Other", password, 422, "invalid-email"},
+		{"a@b.example", "", password, 422, "invalid-username"},
+		{"a@b.example", "ab", password, 422, "invalid-username"},
+		{"a@b.example", strings.Repeat("x", 21), password, 422, "invalid-username"},
+		{"a@b.example", "two words", password, 422, "invalid-username"},
+		{"a@b.example", "Other\n", password, 422, "invalid-username"},
+		{"a@b.example", "guest-1234", password, 422, "invalid-username"}, // what a guest is called
+		{"a@b.example", "\u0406ks", password, 422, "invalid-username"},   // looks like Iks
+		{"a@b.example", "Other", "too short", 422, "invalid-password"},
 	}
 	for _, tt := range tests {
 		f.browser().expect(tt.status, tt.code, "POST", "/v1/auth/sign-up",
-			map[string]string{"email": tt.email, "name": tt.name, "password": tt.password})
+			map[string]string{"email": tt.email, "username": tt.username, "password": tt.password})
 	}
+}
+
+func TestChangingNames(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.expect(401, "unauthenticated", "PATCH", "/v1/me", map[string]string{"name": "X"})
+	b.signUp()
+	signUpAs := func(name string) {
+		t.Helper()
+		f.browser().expect(201, "", "POST", "/v1/auth/sign-up",
+			map[string]string{"email": name + "@other.example", "username": name, "password": password})
+	}
+	signUpAs("Ada")
+
+	check := func(got response, username, name string) {
+		t.Helper()
+		if got.Username != username || got.Name != name || got.Email != email {
+			t.Errorf("user = %+v, want %q and %q", got.userResponse, username, name)
+		}
+	}
+	for _, step := range []struct {
+		change         map[string]string
+		username, name string // after it
+	}{
+		{map[string]string{"name": " Iks X. "}, "Iks", "Iks X."},
+		{map[string]string{"username": "iks"}, "iks", "Iks X."}, // their own, in another case
+		{map[string]string{"username": "x_7", "name": ""}, "x_7", ""},
+		{map[string]string{}, "x_7", ""},
+	} {
+		check(b.expect(200, "", "PATCH", "/v1/me", step.change), step.username, step.name)
+		check(b.expect(200, "", "GET", "/v1/me", nil), step.username, step.name)
+	}
+	signUpAs("Iks") // free again
+
+	for _, refused := range []struct {
+		change map[string]string
+		status int
+		code   string
+	}{
+		{map[string]string{"username": "ADA", "name": "New"}, 409, "username-taken"},
+		{map[string]string{"username": "a b", "name": "New"}, 422, "invalid-username"},
+		{map[string]string{"username": "new", "name": "evil\u202ename"}, 422, "invalid-name"},
+		{map[string]string{"username": "new", "name": strings.Repeat("x", 41)}, 422, "invalid-name"},
+	} {
+		b.expect(refused.status, refused.code, "PATCH", "/v1/me", refused.change)
+	}
+	check(b.expect(200, "", "GET", "/v1/me", nil), "x_7", "")
 }
 
 func TestSignIn(t *testing.T) {
@@ -436,7 +488,7 @@ func TestAnEmailIsSentAgainAfterAFailure(t *testing.T) {
 	f.browser().expect(204, "", "POST", "/v1/auth/verify-email", map[string]string{"token": second})
 }
 
-func TestNames(t *testing.T) {
+func TestUsernames(t *testing.T) {
 	f := newFixture(t)
 	f.browser().signUp()
 	user, err := f.service.db.GetUserByEmail(t.Context(), email)
@@ -444,8 +496,8 @@ func TestNames(t *testing.T) {
 		t.Fatal(err)
 	}
 	gone := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
-	names, err := f.service.Names(t.Context(), []pgtype.UUID{user.ID, gone})
-	if err != nil || len(names) != 1 || names[user.ID] != "Iks" {
-		t.Errorf("names = %v, %v", names, err)
+	usernames, err := f.service.Usernames(t.Context(), []pgtype.UUID{user.ID, gone})
+	if err != nil || len(usernames) != 1 || usernames[user.ID] != "Iks" {
+		t.Errorf("usernames = %v, %v", usernames, err)
 	}
 }

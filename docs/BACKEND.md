@@ -81,6 +81,9 @@ That reuse does not need separate deployments. A part becomes its own service on
 - Server-side `auth_sessions`; the table stores a hash of each token, not the token.
 - Session cookie: `httpOnly`, `Secure`, `SameSite=Lax`. Unsafe methods also need a CSRF header (DATA_FLOW §13).
 - Email verification and password reset use one-time tokens that are hashed and expire.
+- A user has up to two names:
+  - The **username** is public, and the only thing about a user that others ever see. It has 3–20 ASCII letters, digits or underscores and is unique whatever the case. Because it is public, sign-in asks for the email instead.
+  - The **name** is optional and private. Only `/v1/me` returns it, to the user it belongs to. No other module can ask for it: `identity.Service.Usernames` is all they get.
 - OAuth (Google, GitHub) later, as `identity.oauth_accounts`.
 
 ---
@@ -112,7 +115,7 @@ The client is never trusted. Everything it sends is checked again on the server.
 | SQL injection | Only sqlc-generated, parameterised queries; no SQL built from strings |
 | Oversized or malformed payloads | Body and array size caps, strict OpenAPI schema, `recordVersion` |
 | Brute force, credential stuffing | argon2id; rate limits per IP and per account; growing backoff |
-| XSS stealing sessions | `httpOnly` cookies, a Content Security Policy, sanitised display names |
+| XSS stealing sessions | `httpOnly` cookies, a Content Security Policy, usernames of plain letters, digits and underscores |
 
 ---
 
@@ -150,7 +153,7 @@ The client is never trusted. Everything it sends is checked again on the server.
 | Schema | Main tables | Phase |
 |---|---|---|
 | `identity` | `users`, `auth_sessions`, `email_tokens` (later `oauth_accounts`) | 2 |
-| `profile` | `preferences(user_id, key, value jsonb, updated_at)`; `profiles` once there is more to store than the name in `identity.users` | 3 |
+| `profile` | `preferences(user_id, key, value jsonb, updated_at)`; `profiles` once there is more to store than the names in `identity.users` | 3 |
 | `typing` | `sessions`, `session_raw`, `personal_bests`, `daily_progress`, `run_tickets` | 4–5 |
 | `leaderboard` | `entries` | 5 |
 | `platform` | River's tables: the jobs, which are also the outbox | 5 |

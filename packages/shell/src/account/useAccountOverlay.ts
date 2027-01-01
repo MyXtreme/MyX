@@ -17,7 +17,7 @@ export function useAccountButton() {
   const { data: user } = useGetMeQuery();
   return {
     open,
-    title: user ? user.name : "Sign in",
+    title: user ? user.username : "Sign in",
     onOpen: () => dispatch(accountOpened()),
   };
 }
@@ -27,8 +27,9 @@ export function useAccountOverlay() {
   const dispatch = useDispatch();
   const { open, view, token, notice } = useSelector(selectAccount);
   const { data } = useGetMeQuery();
-  // An emailed link comes first: it works whoever is signed in.
-  const user = token === null ? data : null;
+  // Two forms come before the account: an emailed link's, which works whoever
+  // is signed in, and the one that edits the account itself.
+  const user = token === null && view !== "profile" ? data : null;
 
   // The token leaves the address bar and the history as soon as it is read.
   useEffect(() => {

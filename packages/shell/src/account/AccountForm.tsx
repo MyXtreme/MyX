@@ -10,18 +10,22 @@ export interface AccountFormProps {
 
 /** The form for one account view, with links to the related ones. */
 export function AccountForm({ view, token }: AccountFormProps) {
-  const { spec, pending, error, onSubmit, onView } = useAccountForm(view, token);
+  const { spec, saved, pending, error, onSubmit, onView } = useAccountForm(
+    view,
+    token,
+  );
   return (
     <form className={styles.stack} onSubmit={onSubmit}>
       {spec.hint && <p className={styles.hint}>{spec.hint}</p>}
-      {spec.fields.map(({ label, ...input }, index) => (
+      {spec.fields.map(({ label, optional, ...input }, index) => (
         <label key={input.name} className={styles.field}>
           <span className={styles.label}>{label}</span>
           <input
             {...input}
             ref={index === 0 ? focusOnOpen : undefined}
             className={styles.input}
-            required
+            defaultValue={saved[input.name]}
+            required={!optional}
           />
         </label>
       ))}

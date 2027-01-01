@@ -1,10 +1,14 @@
 import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 
-/** What the account overlay asks for while nobody is signed in. */
+/**
+ * The account overlay's forms. Who is signed in sees their account in place
+ * of "sign-in".
+ */
 export type AccountView =
   | "sign-in"
   | "sign-up"
   | "forgot-password"
+  | "profile"
   | EmailLinkView;
 
 /** Views opened by a link from an email; they need its token. */

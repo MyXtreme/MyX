@@ -24,7 +24,7 @@ const PERIODS: readonly { id: LeaderboardPeriod; label: string }[] = [
 
 export interface LeaderboardRow {
   rank: number;
-  name: string;
+  username: string;
   /** To the hundredth, as the board compares them. */
   wpm: string;
   accuracy: string;
@@ -33,7 +33,7 @@ export interface LeaderboardRow {
 
 const rowOf = (entry: LeaderboardEntry, you: boolean): LeaderboardRow => ({
   rank: entry.rank,
-  name: entry.name,
+  username: entry.username,
   wpm: entry.wpm.toFixed(2),
   accuracy: formatPercentOf100(entry.accuracy),
   you,

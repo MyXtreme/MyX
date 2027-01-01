@@ -49,16 +49,14 @@ paths:
             schema:
               type: object
               additionalProperties: false
-              required: [email, name, password]
+              required: [email, username, password]
               properties:
                 email:
                   type: string
                   format: email
                   maxLength: 254
-                name:
-                  type: string
-                  minLength: 1
-                  maxLength: 40
+                username:
+                  $ref: "#/components/schemas/Username"
                 password:
                   $ref: "#/components/schemas/NewPassword"
       responses:
@@ -200,6 +198,34 @@ paths:
       responses:
         "200":
           description: signed in
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/User"
+        default:
+          $ref: "#/components/responses/Error"
+    patch:
+      operationId: updateMe
+      summary: change the username, the name or both; what is left out stays
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                username:
+                  $ref: "#/components/schemas/Username"
+                name:
+                  type: string
+                  maxLength: 40
+                  description: empty removes it
+      responses:
+        "200":
+          description: changed; the user as they are now
           content:
             application/json:
               schema:
@@ -433,17 +459,25 @@ components:
   schemas:
     User:
       type: object
-      required: [id, name, email, emailVerified]
+      description: the signed-in user; others only ever get the username
+      required: [id, username, name, email, emailVerified]
       properties:
         id:
           type: string
           format: uuid
+        username:
+          $ref: "#/components/schemas/Username"
         name:
           type: string
+          description: empty when they gave none
         email:
           type: string
         emailVerified:
           type: boolean
+    Username:
+      type: string
+      description: unique, whatever the case
+      pattern: "^[A-Za-z0-9_]{3,20}$"
     NewPassword:
       type: string
       minLength: 10
@@ -559,12 +593,12 @@ components:
           type: integer
     LeaderboardEntry:
       type: object
-      required: [rank, name, wpm, accuracy]
+      required: [rank, username, wpm, accuracy]
       properties:
         rank:
           type: integer
-        name:
-          type: string
+        username:
+          $ref: "#/components/schemas/Username"
         wpm:
           type: number
         accuracy:
@@ -647,6 +681,7 @@ components:
             - body-too-large
             - csrf
             - invalid-email
+            - invalid-username
             - invalid-name
             - invalid-password
             - invalid-token
@@ -657,6 +692,7 @@ components:
             - update-client
             - not-found
             - email-taken
+            - username-taken
             - invalid-credentials
             - unauthenticated
             - rate-limited

@@ -27,7 +27,13 @@ import { makeStore } from "../../store/store";
 import { stubApi } from "./fakeApi";
 import { finishedSession, storedRun } from "./fakeRuns";
 
-const USER = { id: "1", name: "Iks", email: "iks@myx.example", emailVerified: true };
+const USER = {
+  id: "1",
+  username: "Iks",
+  name: "",
+  email: "iks@myx.example",
+  emailVerified: true,
+};
 
 beforeEach(() => {
   localStorage.clear();
@@ -101,7 +107,7 @@ function fakeServer(
 }
 
 /** The app, once it knows who is signed in; "Sign in" is nobody. */
-async function openApp(account = USER.name) {
+async function openApp(account = USER.username) {
   const store = makeStore(memoryPreferences());
   render(
     <Provider store={store}>

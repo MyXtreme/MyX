@@ -47,6 +47,18 @@ export const myxApi = createApi({
         meta?.response?.status === 401 ? null : body,
       providesTags: ["User"],
     }),
+    updateMe: build.mutation<User, Body<"updateMe">>({
+      query: (body) => ({ url: "/me", method: "PATCH", body }),
+      // The answer is the user as they are now: no need to ask again.
+      onQueryStarted: async (_body, { dispatch, queryFulfilled }) => {
+        try {
+          const { data } = await queryFulfilled;
+          dispatch(myxApi.util.updateQueryData("getMe", undefined, () => data));
+        } catch {
+          // Nothing changed; the caller shows the error.
+        }
+      },
+    }),
     signUp: build.mutation<User, Body<"signUp">>({
       query: (body) => ({ url: "/auth/sign-up", method: "POST", body }),
       invalidatesTags: (_user, error) => (error ? [] : ["User"]),

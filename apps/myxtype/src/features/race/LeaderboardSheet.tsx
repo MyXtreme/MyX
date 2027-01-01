@@ -46,7 +46,7 @@ function Leaderboard() {
           <thead>
             <tr>
               <th scope="col">#</th>
-              <th scope="col">Name</th>
+              <th scope="col">Username</th>
               <th scope="col">WPM</th>
               <th scope="col">Accuracy</th>
             </tr>
@@ -65,19 +65,19 @@ function Leaderboard() {
       )}
       <p className={styles.note}>
         {players > 0 && `${players} ${players === 1 ? "racer" : "racers"}. `}
-        Your best race counts. Everyone signed in sees your account name with it.
+        Your best race counts. Everyone signed in sees your username with it.
         Days and weeks start over at midnight UTC.
       </p>
     </>
   );
 }
 
-function Row({ rank, name, wpm, accuracy, you }: LeaderboardRow) {
+function Row({ rank, username, wpm, accuracy, you }: LeaderboardRow) {
   return (
     <tr className={styles.row} aria-current={you || undefined}>
       <td>{rank}</td>
-      <td className={styles.name} title={name}>
-        {name}
+      <td className={styles.username} title={username}>
+        {username}
         {you && <span className={styles.you}> you</span>}
       </td>
       <td>{wpm}</td>

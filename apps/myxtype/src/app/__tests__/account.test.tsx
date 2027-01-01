@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 /**
  * The shared account overlay through the real app, against a fake server:
- * signing up, in and out, the emailed links, and keys typed in the form
- * never reaching the test.
+ * signing up, in and out, the profile, the emailed links, and keys typed in
+ * the form never reaching the test.
  */
 import {
   cleanup,
@@ -19,7 +19,13 @@ import App from "../App";
 import { makeStore } from "../../store/store";
 import { stubApi, type FakeRequest } from "./fakeApi";
 
-const USER = { id: "1", name: "Iks", email: "iks@myx.example", emailVerified: false };
+const USER = {
+  id: "1",
+  username: "Iks",
+  name: "",
+  email: "iks@myx.example",
+  emailVerified: false,
+};
 const PASSWORD = "correct horse battery";
 
 /** One account that already exists; remembers who is signed in. */
@@ -30,9 +36,13 @@ function fakeServer({ signedIn = false } = {}) {
     status,
     body: { code, message: "for logs" },
   });
-  const requests = stubApi(({ path, body }: FakeRequest) => {
+  const requests = stubApi(({ method, path, body }: FakeRequest) => {
     switch (path) {
       case "/me":
+        if (method === "PATCH") {
+          if (body.username === "Ada") return fail(409, "username-taken");
+          user = { ...user, ...body };
+        }
         return current ? { status: 200, body: user } : fail(401, "unauthenticated");
       case "/me/preferences":
         return { status: 200, body: { entries: {} } };
@@ -139,16 +149,21 @@ describe("account overlay", () => {
   });
 
   it("shows the new account after signing up", async () => {
-    fakeServer();
+    const server = fakeServer();
     renderApp();
     openAccount();
     fireEvent.click(await screen.findByRole("button", { name: "Create an account" }));
     await dialog("Create an account");
-    fill(/Name/, "Iks");
+    fill(/Username/, "Iks");
     fill(/Email/, USER.email);
     fill(/Password/, PASSWORD);
     submit("Create account");
     const account = await dialog("Account");
+    expect(server.sent("/auth/sign-up")[0].body).toEqual({
+      username: "Iks",
+      email: USER.email,
+      password: PASSWORD,
+    });
     fireEvent.click(within(account).getByRole("button", { name: "Send a new link" }));
     await within(account).findByText("A new link is on its way.");
   });
@@ -159,6 +174,43 @@ describe("account overlay", () => {
     await waitFor(() =>
       expect(screen.getByRole("button", { name: "Account" }).title).toBe("Iks"),
     );
+  });
+
+  it("changes the username and adds a name", async () => {
+    const server = fakeServer({ signedIn: true });
+    renderApp();
+    openAccount();
+    const edit = async () =>
+      fireEvent.click(await screen.findByRole("button", { name: "Edit profile" }));
+    await edit();
+    await dialog("Edit profile");
+    const valueOf = (label: RegExp) =>
+      (screen.getByLabelText(label) as HTMLInputElement).value;
+    expect([valueOf(/^Username/), valueOf(/^Name/)]).toEqual(["Iks", ""]);
+
+    fill(/^Username/, "Ada");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await dialog("Account");
+    await edit();
+    expect(valueOf(/^Username/)).toBe("Iks");
+
+    fill(/^Username/, "Ada");
+    submit("Save");
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "This username is taken. Try another.",
+    );
+    fill(/^Username/, "iks_2");
+    fill(/^Name/, "Iks X.");
+    submit("Save");
+    const account = await dialog("Account");
+    expect(within(account).getByText("iks_2")).toBeTruthy();
+    expect(within(account).getByText("Iks X.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Account" }).title).toBe("iks_2");
+    expect(server.sent("/me").map(({ method, body }) => [method, body])).toEqual([
+      ["GET", {}],
+      ["PATCH", { username: "Ada", name: "" }],
+      ["PATCH", { username: "iks_2", name: "Iks X." }],
+    ]);
   });
 
   it("confirms an email from its link and hides the token", async () => {

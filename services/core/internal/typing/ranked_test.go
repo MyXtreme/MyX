@@ -69,7 +69,7 @@ func (u *user) board(path string) leaderboard.Standings {
 func names(standings leaderboard.Standings) string {
 	var out []string
 	for _, entry := range standings.Entries {
-		out = append(out, fmt.Sprint(entry.Rank, entry.Name))
+		out = append(out, fmt.Sprint(entry.Rank, entry.Username))
 	}
 	return strings.Join(out, " ")
 }

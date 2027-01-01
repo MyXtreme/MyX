@@ -64,7 +64,7 @@ func (f *fixture) signedUp(name string) *browser {
 	f.t.Helper()
 	b := f.browser()
 	b.expect(201, "", "POST", "/v1/auth/sign-up",
-		fmt.Sprintf(`{"email": "%s@myx.example", "name": "%s", "password": "correct horse battery"}`, name, name))
+		fmt.Sprintf(`{"email": "%s@myx.example", "username": "%s", "password": "correct horse battery"}`, name, name))
 	return b
 }
 
