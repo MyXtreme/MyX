@@ -103,6 +103,7 @@ These change per key or per frame. Dispatching them would run every subscribed s
 |---|---|---|---|---|
 | `session` | `activity`, `status`, `engagement`, `session` (the record) | engine (start, finish), text thunks, `useTypingLifecycle` (reset), `useSessionRecorder` (engagement) | `useTypingScreen`, engine, surface, results selector | no |
 | `typingPrefs` | `config`, `results` (graph lines, speed windows), `appearance` (caret motion, visible lines, font size and its small-screen twin, start-line cue, progress style), `restartKey` | `useConfigBar`, the legend picker, `useTypingSettings` (settings overlay) | engine, surface, text thunks, results selector | `myx:myxtype.typingPrefs` |
+| `typingDevice` | `onScreenKeyboard`: offered on this device (phones always) | `useTypingSettings` | `useOnScreenKeyboard` | `myx:myxtype.device`, never synced |
 | `shell.layout` | `mode`: `normal` or `focused` | listeners only | `MyxShell` (chrome fade), `useTypingScreen` | no |
 | `shell.preferences` | `theme` | `themeChanged`, from the settings overlay's General section | `MyxShell` (`useDocumentTheme`: `data-theme` on `<html>`) | `myx:shell.preferences` |
 | `shell.settings` | `open`: the shared settings overlay | `SettingsButton` (`settingsOpened`), `SettingsDialog` (`settingsClosed`) | `SettingsDialog`; the typing engine ignores keys while it is open | no |
@@ -250,6 +251,7 @@ useTypingSurface                              myxtype/features/session/text/useT
   │                                           translate by whole lines
   ├─ useCaretPosition({ getAnchor, ... })     layout effect: write caret style.transform directly
   ├─ useTestProgress(...)                     seconds (timed) or words completed (word test)
+  ├─ ProgressOutline/TopBar → useProgressMotion  a frame loop: the run clock (timed) or the caret, eased
   └─ resting/blink                            "adjust state during render" + a 500 ms timer
 TypingText (presentational) renders the tokens; the caret element is never re-rendered to move.
 ```
@@ -449,12 +451,12 @@ The card shows one run three ways: the speed graph (time), the passage (text) an
 
 | Field | Written by | Read by | Meaning |
 |---|---|---|---|
-| `view` | hero tabs | canvas, sidebar, minimap | `graph` or `inspect`; switching drops all transient state |
-| `hover {source, sliceIndex}` | graph pointer, minimap pointer, arrow keys | graph overlay, minimap lens | the one shared time cursor |
-| `highlight` | sidebar stacked bar | minimap | dims everything except one mistake or rhythm type |
-| `inspectTarget {charIndex, nonce}` | minimap click in graph view | `usePassageLayout` | switch to the passage, scroll there, pulse the word |
-| `scrollRequest {charIndex, nonce}` | minimap drag or keys in inspect view | `usePassageLayout` | the minimap works as the passage's scrollbar |
-| `viewport {firstChar, lastChar}` | the passage on scroll or resize | minimap lens | which characters are on screen |
+| `view` | hero tabs | canvas, sidebar | `graph` or `inspect`; switching drops all transient state |
+| `hover {source, sliceIndex}` | graph pointer, arrow keys | graph overlay | the time cursor |
+| `highlight` | sidebar breakdown | graph overlay, passage, minimap | marks one rhythm type on the graph, or one mistake type in the text |
+| `inspectTarget {charIndex, nonce}` | nothing yet | `usePassageLayout` | switch to the passage, scroll there, pulse the word |
+| `scrollRequest {charIndex, nonce}` | minimap drag or keys, a selected mistake type | `usePassageLayout` | scrolls the passage |
+| `viewport {firstChar, lastChar}` | the passage on scroll or resize | sidebar, minimap lens | which characters are on screen; the minimap shows only when some are not |
 
 - **Source-owned hover:** `hoverCleared(source)` clears the hover only if that source set it.
 - **Equality guards** in the reducers return early on unchanged values. At pointer rate the state reference stays the same, so nothing re-renders.

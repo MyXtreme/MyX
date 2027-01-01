@@ -17,6 +17,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryPreferences } from "@myx/shell";
 import App from "../App";
 import { makeStore } from "../../store/store";
+import { viewportChanged } from "../../features/results/state/resultViewSlice";
 import { stubApi } from "./fakeApi";
 
 beforeEach(() => {
@@ -34,6 +35,7 @@ beforeEach(() => {
     disconnect() {}
   } as unknown as typeof ResizeObserver;
   Element.prototype.scrollIntoView ??= () => {};
+  Element.prototype.scrollTo ??= () => {};
   HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
     this.setAttribute("open", "");
   };
@@ -133,6 +135,30 @@ describe("result card", { timeout: FLOW_TIMEOUT_MS }, () => {
     expect(dialog.hasAttribute("open")).toBe(false);
   });
 
+  it("marks a selected rhythm on the graph", () => {
+    const { store } = finishWordTest();
+    const bar = screen.getByRole("group", { name: "Rhythm segments" });
+    const [segment] = within(bar).getAllByRole("button");
+    fireEvent.click(segment);
+    expect(segment.getAttribute("aria-pressed")).toBe("true");
+    expect(store.getState().resultView.highlight).toMatchObject({
+      kind: "rhythm",
+    });
+    fireEvent.click(segment);
+    expect(store.getState().resultView.highlight).toBeNull();
+  });
+
+  it("shows the passage map only while part of the passage is off screen", () => {
+    const { store } = finishWordTest();
+    fireEvent.click(screen.getAllByRole("tab")[1]);
+    expect(screen.queryByRole("scrollbar")).toBeNull();
+    const last = (store.getState().session.session.body.text ?? "").length - 1;
+    act(() => void store.dispatch(viewportChanged({ firstChar: 0, lastChar: 20 })));
+    expect(screen.getByRole("scrollbar", { name: /Passage map/ })).toBeTruthy();
+    act(() => void store.dispatch(viewportChanged({ firstChar: 0, lastChar: last })));
+    expect(screen.queryByRole("scrollbar")).toBeNull();
+  });
+
   it("selects a mistake type in the breakdown bar", () => {
     const { store } = finishWordTest();
     fireEvent.click(screen.getAllByRole("tab")[1]);
@@ -142,7 +168,11 @@ describe("result card", { timeout: FLOW_TIMEOUT_MS }, () => {
     expect(store.getState().resultView.highlight).toMatchObject({
       kind: "mistake",
     });
+    // The passage marks where it happened.
+    const passage = screen.getByRole("region", { name: /Typed passage/ });
+    expect(passage.querySelector("[data-highlight]")).toBeTruthy();
     fireEvent.keyDown(segment, { key: "Escape" });
     expect(store.getState().resultView.highlight).toBeNull();
+    expect(passage.querySelector("[data-highlight]")).toBeNull();
   });
 });

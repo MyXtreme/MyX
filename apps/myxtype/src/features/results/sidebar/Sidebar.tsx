@@ -10,34 +10,27 @@ const SLOTS = 7;
 interface SidebarProps {
   results: TypingAnalysis;
   words: readonly PassageWord[];
-  /** In the edge dock on narrow screens, not beside the canvas. */
-  docked?: boolean;
 }
 
-/** Breakdown bar on top (rhythm with the graph, mistakes with the passage); the minimap takes the rest. */
-export function Sidebar({ results, words, docked = false }: SidebarProps) {
-  const bar = useSidebar(results);
+/**
+ * What the canvas is made of: rhythm with the graph, mistakes with the
+ * passage. A passage too long for the canvas gets its map underneath.
+ */
+export function Sidebar({ results, words }: SidebarProps) {
+  const { bar, showMap } = useSidebar(results, words);
 
   return (
-    <aside
-      className={styles.sidebar}
-      data-docked={docked}
-      aria-label="Breakdown and passage map"
-    >
-      <StackedBar
-        title={bar.title}
-        slots={SLOTS}
-        segments={bar.segments}
-        emptyLabel={bar.emptyLabel}
-        mode={bar.mode}
-        onSelect={bar.onSelect}
-      />
-      <span className={styles.divider} aria-hidden="true" />
-      <PassageMinimap
-        words={words}
-        timeline={results.timeline}
-        rhythm={results.rhythm.segments}
-      />
+    <aside className={styles.sidebar} aria-label="Breakdown">
+      <StackedBar slots={SLOTS} {...bar} />
+      {showMap && (
+        <section className={styles.map} aria-label="Passage map">
+          <header className={styles.mapHead}>
+            <h3 className={styles.mapTitle}>Passage map</h3>
+            <span className={styles.mapHint}>drag to scroll</span>
+          </header>
+          <PassageMinimap words={words} />
+        </section>
+      )}
     </aside>
   );
 }

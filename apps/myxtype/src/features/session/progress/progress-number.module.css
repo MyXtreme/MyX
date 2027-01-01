@@ -1,0 +1,11 @@
+.number {
+  font-size: var(--progress-size, var(--time-font-size));
+  line-height: 1;
+  color: var(--color-accent);
+  font-variant-numeric: tabular-nums;
+}
+
+.numberTotal {
+  font-size: 0.5em;
+  color: var(--color-secondary);
+}

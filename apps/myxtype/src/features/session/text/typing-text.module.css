@@ -1,24 +1,71 @@
+/* The text sits in the middle of what the bar leaves. The progress takes the
+   space above it, and pushes it down only when that space runs out. */
 .typingText {
+  --progress-size: min(var(--time-font-size), max(1.75rem, 12cqh));
+  --progress-gap: clamp(var(--space-xs), 4cqh, var(--space-lg));
+  --above-text: calc(
+    var(--header-height) + var(--progress-size) + var(--progress-gap)
+  );
+
+  /* Kept free above and below the text. */
+  --room: 0px;
+
+  position: relative;
   flex: 1;
-  display: flex;
-  align-items: center;
-  justify-content: center;
+  min-height: 0;
+  display: grid;
+  grid-template-rows: minmax(auto, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+}
+
+/* The outline goes around the text instead of a number above it: how far out
+   it sits, and the air kept between it and the bar or the restart button. */
+.typingText[data-progress="outline"] {
+  --outline-x: 24px;
+  --outline-y: clamp(6px, 2cqh, 16px);
+  --room: calc(var(--outline-y) + var(--space-xs));
+  --above-text: var(--header-height);
+}
+
+.frame {
+  grid-row: 2;
+  position: relative;
+  min-width: 0;
+  max-width: 100%;
+  margin-block: var(--room);
+}
+
+/* Nothing above the text: the bar is on the screen's edge. */
+.typingText[data-progress="bar"] {
+  --above-text: var(--header-height);
+}
+
+/* The side gutter is 16px: the outline stays inside it. */
+@media (max-width: 719px) {
+  .typingText[data-progress="outline"] {
+    --outline-x: 11px;
+  }
 }
 
 .testProgress {
-  position: absolute;
-  font-size: var(--time-font-size);
-  color: var(--color-accent);
-
-  top: var(--space-md);
-  left: center;
+  grid-row: 1;
+  align-self: end;
+  padding-bottom: var(--progress-gap);
 }
 
+/* The chosen size, or the largest whose lines all fit under the progress. */
 .typingArea {
-  height: calc(var(--test-line-height) * var(--visible-lines));
-  max-width: 1300px;
+  --line: max(
+    2.25rem,
+    min(
+      var(--test-line-height),
+      (100cqh - var(--above-text) - 2 * var(--room)) / var(--visible-lines)
+    )
+  );
 
-  margin-block: center;
+  height: calc(var(--line) * var(--visible-lines));
+  max-width: 1300px;
   overflow: hidden;
 
   border-radius: var(--corner-lg);
@@ -29,9 +76,11 @@
    one row down. 2 lines: the caret's line on top, the next below it. */
 .typingContent {
   position: relative;
-  padding-top: calc(var(--test-line-height) * (var(--visible-lines) - 2));
-  font-size: var(--test-font-size);
-  line-height: var(--test-line-height);
+  padding-top: calc(var(--line) * (var(--visible-lines) - 2));
+  /* Every size in fontSizes.ts has a line height of 1.5. */
+  font-size: calc(var(--line) / 1.5);
+  line-height: var(--line);
+  transform: translateY(calc(var(--line) * -1 * var(--scrolled-lines, 0)));
   /* A word longer than the line breaks instead of being cut off. */
   overflow-wrap: anywhere;
 }
@@ -46,7 +95,7 @@
 
 .incorrectChar {
   color: var(--color-incorrect);
-  background-color: rgba(230, 57, 70, 10%);
+  background-color: color-mix(in srgb, var(--color-incorrect) 12%, transparent);
   border-radius: 4px;
 }
 
@@ -81,13 +130,19 @@
 /* A phone on its side: the settings bar is gone too (config-bar.module.css),
    and the progress moves beside the text. */
 @container (max-height: 190px) {
-  .typingText {
+  .typingText[data-progress] {
+    --above-text: 0px;
+  }
+
+  .typingText[data-progress="number"] {
     padding-right: 4rem;
   }
 
   .testProgress {
-    --time-font-size: 1.25rem;
-    right: var(--section-padding);
+    --progress-size: 1.25rem;
+    position: absolute;
+    top: var(--space-xs);
+    right: 0;
   }
 }
 

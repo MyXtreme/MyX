@@ -23,8 +23,13 @@ export interface PersistedSlice {
   sanitize: (saved: unknown) => unknown;
 }
 
+/** A top-level app slice kept on this device only, never in the account. */
+export type DeviceSlice = Omit<PersistedSlice, "key"> & { key: string };
+
 export interface MyxStoreOptions {
   persisted?: PersistedSlice[];
+  /** For what depends on the device in hand, such as how it is typed on. */
+  deviceOnly?: DeviceSlice[];
   /** Defaults to localStorage under the "myx" namespace. */
   storage?: PreferenceStorage;
   /** Large state (event logs) the dev-only checks should not walk. */
@@ -39,18 +44,27 @@ export interface MyxStoreOptions {
  */
 export function myxStoreParts({
   persisted = [],
+  deviceOnly = [],
   storage = localStoragePreferences("myx"),
   uncheckedPaths = [],
 }: MyxStoreOptions = {}) {
-  const watched: PreferenceDocument[] = [
+  const selectSlice = (reducerKey: string) => (state: ShellRootState) =>
+    (state as unknown as Record<string, unknown>)[reducerKey];
+  const synced: PreferenceDocument[] = [
     {
       key: SHELL_PREFERENCES_KEY,
       select: (state) => state.shell.preferences,
     },
     ...persisted.map(({ key, reducerKey }) => ({
       key,
-      select: (state: ShellRootState) =>
-        (state as unknown as Record<string, unknown>)[reducerKey],
+      select: selectSlice(reducerKey),
+    })),
+  ];
+  const saved = [
+    ...synced,
+    ...deviceOnly.map(({ key, reducerKey }) => ({
+      key,
+      select: selectSlice(reducerKey),
     })),
   ];
 
@@ -63,7 +77,7 @@ export function myxStoreParts({
   const preloadedState: Record<string, unknown> = {
     shell,
     ...Object.fromEntries(
-      persisted.map(({ key, reducerKey, sanitize }) => [
+      [...persisted, ...deviceOnly].map(({ key, reducerKey, sanitize }) => [
         reducerKey,
         sanitize(storage.load(key)),
       ]),
@@ -75,7 +89,7 @@ export function myxStoreParts({
       const before = api.getState();
       const result = next(action);
       const after = api.getState();
-      for (const { key, select } of watched) {
+      for (const { key, select } of saved) {
         const value = select(after);
         if (value !== select(before)) storage.save(key, value);
       }
@@ -86,7 +100,7 @@ export function myxStoreParts({
     reducers: { shell: shellReducer },
     preloadedState,
     persistMiddleware,
-    syncMiddleware: createPreferenceSync(watched, storage),
+    syncMiddleware: createPreferenceSync(synced, storage),
     checks: {
       immutableCheck: { ignoredPaths: uncheckedPaths },
       serializableCheck: { ignoredPaths: uncheckedPaths },

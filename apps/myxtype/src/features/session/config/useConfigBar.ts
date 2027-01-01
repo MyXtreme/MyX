@@ -103,9 +103,12 @@ export function useConfigBar() {
   const activityTrigger: ConfigTrigger<TypingActivity> & {
     id: TypingActivity;
     label: string;
+    /** Whether there is another one to pick. */
+    hasChoice: boolean;
   } = {
     id: activityId,
     label: activityLabel(activityId),
+    hasChoice: HAS_ACTIVITY_CHOICE,
     chosen: true,
     ...panel("activity"),
     choices: ACTIVITY_CHOICES.map(({ id, label }) => ({
@@ -167,7 +170,7 @@ export function useConfigBar() {
   return {
     immersive,
     rootProps: { ref: rootRef, onKeyDown },
-    activity: HAS_ACTIVITY_CHOICE ? activityTrigger : null,
+    activity: activityTrigger,
     time,
     words,
     modifiers,

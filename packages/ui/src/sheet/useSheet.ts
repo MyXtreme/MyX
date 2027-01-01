@@ -3,6 +3,7 @@ import { useModalDialog } from "@myx/hooks";
 
 interface SheetContent {
   title: string;
+  badge?: ReactNode;
   children: ReactNode;
 }
 
@@ -14,13 +15,24 @@ interface SheetContent {
 export function useSheet(
   open: boolean,
   onClose: () => void,
-  { title, children }: SheetContent,
+  { title, badge, children }: SheetContent,
 ) {
   const [shown, setShown] = useState<SheetContent | null>(null);
-  if (open && (shown?.title !== title || shown.children !== children)) {
-    setShown({ title, children });
+  if (
+    open &&
+    (shown?.title !== title ||
+      shown.badge !== badge ||
+      shown.children !== children)
+  ) {
+    setShown({ title, badge, children });
   }
   const dialog = useModalDialog(open, onClose, () => setShown(null));
   const titleId = useId();
-  return { dialog, titleId, title: shown?.title ?? title, content: shown?.children };
+  return {
+    dialog,
+    titleId,
+    title: shown?.title ?? title,
+    badge: shown?.badge,
+    content: shown?.children,
+  };
 }

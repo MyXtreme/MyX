@@ -1,8 +1,7 @@
 import { clamp } from "@myx/utils";
 
 /**
- * Keyboard stepping through the time slices, shared by the graph and the
- * minimap: from nothing, the first (forward) or last (back) slice; otherwise
+ * Keyboard stepping through the time slices: from nothing, the first (forward) or last (back) slice; otherwise
  * one step, kept inside the test.
  */
 export function stepSlice(

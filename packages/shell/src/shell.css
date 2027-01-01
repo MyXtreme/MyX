@@ -56,8 +56,16 @@ body {
   }
 }
 
-:root[data-keyboard="open"] :where(#navigation, #footer) {
+:root[data-keyboard] #footer,
+:root[data-keyboard="tight"] #navigation {
   display: none;
+}
+
+/* Glides up with the keyboard instead of jumping. */
+@media (prefers-reduced-motion: no-preference) {
+  :root[data-keyboard] #app {
+    transition: height 200ms var(--rc-ease);
+  }
 }
 
 .container {

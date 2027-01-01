@@ -1,0 +1,25 @@
+/* Fills the room the text's frame keeps for it (typing-text.module.css). */
+.outline {
+  position: absolute;
+  inset: calc(-1 * var(--outline-y)) calc(-1 * var(--outline-x));
+  pointer-events: none;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+}
+
+.track {
+  stroke: color-mix(in srgb, var(--color-primary) 10%, transparent);
+}
+
+.line {
+  stroke: var(--color-accent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .outline {
+    transition: opacity 240ms var(--rc-ease);
+  }
+}

@@ -8,7 +8,7 @@ export interface ToggleProps {
   onChange: (checked: boolean) => void;
 }
 
-/** An on/off switch styled like the Select trigger: a small track and On/Off. */
+/** An on/off switch. */
 export function Toggle({ label, checked, onChange }: ToggleProps) {
   return (
     <button
@@ -21,9 +21,6 @@ export function Toggle({ label, checked, onChange }: ToggleProps) {
     >
       <span className={styles.track} aria-hidden="true">
         <span className={styles.knob} />
-      </span>
-      <span className={styles.state} aria-hidden="true">
-        {checked ? "On" : "Off"}
       </span>
     </button>
   );

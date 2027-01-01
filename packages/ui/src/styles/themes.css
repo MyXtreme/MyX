@@ -1,5 +1,6 @@
 /* Theme template:
     --color-bg         colour that fills most of the page
+    --color-raised     overlays and menus, a step above the page
     --color-primary    main colour for text and elements
     --color-secondary  secondary or muted elements
     --color-accent     high-contrast colour
@@ -13,41 +14,46 @@
 
 /* Iron gall ink, old paper (default: "iron-gall-old") */
 :root {
-  --color-bg: #e3cfae;
-  --color-primary: #3a3236;
-  --color-secondary: #73676a;
-  --color-accent: #33597a;
+  --color-bg: #eae0cb;
+  --color-raised: #f5eedf;
+  --color-primary: #2f2a2c;
+  --color-secondary: #655b57;
+  --color-accent: #2d5680;
 
-  --color-incorrect: #e63946;
-  --color-correct: #588157;
+  --color-incorrect: #ab2a35;
+  --color-correct: #35663a;
 
   --logo-in: #8f5a30;
   --logo-out: #33597a;
   --logo-crossing: #1d1b1e;
 }
 
-/* Draft palettes below: tune freely, keep text contrast >= 4.5:1. */
+/* Tune freely, but keep every text colour >= 4.5:1 on the page, on a raised
+   surface and on --rc-surface (tokens.css). */
 
 /* Iron gall ink, fresh paper */
 :root[data-theme="iron-gall"] {
-  --color-bg: #efe4cf;
-  --color-primary: #2e292c;
-  --color-secondary: #6b6164;
-  --color-accent: #2c5d86;
+  --color-bg: #f6f2ea;
+  --color-raised: #fffdf8;
+  --color-primary: #28262b;
+  --color-secondary: #69636a;
+  --color-accent: #2a5c8f;
 
-  --color-incorrect: #c62f3c;
-  --color-correct: #4c7a4b;
+  --color-incorrect: #c02f3b;
+  --color-correct: #3a6f42;
 }
 
-/* Typewriter: ribbon black on white bond */
+/* Typewriter: ribbon black on bond, the accent a machine's green enamel (the
+   ribbon's red would read as an error) */
 :root[data-theme="type-writer"] {
-  --color-bg: #f4f2ec;
-  --color-primary: #1d1d1d;
-  --color-secondary: #666462;
-  --color-accent: #a3262a;
+  --color-bg: #eceeec;
+  --color-raised: #f9faf9;
+  --color-primary: #1b1d1c;
+  --color-secondary: #5a605d;
+  --color-accent: #1f6b62;
 
-  --color-incorrect: #d12f2f;
-  --color-correct: #2f7a3a;
+  --color-incorrect: #bf2c34;
+  --color-correct: #3c6e2f;
 }
 
 /* Dark: the ink becomes the page */
@@ -55,11 +61,12 @@
   color-scheme: dark;
 
   --color-bg: #1d1b1e;
+  --color-raised: #29262a;
   --color-primary: #e7dcc8;
   --color-secondary: #a0958b;
   --color-accent: #82acd4;
 
-  --color-incorrect: #f0606c;
+  --color-incorrect: #f4727d;
   --color-correct: #8cc07f;
 
   --logo-in: #c58f5f;

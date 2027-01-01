@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from "react";
 
 /** Less than this is the browser's own bars coming and going. */
 const MIN_KEYBOARD_PX = 120;
+/** With less than this left, the navigation gives its room to the app. */
+const TIGHT_PX = 520;
 
 /**
  * Opens the on-screen keyboard for a hidden field and keeps the app above
  * it. The keyboard covers the page instead of resizing it, so while it is
- * open the shell takes the height that is still visible (shell.css) and
- * gives up its navigation and footer.
+ * open the shell takes the height that is still visible (shell.css). It gives
+ * up its footer, and its navigation too where little is left (phones).
  */
 export function useSoftKeyboard() {
   const fieldRef = useRef<HTMLInputElement>(null);
@@ -35,7 +37,7 @@ export function useSoftKeyboard() {
       const visible = Math.round(viewport.height * viewport.scale);
       if (full - visible >= MIN_KEYBOARD_PX) {
         seen = true;
-        root.dataset.keyboard = "open";
+        root.dataset.keyboard = visible < TIGHT_PX ? "tight" : "open";
         root.style.setProperty("--visible-height", `${visible}px`);
         window.scrollTo(0, 0);
       } else if (seen) {

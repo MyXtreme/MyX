@@ -1,30 +1,36 @@
 import { useState, type PointerEvent } from "react";
-import type { SpeedMetricId, SpeedPoint, TimelineSlice } from "@myx/typing-core";
-import { formatTime } from "@myx/utils";
+import type { RhythmSegment, SpeedMetricId, SpeedPoint, TimelineSlice } from "@myx/typing-core";
+import { clamp, formatTime } from "@myx/utils";
+import { RHYTHM_META } from "../../presentation/rhythmMeta";
 import { useResultActions, useResultSync } from "../../state/hooks";
 import { cursorTooltipPosition } from "./graphControls";
 import type { PlotSize, SpeedGraphModel } from "./speedGraphModel";
 
 const MARK_HIT_PX = 18;
+/** A stretch too short to draw to scale still shows. */
+const MIN_BAND_PX = 3;
 
 interface OverlayOptions<K extends SpeedMetricId> {
   series: readonly SpeedPoint<K>[];
   slices: readonly TimelineSlice[];
+  rhythm: readonly RhythmSegment[];
   model: SpeedGraphModel<K>;
   plotSize: PlotSize;
 }
 
 /**
- * What the overlay draws from the shared hover (graph, minimap or keys):
- * the cursor, the line markers, the mistake marks and which tooltip shows.
+ * What the overlay draws from the shared state: the stretches
+ * of the rhythm type selected in the sidebar, and from the hover the cursor, the line markers, the mistake marks and which tooltip shows.
  */
 export function useGraphOverlay<K extends SpeedMetricId>({
   series,
   slices,
+  rhythm,
   model,
   plotSize,
 }: OverlayOptions<K>) {
   const hover = useResultSync((state) => state.hover);
+  const highlight = useResultSync((state) => state.highlight);
   const { setHover } = useResultActions();
   const [tickSlice, setTickSlice] = useState<number | null>(null);
 
@@ -47,6 +53,24 @@ export function useGraphOverlay<K extends SpeedMetricId>({
           color: line.color,
         })),
   };
+
+  const plotX = (ms: number) =>
+    clamp(model.xToPx(ms / 1000), model.plot.left, model.plot.right);
+  const bands = rhythm
+    .filter(({ type }) => highlight?.kind === "rhythm" && type === highlight.type)
+    .map(({ type, startMs, endMs }) => {
+      const left = plotX(startMs);
+      return {
+        key: startMs,
+        colorVar: RHYTHM_META[type].colorVar,
+        box: {
+          left,
+          width: Math.max(plotX(endMs) - left, MIN_BAND_PX),
+          top: model.plot.top,
+          height: model.plot.bottom - model.plot.top,
+        },
+      };
+    });
 
   const marks = model.errorTicks.map((tick) => ({
     key: tick.sliceIndex,
@@ -81,5 +105,5 @@ export function useGraphOverlay<K extends SpeedMetricId>({
         }
       : null;
 
-  return { cursor, marks, tooltip };
+  return { bands, cursor, marks, tooltip };
 }

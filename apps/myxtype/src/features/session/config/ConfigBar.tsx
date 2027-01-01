@@ -20,7 +20,7 @@ export default function ConfigBar() {
   const { immersive, rootProps, activity, time, words, modifiers } =
     useConfigBar();
   const id = useId();
-  const ActivityIcon = activity && ACTIVITY_ICONS[activity.id];
+  const ActivityIcon = ACTIVITY_ICONS[activity.id];
   const activityRef = useRef<HTMLButtonElement>(null);
   const timeRef = useRef<HTMLButtonElement>(null);
   const wordsRef = useRef<HTMLButtonElement>(null);
@@ -33,34 +33,34 @@ export default function ConfigBar() {
       aria-label="Test settings"
     >
       <div className={styles.half} data-side="start">
-        {activity && ActivityIcon && (
-          <>
-            <Section hint="activity" hintId={`${id}-activity`}>
-              <Choices
-                id={`${id}-activity-choices`}
-                side="start"
-                trigger={activity}
-                triggerRef={activityRef}
-                iconFor={(key) => {
-                  const Icon = ACTIVITY_ICONS[key];
-                  return <Icon size={ICON_SIZE} aria-hidden />;
-                }}
-              />
-              <ConfigButton
-                ref={activityRef}
-                icon={<ActivityIcon size={ICON_SIZE} aria-hidden />}
-                label={activity.label}
-                ariaLabel={`Activity: ${activity.label}`}
-                on
-                current={activity.open}
-                expanded={activity.open}
-                controls={`${id}-activity-choices`}
-                onClick={activity.onToggle}
-              />
-            </Section>
-            <span className={styles.rule} aria-hidden="true" />
-          </>
-        )}
+        <Section hint="activity" hintId={`${id}-activity`}>
+          {activity.hasChoice && (
+            <Choices
+              id={`${id}-activity-choices`}
+              side="start"
+              trigger={activity}
+              triggerRef={activityRef}
+              iconFor={(key) => {
+                const Icon = ACTIVITY_ICONS[key];
+                return <Icon size={ICON_SIZE} aria-hidden />;
+              }}
+            />
+          )}
+          <ConfigButton
+            ref={activityRef}
+            icon={<ActivityIcon size={ICON_SIZE} aria-hidden />}
+            label={activity.label}
+            ariaLabel={`Activity: ${activity.label}`}
+            on
+            current={activity.open}
+            expanded={activity.hasChoice ? activity.open : undefined}
+            controls={
+              activity.hasChoice ? `${id}-activity-choices` : undefined
+            }
+            onClick={activity.onToggle}
+          />
+        </Section>
+        <span className={styles.rule} aria-hidden="true" />
         <Section hint="complete on" hintId={`${id}-complete`}>
           <Choices
             id={`${id}-time-choices`}

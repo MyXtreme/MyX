@@ -1,7 +1,9 @@
-import type { TypingAnalysis } from "@myx/typing-core";
+import type { MistakeType, TypingAnalysis } from "@myx/typing-core";
 import { formatShare, formatTenths } from "@myx/utils";
+import { mistakeIndexes } from "../passageModel";
 import { MISTAKE_META } from "../presentation/mistakeMeta";
 import { RHYTHM_META, RHYTHM_TYPES_IN_ORDER } from "../presentation/rhythmMeta";
+import type { PassageViewport } from "../state/resultViewSlice";
 import type { BarSegment } from "./stackedBarLayout";
 
 const plural = (count: number, word: string) =>
@@ -16,11 +18,11 @@ export function mistakeSegments(results: TypingAnalysis): BarSegment[] {
       share: tally.share,
       colorVar: meta.colorVar,
       label: meta.label,
-      count:
+      value: String(tally.units),
+      detail:
         tally.type === "spam"
-          ? `${plural(tally.units, "streak")} · ${tally.events} keys`
-          : String(tally.units),
-      percent: formatShare(tally.share),
+          ? `${plural(tally.units, "streak")}, ${plural(tally.events, "key")}`
+          : `${formatShare(tally.share)} of your mistakes`,
     };
   });
 }
@@ -36,9 +38,25 @@ export function rhythmSegments(results: TypingAnalysis): BarSegment[] {
         share: shareByType[type],
         colorVar: meta.colorVar,
         label: meta.label,
-        count: formatTenths(shareByType[type] * totalMs),
-        percent: formatShare(shareByType[type]),
+        value: formatShare(shareByType[type]),
+        detail: `${formatTenths(shareByType[type] * totalMs)} ${meta.description}`,
       };
     },
   );
+}
+
+/** The first mistake of this type, or null when one is already on screen. */
+export function mistakeScrollTarget(
+  results: TypingAnalysis,
+  type: MistakeType,
+  viewport: PassageViewport | null,
+): number | null {
+  const indexes = mistakeIndexes(results.mistakes.breakdown, type);
+  const onScreen = indexes.some(
+    (index) =>
+      viewport !== null &&
+      index >= viewport.firstChar &&
+      index <= viewport.lastChar,
+  );
+  return onScreen ? null : (indexes[0] ?? null);
 }

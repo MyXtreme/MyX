@@ -6,18 +6,15 @@
  * Shrinking is staged. The numbers hold their size inside a width tier while
  * the canvas (1fr) and the sidebar (fluid clamp) absorb the change; at the
  * next tier the numbers step down once, then the canvas and sidebar take over
- * again. Short windows cap the numbers too. Below 900px the sidebar leaves
- * the row for a dock on the screen's right edge; below 560px the numbers sit
+ * again. Short windows cap the numbers too. Below 900px the sidebar moves
+ * under the canvas and the results area scrolls; below 560px the numbers sit
  * side by side above the canvas.
  */
 .card {
   --rc-hero-step: 5.5rem;
   --rc-hero-cap: 99rem;
   --rc-hero-size: min(var(--rc-hero-step), var(--rc-hero-cap));
-  --rc-sidebar-width: clamp(150px, 15vw, 240px);
-  /* The canvas panel's fill. The selected hero tab wears it too and bridges
-     the gap, so the pair reads as one surface. */
-  --rc-surface: color-mix(in srgb, var(--color-primary) 4%, transparent);
+  --rc-sidebar-width: clamp(196px, 17vw, 250px);
   --rc-gap-row: var(--space-sm);
   --rc-gap-col: var(--space-md);
   /* The hero sits closer to the canvas than the other columns sit to each
@@ -114,13 +111,16 @@
   }
 }
 
-/* The sidebar is docked: the canvas takes its column back. */
+/* The sidebar goes under the canvas, which takes its column back. */
 @media (max-width: 899px) {
   .card {
     --rc-hero-step: 3.25rem;
+    flex: none;
     grid-template-columns: auto minmax(0, 1fr);
+    grid-template-rows: clamp(280px, 44svh, 460px) auto auto;
     grid-template-areas:
       "hero canvas"
+      "sidebar sidebar"
       "actions actions";
   }
 }
@@ -152,13 +152,13 @@
   .card {
     --rc-hero-step: 2.5rem;
     --rc-hero-gap: calc(var(--rc-gap-row) / 2);
-    flex: none;
     min-height: 0;
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(260px, 44svh) auto;
+    grid-template-rows: auto minmax(260px, 44svh) auto auto;
     grid-template-areas:
       "hero"
       "canvas"
+      "sidebar"
       "actions";
   }
 }

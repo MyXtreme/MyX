@@ -26,31 +26,35 @@ export const MEASURE: ActivityDefinition = {
   difficulty: ["punctuation", "numbers", "uppercase"],
 };
 
-/** Practice, compete and explore join here as they are built. */
-const ACTIVITIES: Partial<Record<TypingActivity, ActivityDefinition>> = {
+const ACTIVITIES: Record<TypingActivity, ActivityDefinition> = {
   measure: MEASURE,
+  // TODO: practice, compete, explore
 };
 
 export const activityDefinition = (id: TypingActivity): ActivityDefinition =>
-  ACTIVITIES[id] ?? MEASURE;
+  ACTIVITIES[id];
 
-/** In picker order. Unbuilt ones too: a stored run can carry any of them. */
+/** In picker order. */
 const ACTIVITY_LABELS: Record<TypingActivity, string> = {
   measure: "Measure",
-  practice: "Practice",
-  compete: "Race",
-  explore: "Explore",
+  // TODO: with the activities themselves
+  // practice: "Practice",
+  // compete: "Race",
+  // explore: "Explore",
 };
 
-export const activityLabel = (id: TypingActivity): string => ACTIVITY_LABELS[id];
+/** Any id: the API can name activities this version does not have. */
+export const activityLabel = (id: string): string =>
+  ACTIVITY_LABELS[id as TypingActivity] ?? id;
 
-/** The activities the user can switch to: only those that are built. */
+/** The activities the user can switch to. */
 export const ACTIVITY_CHOICES: readonly { id: TypingActivity; label: string }[] =
-  (Object.keys(ACTIVITY_LABELS) as TypingActivity[])
-    .filter((id) => ACTIVITIES[id] !== undefined)
-    .map((id) => ({ id, label: ACTIVITY_LABELS[id] }));
+  (Object.keys(ACTIVITY_LABELS) as TypingActivity[]).map((id) => ({
+    id,
+    label: ACTIVITY_LABELS[id],
+  }));
 
-/** With a single activity there is nothing to pick, so no picker shows. */
+/** With a single activity there is nothing to pick: it is only named. */
 export const HAS_ACTIVITY_CHOICE = ACTIVITY_CHOICES.length > 1;
 
 export const DIFFICULTY_LABELS: Record<DifficultyKey, string> = {

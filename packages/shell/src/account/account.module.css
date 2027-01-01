@@ -11,22 +11,25 @@
 }
 
 .label {
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-secondary);
+  font-size: 0.8125rem;
+  font-weight: 500;
 }
 
 .input {
   width: 100%;
-  padding: var(--space-xs) 12px;
+  height: 44px;
+  padding: 0 12px;
   border: 1px solid var(--rc-control-border);
-  border-radius: var(--rc-radius);
-  background: transparent;
+  border-radius: var(--corner-md);
+  background: var(--rc-surface);
   color: inherit;
 }
 
-.input:focus-visible,
+.input:focus-visible {
+  border-color: var(--color-accent);
+  outline: 1px solid var(--color-accent);
+}
+
 .submit:focus-visible,
 .link:focus-visible {
   outline: 1px solid var(--color-accent);
@@ -34,7 +37,7 @@
 }
 
 .name {
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .hint,
@@ -61,18 +64,22 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-xs) var(--space-md);
+  padding-top: var(--space-xs);
 }
 
 .submit {
-  padding: var(--space-xs) var(--space-sm);
-  border: 1px solid var(--color-accent);
-  border-radius: var(--rc-radius);
-  font-size: 0.8rem;
-  color: var(--color-accent);
+  height: 40px;
+  padding: 0 20px;
+  border-radius: var(--corner-md);
+  background: var(--color-accent);
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-raised);
 }
 
 .submit:hover {
-  background: color-mix(in srgb, var(--color-accent) 12%, transparent);
+  background: color-mix(in srgb, var(--color-accent) 88%, var(--color-primary));
+  color: var(--color-raised);
 }
 
 .submit:disabled {

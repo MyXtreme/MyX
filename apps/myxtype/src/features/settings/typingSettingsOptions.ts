@@ -8,7 +8,10 @@ import {
   type FontSize,
   type VisibleLines,
 } from "../session/preferences/typingPrefsSlice";
-import type { ProgressAppearance } from "../session/progress/progressAppearance";
+import {
+  PROGRESS_STYLES,
+  type ProgressStyle,
+} from "../session/progress/progressStyle";
 import {
   RESTART_KEYS,
   RESTART_KEY_LABELS,
@@ -63,33 +66,20 @@ export const RESTART_KEY_GROUPS: readonly SelectGroup<RestartKey>[] = [
   },
 ];
 
-/** Progress as one choice: the number, or a bar and the way it runs. */
-export type ProgressChoice = "number" | "bar-grow" | "bar-shrink";
+const PROGRESS_LABELS: Record<ProgressStyle, string> = {
+  number: "Number",
+  outline: "Outline",
+  bar: "Top bar",
+};
 
-export const PROGRESS_GROUPS: readonly SelectGroup<ProgressChoice>[] = [
+export const PROGRESS_GROUPS: readonly SelectGroup<ProgressStyle>[] = [
   {
-    options: [
-      { value: "number", label: "Number" },
-      { value: "bar-grow", label: "Bar, filling" },
-      { value: "bar-shrink", label: "Bar, draining" },
-    ],
+    options: PROGRESS_STYLES.map((style) => ({
+      value: style,
+      label: PROGRESS_LABELS[style],
+    })),
   },
 ];
-
-export const progressChoice = ({
-  variant,
-  direction,
-}: ProgressAppearance): ProgressChoice =>
-  variant === "number" ? "number" : direction === "grow" ? "bar-grow" : "bar-shrink";
-
-/** The number keeps the bar's last direction, for when it comes back. */
-export const progressAppearanceFor = (
-  choice: ProgressChoice,
-  current: ProgressAppearance,
-): ProgressAppearance =>
-  choice === "number"
-    ? { ...current, variant: "number" }
-    : { variant: "bar", direction: choice === "bar-grow" ? "grow" : "shrink" };
 
 /** Offered values plus the current one, if a saved value is off the list. */
 const withCurrent = (values: readonly number[], current: number) =>

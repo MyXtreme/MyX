@@ -1,9 +1,7 @@
 .day {
-  margin-top: var(--space-xs);
-  font-size: 0.65rem;
+  padding: 12px var(--space-sm) var(--space-xxs);
+  font-size: 0.75rem;
   font-weight: 500;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
   color: var(--color-secondary);
 }
 
@@ -20,10 +18,8 @@
   align-items: baseline;
   gap: var(--space-xs);
   width: 100%;
-  padding: 5px var(--space-xs);
-  margin-inline: calc(-1 * var(--space-xs));
-  box-sizing: content-box;
-  border-radius: var(--corner-sm);
+  padding: var(--space-xs) var(--space-sm);
+  border-radius: var(--corner-md);
   font-size: 0.8rem;
   text-align: left;
   color: var(--color-primary);
@@ -67,13 +63,14 @@
 }
 
 .hint {
+  padding: 12px var(--space-sm);
   font-size: 0.8rem;
   color: var(--color-secondary);
 }
 
 .more {
   align-self: flex-start;
-  margin-top: var(--space-xs);
+  margin: var(--space-xs) var(--space-sm) 12px;
   border-radius: var(--corner-sm);
   font-size: 0.8rem;
   color: var(--color-accent);

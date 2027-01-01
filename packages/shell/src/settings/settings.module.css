@@ -1,7 +1,7 @@
 .sections {
   display: flex;
   flex-direction: column;
-  gap: var(--space-lg);
+  gap: var(--space-md);
 }
 
 .section {
@@ -11,32 +11,17 @@
 }
 
 .sectionTitle {
-  position: relative;
-  /* Room for the rule below the padding, where a border would sit. */
-  padding-bottom: calc(var(--space-xs) + var(--rc-divider-weight));
-  font-size: 0.75rem;
-  font-weight: 500;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  color: var(--color-primary);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-secondary);
 }
 
-/* Surface rule: the section's full width, rounded like every divider. */
-.sectionTitle::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: var(--rc-divider-weight);
-  border-radius: var(--rc-divider-radius);
-  background: var(--rc-divider);
-}
-
+/* The section's rows share one panel. */
 .rows {
   display: flex;
   flex-direction: column;
-  gap: 2px;
+  border-radius: var(--corner-lg);
+  background: var(--rc-surface);
 }
 
 /* Name left, control right. */
@@ -45,28 +30,31 @@
   align-items: center;
   justify-content: space-between;
   gap: var(--space-sm);
-  min-height: 34px;
-  padding-block: 2px;
+  min-height: 48px;
+  margin-inline: var(--space-sm);
+  padding-block: var(--space-xs);
+}
+
+.row + .row {
+  border-top: 1px solid color-mix(in srgb, var(--color-primary) 9%, transparent);
 }
 
 .text {
   display: flex;
   flex-direction: column;
-  gap: 2px;
   min-width: 0;
 }
 
 .name {
-  font-size: 0.75rem;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--color-secondary);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--color-primary);
 }
 
 .hint {
-  font-size: 0.65rem;
-  letter-spacing: 0.02em;
-  color: color-mix(in srgb, var(--color-secondary) 80%, transparent);
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--color-secondary);
 }
 
 .control {

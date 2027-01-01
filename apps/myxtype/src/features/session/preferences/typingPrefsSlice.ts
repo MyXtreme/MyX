@@ -9,11 +9,10 @@ import {
   type TypingConfiguration,
 } from "@myx/typing-core";
 import {
-  DEFAULT_PROGRESS_APPEARANCE,
-  PROGRESS_DIRECTIONS,
-  PROGRESS_VARIANTS,
-  type ProgressAppearance,
-} from "../progress/progressAppearance";
+  DEFAULT_PROGRESS_STYLE,
+  sanitizeProgressStyle,
+  type ProgressStyle,
+} from "../progress/progressStyle";
 import { RESTART_KEYS, type RestartKey } from "../restart/restartKey";
 
 /**
@@ -40,7 +39,7 @@ export interface TypingAppearance {
   /** The underline cue on the starting line when the screen turns idle. */
   startLineCue: boolean;
   /** How the time or words left are shown while typing. */
-  progress: ProgressAppearance;
+  progress: ProgressStyle;
 }
 
 export const DEFAULT_TYPING_APPEARANCE: TypingAppearance = {
@@ -49,7 +48,7 @@ export const DEFAULT_TYPING_APPEARANCE: TypingAppearance = {
   fontSize: "large",
   smallScreenFontSize: "small",
   startLineCue: true,
-  progress: DEFAULT_PROGRESS_APPEARANCE,
+  progress: DEFAULT_PROGRESS_STYLE,
 };
 
 /** Where these preferences are saved, on this device and in the account. */
@@ -108,10 +107,7 @@ export const typingPrefsSlice = createSlice({
     startLineCueChanged(state, action: PayloadAction<boolean>) {
       state.appearance.startLineCue = action.payload;
     },
-    progressAppearanceChanged(
-      state,
-      action: PayloadAction<ProgressAppearance>,
-    ) {
+    progressStyleChanged(state, action: PayloadAction<ProgressStyle>) {
       state.appearance.progress = action.payload;
     },
     restartKeyChanged(state, action: PayloadAction<RestartKey>) {
@@ -147,7 +143,7 @@ export const {
   fontSizeChanged,
   smallScreenFontSizeChanged,
   startLineCueChanged,
-  progressAppearanceChanged,
+  progressStyleChanged,
   restartKeyChanged,
   speedWindowsChanged,
 } = typingPrefsSlice.actions;
@@ -180,7 +176,6 @@ export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
   const results = isRecord(prefs.results) ? prefs.results : {};
   const speed = isRecord(results.speed) ? results.speed : {};
   const appearance = isRecord(prefs.appearance) ? prefs.appearance : {};
-  const progress = isRecord(appearance.progress) ? appearance.progress : {};
   const windows = isRecord(speed.windows) ? speed.windows : {};
   const base = DEFAULT_TYPING_PREFS;
   const visible = Array.isArray(speed.visible) ? speed.visible : [];
@@ -263,16 +258,7 @@ export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
         base.appearance.startLineCue,
         isBool,
       ),
-      progress: {
-        variant: pick(progress.variant, base.appearance.progress.variant, (v) =>
-          (PROGRESS_VARIANTS as readonly unknown[]).includes(v),
-        ),
-        direction: pick(
-          progress.direction,
-          base.appearance.progress.direction,
-          (v) => (PROGRESS_DIRECTIONS as readonly unknown[]).includes(v),
-        ),
-      },
+      progress: sanitizeProgressStyle(appearance.progress),
     },
     restartKey: pick(prefs.restartKey, base.restartKey, (v) =>
       (RESTART_KEYS as readonly unknown[]).includes(v),

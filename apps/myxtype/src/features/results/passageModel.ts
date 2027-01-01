@@ -249,3 +249,13 @@ export function firstMarkedIndex(words: readonly PassageWord[]): number | null {
   }
   return null;
 }
+
+/** Where the text has a mistake of this type, in reading order. */
+export const mistakeIndexes = (
+  breakdown: MistakeBreakdown,
+  type: MistakeType,
+): number[] =>
+  [...breakdown.mistakesByIndex]
+    .filter(([, mistakes]) => mistakes.some((mistake) => mistake.type === type))
+    .map(([index]) => index)
+    .sort((a, b) => a - b);

@@ -7,7 +7,7 @@ import {
 } from "../preferences/typingPrefsSlice";
 import { useTestProgress } from "../progress/useTestProgress";
 import { selectStatus } from "../state/sessionSlice";
-import { FONT_SIZE_SCALE } from "./fontSizes";
+import { FONT_LINE_HEIGHTS } from "./fontSizes";
 import { generateTextTokens } from "./textTokens";
 import { useAutoScroll } from "./useAutoScroll";
 import { useCaretPosition } from "./useCaretPosition";
@@ -22,13 +22,13 @@ export function useTypingSurface() {
   const config = useAppSelector(selectTypingConfig);
   const appearance = useAppSelector(selectTypingAppearance);
   const { fontSize } = useFontSize();
-  const { text, typedText, elapsedSeconds } = useTypingEngine();
+  const { text, typedText, elapsedSeconds, getElapsedMs } = useTypingEngine();
 
   const { tokens, caret } = useMemo(
     () => generateTextTokens(text, typedText),
     [text, typedText],
   );
-  const { scrollOffset, setSpanRef, getSpan } = useAutoScroll(
+  const { scrolledLines, setSpanRef, getSpan } = useAutoScroll(
     caret.textIndex,
     caret.extras,
   );
@@ -44,17 +44,16 @@ export function useTypingSurface() {
   const progress = useTestProgress({
     completeOn: config.completeOn,
     duration: config.duration,
+    wordRange: config.wordRange,
     elapsedSeconds,
     caretIndex: caret.textIndex,
     text,
   });
 
   const idle = status === "idle" && typedText.length === 0;
-  const scale = FONT_SIZE_SCALE[fontSize];
   const textStyle = {
     "--visible-lines": appearance.visibleLines,
-    "--test-font-size": scale.font,
-    "--test-line-height": scale.line,
+    "--test-line-height": FONT_LINE_HEIGHTS[fontSize],
   } as CSSProperties;
 
   // The caret rests once no key has moved it for a moment.
@@ -73,7 +72,7 @@ export function useTypingSurface() {
   return {
     text,
     tokens,
-    scrollOffset,
+    scrolledLines,
     setSpanRef,
     getSpan,
     caretRef,
@@ -82,8 +81,9 @@ export function useTypingSurface() {
     layoutKey,
     startLineCue: appearance.startLineCue,
     progress,
-    progressAppearance: appearance.progress,
-    showProgress: status === "running",
+    progressStyle: appearance.progress,
+    running: status === "running",
+    getElapsedMs,
     // Blinks whenever it rests: a moving caret never flickers, a still
     // one never fades into the text around it.
     caretBlinks: idle || resting,

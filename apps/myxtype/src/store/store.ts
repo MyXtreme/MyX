@@ -8,6 +8,11 @@ import {
   sanitizeTypingPrefs,
   typingPrefsSlice,
 } from "../features/session/preferences/typingPrefsSlice";
+import {
+  TYPING_DEVICE_KEY,
+  sanitizeTypingDevice,
+  typingDeviceSlice,
+} from "../features/session/touch/typingDeviceSlice";
 import { listeners } from "./listeners";
 
 /**
@@ -20,6 +25,7 @@ export function makeStore(storage?: PreferenceStorage) {
     reducers: {
       [sessionSlice.name]: sessionSlice.reducer,
       [typingPrefsSlice.name]: typingPrefsSlice.reducer,
+      [typingDeviceSlice.name]: typingDeviceSlice.reducer,
       [resultViewSlice.name]: resultViewSlice.reducer,
       [historySlice.name]: historySlice.reducer,
     },
@@ -28,6 +34,13 @@ export function makeStore(storage?: PreferenceStorage) {
         key: TYPING_PREFS_KEY,
         reducerKey: typingPrefsSlice.name,
         sanitize: sanitizeTypingPrefs,
+      },
+    ],
+    deviceOnly: [
+      {
+        key: TYPING_DEVICE_KEY,
+        reducerKey: typingDeviceSlice.name,
+        sanitize: sanitizeTypingDevice,
       },
     ],
     // The finished session's event log is large; dev checks skip it.

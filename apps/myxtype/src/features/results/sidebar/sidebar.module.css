@@ -1,43 +1,48 @@
-/* The lightest column: no surface of its own, inset from the canvas edges,
-   a short rounded rule on its left as the only separation. The bar on top is
-   compact, the minimap takes the rest. */
+/* A panel like the canvas: same surface and corners. */
 .sidebar {
-  position: relative;
   display: flex;
   flex-direction: column;
-  gap: var(--space-sm);
+  gap: var(--space-md);
   min-width: 0;
   min-height: 0;
-  padding: var(--space-md) 0 var(--space-md) var(--space-md);
+  padding: var(--space-sm);
+  border-radius: var(--corner-lg);
+  background: var(--rc-surface);
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
 }
 
-/* Block rules, like the one between WPM and ACC: centred on the side they
-   split, the same share of it. This one sits level with the hero's. */
-.sidebar::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  inset-block: calc((100% - var(--rc-divider-span)) / 2);
-  width: var(--rc-divider-weight);
-  border-radius: var(--rc-divider-radius);
-  background: var(--rc-divider);
+.map {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-xs);
+  min-height: 88px;
 }
 
-/* Between the bar and the minimap. */
-.divider {
-  flex: none;
-  align-self: center;
-  width: var(--rc-divider-span);
-  height: var(--rc-divider-weight);
-  border-radius: var(--rc-divider-radius);
-  background: var(--rc-divider);
+.mapHead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  column-gap: var(--space-xs);
 }
 
-/* In the edge dock the panel is the frame; no rule needed. */
-.sidebar[data-docked="true"] {
-  padding: var(--space-md);
+.mapTitle {
+  font-size: 0.8125rem;
+  font-weight: 600;
 }
 
-.sidebar[data-docked="true"]::before {
-  display: none;
+.mapHint {
+  font-size: 0.6875rem;
+  color: var(--color-secondary);
+}
+
+/* Under the canvas there is no column to fill, and the passage is scrolled
+   by touch. */
+@media (max-width: 899px) {
+  .map {
+    display: none;
+  }
 }

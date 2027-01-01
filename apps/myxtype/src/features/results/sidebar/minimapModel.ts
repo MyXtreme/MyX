@@ -1,8 +1,4 @@
-import type {
-  MistakeType,
-  RhythmSegment,
-  TimelineSlice,
-} from "@myx/typing-core";
+import type { MistakeType } from "@myx/typing-core";
 import { clamp } from "@myx/utils";
 import { MISTAKE_META } from "../presentation/mistakeMeta";
 import {
@@ -156,56 +152,39 @@ export function buildMinimapModel(
   };
 }
 
-/** Whether a strip stays lit while a stacked-bar segment is hovered. */
-export function stripMatches(
-  strip: MinimapStrip,
-  highlight: SegmentHighlight,
-  rhythmSegments: readonly RhythmSegment[],
-): boolean {
-  if (!highlight) return true;
-  if (highlight.kind === "mistake") return strip.mistake === highlight.type;
-  return rhythmSegments.some(
-    (segment) =>
-      segment.type === highlight.type &&
-      segment.charEnd > strip.charStart &&
-      segment.charStart < strip.charEnd,
-  );
-}
-
-/** Strips outside a selected stacked-bar segment fade back. */
+/** Strips outside the selected mistake type fade back. */
 const DIMMED_OPACITY = 0.18;
 
-export const stripOpacity = (
-  strip: MinimapStrip,
-  highlight: SegmentHighlight,
-  rhythm: readonly RhythmSegment[],
-) =>
-  stripMatches(strip, highlight, rhythm)
-    ? strip.opacity
-    : strip.opacity * DIMMED_OPACITY;
+export const stripOpacity = (strip: MinimapStrip, highlight: SegmentHighlight) =>
+  highlight?.kind === "mistake" && strip.mistake !== highlight.type
+    ? strip.opacity * DIMMED_OPACITY
+    : strip.opacity;
+
+/** Whether part of the passage is off screen, so there is use for a map. */
+export function passageOverflows(
+  words: readonly PassageWord[],
+  viewport: PassageViewport | null,
+): boolean {
+  if (!viewport || words.length === 0) return false;
+  return (
+    viewport.firstChar > words[0].charStart ||
+    viewport.lastChar < words[words.length - 1].charEnd - 1
+  );
+}
 
 export interface MinimapLens {
   top: number;
   bottom: number;
 }
 
-/**
- * The lens frames the visible rows in Inspection mode and the hovered
- * slice's characters in Graph mode; null when there is nothing to frame.
- */
+/** The lens frames the rows on screen; null before they are known. */
 export function minimapLens(
   model: MinimapModel,
-  inspect: boolean,
-  slice: TimelineSlice | undefined,
   viewport: PassageViewport | null,
 ): MinimapLens | null {
-  const rects = inspect
-    ? viewport
-      ? model.rangeRects(viewport.firstChar, viewport.lastChar + 1)
-      : []
-    : slice
-      ? model.rangeRects(slice.charStart, Math.max(slice.charEnd, slice.charStart + 1))
-      : [];
+  const rects = viewport
+    ? model.rangeRects(viewport.firstChar, viewport.lastChar + 1)
+    : [];
   if (rects.length === 0) return null;
   return {
     top: rects[0].y,
@@ -217,7 +196,7 @@ export function minimapLens(
 export const lastMapChar = (model: MinimapModel) =>
   model.rows[model.rows.length - 1]?.charEnd ?? 0;
 
-/** Inspection: the character a row step scrolls the passage to. */
+/** The character a row step scrolls the passage to. */
 export const scrollStepTarget = (
   model: MinimapModel,
   viewport: PassageViewport,

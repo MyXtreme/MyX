@@ -44,6 +44,7 @@ export {
 } from "./preferenceStorage";
 export {
   myxStoreParts,
+  type DeviceSlice,
   type MyxStoreOptions,
   type PersistedSlice,
 } from "./myxStore";

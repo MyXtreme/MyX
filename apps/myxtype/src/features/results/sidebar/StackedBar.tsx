@@ -9,6 +9,8 @@ export type { BarSegment } from "./stackedBarLayout";
 interface StackedBarProps {
   /** Names the data shown, e.g. "Rhythm"; shown above the bar. */
   title: string;
+  /** What it is for, until a segment is selected. */
+  hint: string;
   /** Fixed slot count: segments keep their position so the bar can morph. */
   slots: number;
   segments: readonly BarSegment[];
@@ -20,13 +22,13 @@ interface StackedBarProps {
 }
 
 /**
- * A compact 100% bar under a title. Hovering it shows a plain legend (color
- * and name); clicking a segment selects it: the rest dims, and the tooltip
- * gives that segment's exact amount and share. Click again, press Escape or
- * click elsewhere to clear.
+ * A 100% bar with its legend under it. A legend row selects its segment: the
+ * rest dims, and the line under the title describes that segment. Select it
+ * again, press Escape or click elsewhere to clear.
  */
 export function StackedBar({
   title,
+  hint,
   slots,
   segments,
   emptyLabel,
@@ -37,76 +39,60 @@ export function StackedBar({
 
   return (
     <section {...bar.rootProps} className={styles.root} aria-label={title}>
-      <header className={styles.header}>
-        <span className={styles.title}>{title}</span>
-        {bar.selected && (
-          <span className={styles.selection}>
-            <span
-              className={styles.swatch}
-              style={cssVar("--c", bar.selected.colorVar)}
-            />
-            {bar.selected.label} · {bar.selected.percent}
-          </span>
-        )}
+      <header>
+        <h3 className={styles.title}>{title}</h3>
+        <p className={styles.hint} aria-live="polite">
+          {bar.empty ? emptyLabel : (bar.selected?.detail ?? hint)}
+        </p>
       </header>
 
       <div
         className={clsx(styles.track, bar.empty && styles.trackEmpty)}
-        role={bar.empty ? undefined : "group"}
-        aria-label={bar.empty ? emptyLabel : `${title} segments`}
+        aria-hidden="true"
       >
-        {bar.slots.map(({ index, segment, selected, dimmed, grow, first }) => (
+        {bar.slots.map(({ index, segment, dimmed, grow, first }) => (
           <span
             key={index}
-            className={clsx(styles.segment, {
-              [styles.dimmed]: dimmed,
-              [styles.selected]: selected,
-            })}
+            className={clsx(styles.segment, dimmed && styles.dimmed)}
             style={{ flexGrow: grow }}
           >
             {segment && (
-              <button
+              <span
                 key={mode}
-                type="button"
                 className={clsx(styles.fill, first && styles.fillFirst)}
                 style={cssVar("--c", segment.colorVar)}
-                aria-pressed={selected}
-                aria-label={`${segment.label}: ${segment.count}, ${segment.percent}`}
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => bar.toggle(segment.key)}
               />
             )}
           </span>
         ))}
       </div>
 
-      {bar.tipOpen && (
-        <div className={styles.tip} role="tooltip">
-          <ul className={styles.rows}>
-            {bar.legend.map(({ segment, active, muted }) => (
-              <li
-                key={`${mode}-${segment.key}`}
-                className={clsx(styles.row, {
-                  [styles.rowActive]: active,
-                  [styles.rowMuted]: muted,
-                })}
-              >
-                <span
-                  className={styles.swatch}
-                  style={cssVar("--c", segment.colorVar)}
-                />
-                <span className={styles.label}>{segment.label}</span>
-                {active && (
-                  <span className={styles.value}>
-                    {segment.count} · {segment.percent}
-                  </span>
-                )}
-              </li>
-            ))}
-          </ul>
-          {!bar.hasSelection && (
-            <span className={styles.hint}>Click a segment for details</span>
-          )}
+      {!bar.empty && (
+        <div
+          className={styles.rows}
+          role="group"
+          aria-label={`${title} segments`}
+        >
+          {bar.legend.map(({ segment, active, muted }) => (
+            <button
+              key={`${mode}-${segment.key}`}
+              type="button"
+              className={clsx(styles.row, {
+                [styles.rowActive]: active,
+                [styles.rowMuted]: muted,
+              })}
+              aria-pressed={active}
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => bar.toggle(segment.key)}
+            >
+              <span
+                className={styles.swatch}
+                style={cssVar("--c", segment.colorVar)}
+              />
+              <span className={styles.label}>{segment.label}</span>
+              <span className={styles.value}>{segment.value}</span>
+            </button>
+          ))}
         </div>
       )}
     </section>

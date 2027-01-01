@@ -4,17 +4,16 @@ export interface BarSegment {
   share: number; // 0..1
   colorVar: string;
   label: string;
-  /** Exact amount, e.g. "12" or "4.2s"; shown for the selected segment. */
-  count: string;
-  /** Share of the bar, e.g. "34%". */
-  percent: string;
+  /** The number beside the label, e.g. "12" or "34%". */
+  value: string;
+  /** One line about it, shown while it is selected. */
+  detail: string;
 }
 
 /** A fixed slot of the bar; empty slots keep their place so the bar morphs. */
 export interface BarSlot {
   index: number;
   segment: BarSegment | null;
-  selected: boolean;
   dimmed: boolean;
   /** Flex weight; tiny shares still get a visible sliver. */
   grow: number;
@@ -50,12 +49,10 @@ export function layoutStackedBar(
 
   const slots = Array.from({ length: slotCount }, (_, index): BarSlot => {
     const segment = visibleAt(index) ? segments[index] : null;
-    const selected = segment !== null && segment.key === selectedKey;
     return {
       index,
       segment,
-      selected,
-      dimmed: selectedKey !== null && !selected,
+      dimmed: selectedKey !== null && segment?.key !== selectedKey,
       grow: segment ? Math.max(segment.share, MIN_VISIBLE_SHARE) : 0,
       first: index === firstVisible,
     };
