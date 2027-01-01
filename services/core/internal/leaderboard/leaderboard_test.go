@@ -215,6 +215,23 @@ func TestRebuildingLosesNoRun(t *testing.T) {
 	}
 }
 
+// The case the test above only meets by luck: a run is entered after a rebuild
+// has read Postgres, and before it writes what it read to Redis.
+func TestARebuildDoesNotUndoANewerRun(t *testing.T) {
+	f := newFixture(t, 2)
+	now := time.Now()
+	f.run(0, 80, now)
+	f.run(1, 90, now)
+	stale := []scored{{f.users[0], 80, now}, {f.users[1], 90, now}}
+	f.run(0, 95, now)
+	if err := f.order.complete(t.Context(), "b", AllTime.spanAt(now).key, stale); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.standings(AllTime, 0); got.You.Rank != 1 {
+		t.Errorf("the 95 WPM run is at rank %d, below the 90: %+v", got.You.Rank, got.Entries)
+	}
+}
+
 func TestDeletedUsersLeaveTheBoard(t *testing.T) {
 	f := newFixture(t, 3)
 	now := time.Now()
