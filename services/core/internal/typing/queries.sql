@@ -43,3 +43,45 @@ SELECT raw.record
 FROM typing.session_raw raw
 JOIN typing.sessions s ON s.id = raw.session_id
 WHERE s.id = @id AND s.user_id = @user_id;
+
+-- name: CreateTicket :one
+INSERT INTO typing.run_tickets (
+    user_id, complete_on, amount, punctuation, numbers, uppercase, text, expires_at
+) VALUES (
+    @user_id, @complete_on, @amount, @punctuation, @numbers, @uppercase, @text,
+    now() + @valid_seconds::integer * interval '1 second'
+)
+RETURNING id;
+
+-- name: RedeemTicket :one
+-- Deletes the ticket as it reads it, so it counts once even when two uploads
+-- race. Ages are by the database's clock, which also issued it.
+DELETE FROM typing.run_tickets
+WHERE id = @id AND user_id = @user_id
+RETURNING complete_on, amount, punctuation, numbers, uppercase, text,
+    (expires_at <= now())::boolean AS expired,
+    (extract(epoch FROM now() - issued_at) * 1000)::bigint AS age_ms;
+
+-- name: DeleteExpiredTickets :execrows
+DELETE FROM typing.run_tickets WHERE expires_at <= now();
+
+-- name: LockDailyProgress :exec
+-- One recount of a user's day at a time, or an older count could land last.
+SELECT pg_advisory_xact_lock(hashtextextended('daily_progress:' || @user_id::uuid::text || ':' || @day::date::text, 0));
+
+-- name: RecountDailyProgress :exec
+-- Counts the whole day again, so running it twice changes nothing.
+INSERT INTO typing.daily_progress (user_id, day, runs, typed_ms, wpm, best_wpm, accuracy)
+SELECT @user_id::uuid, @day::date, count(*),
+    sum((metrics -> 'details' ->> 'durationMs')::bigint),
+    avg((metrics -> 'summary' ->> 'wpm')::double precision),
+    max((metrics -> 'summary' ->> 'wpm')::double precision),
+    avg((metrics -> 'summary' ->> 'accuracy')::double precision)
+FROM typing.sessions s
+WHERE s.user_id = @user_id::uuid AND s.verdict = 'accepted'
+    AND s.finished_at >= @day::date::timestamp AT TIME ZONE 'UTC'
+    AND s.finished_at < (@day::date + 1)::timestamp AT TIME ZONE 'UTC'
+HAVING count(*) > 0
+ON CONFLICT (user_id, day) DO UPDATE
+SET runs = excluded.runs, typed_ms = excluded.typed_ms, wpm = excluded.wpm,
+    best_wpm = excluded.best_wpm, accuracy = excluded.accuracy;

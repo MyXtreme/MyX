@@ -139,6 +139,35 @@ func (q *Queries) DeleteUserSessions(ctx context.Context, userID pgtype.UUID) er
 	return err
 }
 
+const getNames = `-- name: GetNames :many
+SELECT id, name FROM identity.users WHERE id = ANY($1::uuid[])
+`
+
+type GetNamesRow struct {
+	ID   pgtype.UUID
+	Name string
+}
+
+func (q *Queries) GetNames(ctx context.Context, ids []pgtype.UUID) ([]GetNamesRow, error) {
+	rows, err := q.db.Query(ctx, getNames, ids)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []GetNamesRow
+	for rows.Next() {
+		var i GetNamesRow
+		if err := rows.Scan(&i.ID, &i.Name); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const getSessionUser = `-- name: GetSessionUser :one
 SELECT u.id, u.email, u.name, u.email_verified_at
 FROM identity.auth_sessions s
@@ -156,6 +185,29 @@ type GetSessionUserRow struct {
 func (q *Queries) GetSessionUser(ctx context.Context, tokenHash []byte) (GetSessionUserRow, error) {
 	row := q.db.QueryRow(ctx, getSessionUser, tokenHash)
 	var i GetSessionUserRow
+	err := row.Scan(
+		&i.ID,
+		&i.Email,
+		&i.Name,
+		&i.EmailVerifiedAt,
+	)
+	return i, err
+}
+
+const getUser = `-- name: GetUser :one
+SELECT id, email, name, email_verified_at FROM identity.users WHERE id = $1
+`
+
+type GetUserRow struct {
+	ID              pgtype.UUID
+	Email           string
+	Name            string
+	EmailVerifiedAt pgtype.Timestamptz
+}
+
+func (q *Queries) GetUser(ctx context.Context, id pgtype.UUID) (GetUserRow, error) {
+	row := q.db.QueryRow(ctx, getUser, id)
+	var i GetUserRow
 	err := row.Scan(
 		&i.ID,
 		&i.Email,

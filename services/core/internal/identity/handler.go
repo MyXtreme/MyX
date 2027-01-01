@@ -25,15 +25,15 @@ type Handler struct {
 	emails    *ratelimit.Bucket  // flooding someone's inbox
 }
 
-// NewHandler builds the handler with its limits.
-func NewHandler(service *Service, secureCookies, trustProxy bool) *Handler {
+// NewHandler builds the handler.
+func NewHandler(service *Service, limits *ratelimit.Limits, secureCookies, trustProxy bool) *Handler {
 	return &Handler{
 		service:       service,
 		secureCookies: secureCookies,
 		trustProxy:    trustProxy,
-		perIP:         ratelimit.NewBucket(20, 3*time.Second),
-		passwords:     ratelimit.NewBackoff(5, 30*time.Second, 15*time.Minute, time.Hour),
-		emails:        ratelimit.NewBucket(3, 10*time.Minute),
+		perIP:         limits.Bucket("ip", 20, 3*time.Second),
+		passwords:     limits.Backoff("passwords", 5, 30*time.Second, 15*time.Minute, time.Hour),
+		emails:        limits.Bucket("emails", 3, 10*time.Minute),
 	}
 }
 
@@ -72,7 +72,7 @@ func (h *Handler) RequireUser(next UserHandler) http.HandlerFunc {
 
 func (h *Handler) limited(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		if wait, ok := h.perIP.Allow(httpx.ClientIP(r, h.trustProxy)); !ok {
+		if wait, ok := h.perIP.Allow(r.Context(), httpx.ClientIP(r, h.trustProxy)); !ok {
 			httpx.WriteRateLimited(w, wait)
 			return
 		}
@@ -122,7 +122,7 @@ func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	account := strings.ToLower(body.Email)
-	if wait, ok := h.passwords.Attempt(account); !ok {
+	if wait, ok := h.passwords.Attempt(r.Context(), account); !ok {
 		httpx.WriteRateLimited(w, wait)
 		return
 	}
@@ -131,7 +131,7 @@ func (h *Handler) signIn(w http.ResponseWriter, r *http.Request) {
 		writeServiceError(w, r, err)
 		return
 	}
-	h.passwords.Reset(account)
+	h.passwords.Reset(r.Context(), account)
 	h.startSession(w, r, session)
 	writeUser(w, http.StatusOK, user)
 }
@@ -160,7 +160,7 @@ func (h *Handler) verifyEmail(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h *Handler) resendVerification(w http.ResponseWriter, r *http.Request, user User) {
-	if wait, ok := h.emails.Allow(strings.ToLower(user.Email)); !ok {
+	if wait, ok := h.emails.Allow(r.Context(), strings.ToLower(user.Email)); !ok {
 		httpx.WriteRateLimited(w, wait)
 		return
 	}
@@ -181,11 +181,14 @@ func (h *Handler) requestReset(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Counted whether or not the account exists, so 429 reveals nothing.
-	if wait, ok := h.emails.Allow(strings.ToLower(body.Email)); !ok {
+	if wait, ok := h.emails.Allow(r.Context(), strings.ToLower(body.Email)); !ok {
 		httpx.WriteRateLimited(w, wait)
 		return
 	}
-	h.service.RequestPasswordReset(body.Email)
+	if err := h.service.RequestPasswordReset(r.Context(), body.Email); err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
 	w.WriteHeader(http.StatusAccepted)
 }
 

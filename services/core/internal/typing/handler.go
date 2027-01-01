@@ -7,13 +7,17 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"slices"
+	"strconv"
 	"time"
 
 	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/MyXtreme/MyX/services/core/internal/identity"
+	"github.com/MyXtreme/MyX/services/core/internal/leaderboard"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/ratelimit"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/recording"
@@ -27,13 +31,21 @@ const maxUploadBytes = 1 << 20
 type Handler struct {
 	service     *Service
 	requireUser func(identity.UserHandler) http.HandlerFunc
-	uploads     *ratelimit.Bucket // per user; the burst lets a full outbox through
+
+	// Per user.
+	uploads *ratelimit.Bucket // the burst lets a full outbox through
+	tickets *ratelimit.Bucket // one for every restart
 }
 
 // NewHandler builds the handler. requireUser is identity's guard: it answers
 // 401 itself and passes the signed-in user on.
-func NewHandler(service *Service, requireUser func(identity.UserHandler) http.HandlerFunc) *Handler {
-	return &Handler{service: service, requireUser: requireUser, uploads: ratelimit.NewBucket(30, 2*time.Second)}
+func NewHandler(service *Service, limits *ratelimit.Limits, requireUser func(identity.UserHandler) http.HandlerFunc) *Handler {
+	return &Handler{
+		service:     service,
+		requireUser: requireUser,
+		uploads:     limits.Bucket("uploads", 30, 2*time.Second),
+		tickets:     limits.Bucket("tickets", 30, 2*time.Second),
+	}
 }
 
 // Routes registers the module's routes.
@@ -41,14 +53,19 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/typing/sessions", h.requireUser(h.submit))
 	mux.HandleFunc("GET /v1/typing/sessions", h.requireUser(h.history))
 	mux.HandleFunc("GET /v1/typing/sessions/{id}", h.requireUser(h.session))
+	mux.HandleFunc("POST /v1/typing/tickets", h.requireUser(h.ticket))
+	mux.HandleFunc("GET /v1/typing/leaderboard", h.requireUser(h.leaderboard))
 }
 
 func (h *Handler) submit(w http.ResponseWriter, r *http.Request, user identity.User) {
-	if wait, ok := h.uploads.Allow(user.ID.String()); !ok {
+	if wait, ok := h.uploads.Allow(r.Context(), user.ID.String()); !ok {
 		httpx.WriteRateLimited(w, wait)
 		return
 	}
-	var body struct{ Session json.RawMessage }
+	var body struct {
+		Session json.RawMessage
+		Ticket  string
+	}
 	if !httpx.ReadUpload(w, r, &body, maxUploadBytes) {
 		return
 	}
@@ -57,7 +74,7 @@ func (h *Handler) submit(w http.ResponseWriter, r *http.Request, user identity.U
 		h.reject(w, r, user, "", err)
 		return
 	}
-	run, err := h.service.Submit(r.Context(), user.ID, session)
+	run, err := h.service.Submit(r.Context(), user.ID, session, body.Ticket)
 	if err != nil {
 		id := ""
 		if session.Header.ID != nil {
@@ -162,6 +179,61 @@ func (h *Handler) session(w http.ResponseWriter, r *http.Request, user identity.
 		return
 	}
 	httpx.WriteJSON(w, http.StatusOK, sessionResponse{Run: run, Session: record})
+}
+
+func (h *Handler) ticket(w http.ResponseWriter, r *http.Request, user identity.User) {
+	if wait, ok := h.tickets.Allow(r.Context(), user.ID.String()); !ok {
+		httpx.WriteRateLimited(w, wait)
+		return
+	}
+	var body struct {
+		CompleteOn model.CompletionType
+		Amount     int
+		Difficulty model.Difficulty
+	}
+	if !httpx.ReadJSON(w, r, &body) {
+		return
+	}
+	ticket, err := h.service.IssueTicket(r.Context(), user.ID, ingest.Mode{
+		CompleteOn: body.CompleteOn, Amount: body.Amount, Difficulty: body.Difficulty,
+	})
+	if err != nil {
+		writeModeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusCreated, ticket)
+}
+
+func (h *Handler) leaderboard(w http.ResponseWriter, r *http.Request, user identity.User) {
+	query := r.URL.Query()
+	period := leaderboard.Period(query.Get("period"))
+	amount, err := strconv.Atoi(query.Get("amount"))
+	if err != nil || !slices.Contains(leaderboard.Periods, period) {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid-request", "amount or period is missing or unknown")
+		return
+	}
+	standings, err := h.service.Leaderboard(r.Context(), user.ID, ingest.Mode{
+		CompleteOn: model.CompletionType(query.Get("completeOn")),
+		Amount:     amount,
+		Difficulty: model.Difficulty{
+			Punctuation: query.Get("punctuation") == "true",
+			Numbers:     query.Get("numbers") == "true",
+			Uppercase:   query.Get("uppercase") == "true",
+		},
+	}, period)
+	if err != nil {
+		writeModeError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, standings)
+}
+
+func writeModeError(w http.ResponseWriter, r *http.Request, err error) {
+	if errors.Is(err, ErrUnknownMode) {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid-request", err.Error())
+		return
+	}
+	httpx.WriteInternalError(w, r, err)
 }
 
 func writeReadError(w http.ResponseWriter, r *http.Request, err error) {

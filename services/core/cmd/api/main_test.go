@@ -10,7 +10,7 @@ import (
 
 type fakePinger struct{ err error }
 
-func (f fakePinger) Ping(ctx context.Context) error {return f.err}
+func (f fakePinger) Ping(ctx context.Context) error { return f.err }
 
 func TestHealthz(t *testing.T) {
 	recorder := httptest.NewRecorder()

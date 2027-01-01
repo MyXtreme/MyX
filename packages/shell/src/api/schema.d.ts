@@ -227,6 +227,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/typing/tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** a passage for one ranked (compete) run */
+        post: operations["createTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/v1/typing/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** the fastest ranked runs of one mode, one per user */
+        get: operations["getLeaderboard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -268,7 +302,7 @@ export interface components {
             finishedAt: string;
             mode: components["schemas"]["TypingMode"];
             /**
-             * @description flagged runs are kept but never count as a best
+             * @description flagged runs are kept but never count as a best or for a leaderboard
              * @enum {string}
              */
             verdict: "accepted" | "flagged";
@@ -280,15 +314,40 @@ export interface components {
         TypingMode: {
             /** @enum {string} */
             activity: "measure" | "practice" | "compete" | "explore";
-            /** @enum {string} */
-            completeOn: "timeEnd" | "textEnd";
+            completeOn: components["schemas"]["CompletionType"];
             /** @description seconds for timeEnd, words for textEnd */
             amount: number;
-            difficulty: {
-                punctuation: boolean;
-                numbers: boolean;
-                uppercase: boolean;
-            };
+            difficulty: components["schemas"]["Difficulty"];
+        };
+        /** @enum {string} */
+        CompletionType: "timeEnd" | "textEnd";
+        Difficulty: {
+            punctuation: boolean;
+            numbers: boolean;
+            uppercase: boolean;
+        };
+        RunTicket: {
+            /** Format: uuid */
+            id: string;
+            /** @description the passage; a timed run uses as much of it as it needs */
+            text: string;
+            /** @description a run started later than this may come back too late to rank */
+            startWithinSeconds: number;
+        };
+        /** @enum {string} */
+        LeaderboardPeriod: "day" | "week" | "all";
+        Leaderboard: {
+            /** @description the best, in order */
+            entries: components["schemas"]["LeaderboardEntry"][];
+            /** @description the user's own entry, also when it is below the others */
+            you: components["schemas"]["LeaderboardEntry"] | null;
+            players: number;
+        };
+        LeaderboardEntry: {
+            rank: number;
+            name: string;
+            wpm: number;
+            accuracy: number;
         };
         SessionMetrics: {
             schemaVersion: number;
@@ -717,6 +776,8 @@ export interface operations {
             content: {
                 "application/json": {
                     session: components["schemas"]["TypingSession"];
+                    /** @description the id of the ticket a ranked run was typed with; without a valid one a compete run is stored as flagged */
+                    ticket?: string;
                 };
             };
         };
@@ -754,6 +815,68 @@ export interface operations {
                         run: components["schemas"]["TypingRun"];
                         session: components["schemas"]["TypingSession"];
                     };
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description any value; a foreign page cannot send a custom header */
+                "X-MyX-CSRF": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    completeOn: components["schemas"]["CompletionType"];
+                    /** @description seconds for timeEnd, words for textEnd */
+                    amount: number;
+                    difficulty: components["schemas"]["Difficulty"];
+                };
+            };
+        };
+        responses: {
+            /** @description issued; it counts for one upload */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunTicket"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getLeaderboard: {
+        parameters: {
+            query: {
+                /** @description the current day or week in UTC (from Monday), or all time */
+                period: components["schemas"]["LeaderboardPeriod"];
+                completeOn: components["schemas"]["CompletionType"];
+                amount: number;
+                punctuation?: boolean;
+                numbers?: boolean;
+                uppercase?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description a run shows up a moment after it was stored */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Leaderboard"];
                 };
             };
             default: components["responses"]["Error"];

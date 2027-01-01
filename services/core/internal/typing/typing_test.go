@@ -16,11 +16,17 @@ import (
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/redis/go-redis/v9"
 
 	"github.com/MyXtreme/MyX/services/core/internal/identity"
+	"github.com/MyXtreme/MyX/services/core/internal/leaderboard"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/dbtest"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/jobs"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/jobs/jobstest"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/ratelimit"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/redistest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest/ingesttest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
@@ -30,25 +36,50 @@ const path = "/v1/typing/sessions"
 
 // fixture is the typing module behind real accounts.
 type fixture struct {
-	pool *pgxpool.Pool
-	url  string
+	pool   *pgxpool.Pool
+	redis  *redis.Client
+	prefix string
+	url    string
+
+	accounts *identity.Service
+	runs     *Service
+	boards   *leaderboard.Service
 }
 
 func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	t.Parallel()
 	pool := dbtest.New(t)
-	accounts := identity.NewService(pool, mail.LogSender{}, "https://app.example")
-	guard := identity.NewHandler(accounts, false, false)
+	// Nothing connects to this Redis until a board is read or written.
+	return buildFixture(t, pool, jobstest.Queue(t, pool), redis.NewClient(&redis.Options{}), "")
+}
+
+// newRankedFixture also has a Redis and a running worker.
+func newRankedFixture(t *testing.T) *fixture {
+	t.Helper()
+	t.Parallel()
+	client, prefix := redistest.New(t)
+	pool := dbtest.New(t)
+	f := buildFixture(t, pool, jobstest.Queue(t, pool), client, prefix)
+	jobstest.Run(t, pool, f.boards, f.runs, f.accounts)
+	return f
+}
+
+func buildFixture(t *testing.T, pool *pgxpool.Pool, queue jobs.Queue, client *redis.Client, prefix string) *fixture {
+	t.Helper()
+	accounts := identity.NewService(pool, queue, mail.LogSender{}, "https://app.example")
+	boards := leaderboard.NewService(pool, queue, client, prefix, accounts)
+	runs := NewService(pool, queue, boards)
+	guard := identity.NewHandler(accounts, ratelimit.InProcess(), false, false)
 	mux := http.NewServeMux()
 	guard.Routes(mux)
-	NewHandler(NewService(pool), guard.RequireUser).Routes(mux)
+	NewHandler(runs, ratelimit.InProcess(), guard.RequireUser).Routes(mux)
 	server := httptest.NewServer(httpx.Guard(mux))
-	t.Cleanup(func() {
-		server.Close()
-		accounts.Wait()
-	})
-	return &fixture{pool: pool, url: server.URL}
+	t.Cleanup(server.Close)
+	return &fixture{
+		pool: pool, redis: client, prefix: prefix,
+		accounts: accounts, runs: runs, boards: boards, url: server.URL,
+	}
 }
 
 // user is a browser, signed in to its own account when it has a name.

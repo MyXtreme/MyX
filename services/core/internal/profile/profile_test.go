@@ -17,7 +17,9 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/identity"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/dbtest"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/jobs/jobstest"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/ratelimit"
 )
 
 const path = "/v1/me/preferences"
@@ -33,16 +35,13 @@ func newFixture(t *testing.T) *fixture {
 	t.Helper()
 	t.Parallel()
 	pool := dbtest.New(t)
-	accounts := identity.NewService(pool, mail.LogSender{}, "https://app.example")
-	guard := identity.NewHandler(accounts, false, false)
+	accounts := identity.NewService(pool, jobstest.Queue(t, pool), mail.LogSender{}, "https://app.example")
+	guard := identity.NewHandler(accounts, ratelimit.InProcess(), false, false)
 	mux := http.NewServeMux()
 	guard.Routes(mux)
 	NewHandler(NewService(pool), guard.RequireUser).Routes(mux)
 	server := httptest.NewServer(httpx.Guard(mux))
-	t.Cleanup(func() {
-		server.Close()
-		accounts.Wait()
-	})
+	t.Cleanup(server.Close)
 	return &fixture{t: t, pool: pool, url: server.URL}
 }
 
