@@ -37,6 +37,8 @@ interface PassageTextProps {
   caretIndex: number | null;
   /** The one marked character in the tab order (roving focus). */
   focusIndex: number | null;
+  /** Characters with the mistake type selected in the sidebar, if one is. */
+  highlighted: ReadonlySet<number> | null;
 }
 
 /**
@@ -48,6 +50,7 @@ export const PassageText = memo(function PassageText({
   words,
   caretIndex,
   focusIndex,
+  highlighted,
 }: PassageTextProps) {
   const textEnd = words.length ? words[words.length - 1].charEnd : 0;
 
@@ -57,7 +60,9 @@ export const PassageText = memo(function PassageText({
         <span key={word.charStart} className={styles.word} data-word>
           {word.chars.map((char) => {
             const props = charProps(char);
+            const extras = char.extrasMark && markProps(char.extrasMark);
             const marked = isMarked(char.mark);
+            const lit = highlighted?.has(char.index) && styles.lit;
             const caret = caretIndex === char.index;
             return (
               <Fragment key={char.index}>
@@ -66,7 +71,11 @@ export const PassageText = memo(function PassageText({
                   data-mark={marked || undefined}
                   data-caret={caret || undefined}
                   tabIndex={marked ? (focusIndex === char.index ? 0 : -1) : undefined}
-                  className={clsx(props.className, caret && styles.caret)}
+                  className={clsx(
+                    props.className,
+                    marked && lit,
+                    caret && styles.caret,
+                  )}
                   style={props.style}
                 >
                   {glyph(char.shown)}
@@ -81,7 +90,8 @@ export const PassageText = memo(function PassageText({
                     tabIndex={
                       !marked && focusIndex === char.index ? 0 : -1
                     }
-                    {...markProps(char.extrasMark)}
+                    className={clsx(extras?.className, lit)}
+                    style={extras?.style}
                   >
                     {char.extras}
                   </span>

@@ -32,7 +32,7 @@ MyX is a family of apps for training everyday skills: typing, reading and memory
 
 MyXtype is a typing test that shows where you lost speed and which mistakes you made, along with your final score. With an account, your runs are verified and saved, and your settings follow you between devices.
 
-**[Try MyXtype](https://myxtype.vercel.app)** (best on a computer with a real keyboard; phones work too).
+**[Try MyXtype](https://myxtype.vercel.app)** (best on a computer with a real keyboard; phones and tablets work too).
 
 ## Getting started
 

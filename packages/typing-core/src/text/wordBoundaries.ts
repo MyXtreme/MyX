@@ -15,3 +15,14 @@ export function countWordsCompleted(
 ): number {
   return bisectRight(wordEnds, cursor, identity);
 }
+
+/** The same with the word at the cursor counted in part: 2.5 is half the third. */
+export function wordsPassed(
+  wordEnds: readonly number[],
+  cursor: number,
+): number {
+  const completed = countWordsCompleted(wordEnds, cursor);
+  if (completed === wordEnds.length) return completed;
+  const start = completed === 0 ? 0 : wordEnds[completed - 1];
+  return completed + (cursor - start) / (wordEnds[completed] - start);
+}

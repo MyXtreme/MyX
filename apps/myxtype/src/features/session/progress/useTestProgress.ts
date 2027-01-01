@@ -3,6 +3,7 @@ import {
   type CompletionType,
   findWordEnds,
   countWordsCompleted,
+  wordsPassed,
 } from "@myx/typing-core";
 import { clamp, ratio } from "@myx/utils";
 
@@ -27,7 +28,9 @@ interface ProgressInput {
   elapsedSeconds: number;
   /** Text index the caret sits before (skipped letters count as passed). */
   caretIndex: number;
-  textLength: number;
+  /** The words the user chose, whatever part of them is loaded as text. */
+  wordRange: number;
+  /** Of the text loaded so far. */
   wordEnds: readonly number[];
 }
 
@@ -48,17 +51,18 @@ const MEASURE_BY_COMPLETION: Record<
     total: duration,
     fraction: ratio(elapsedSeconds, duration),
   }),
-  textEnd: ({ caretIndex, textLength, wordEnds }) => ({
+  textEnd: ({ caretIndex, wordRange, wordEnds }) => ({
     unit: "words",
     current: countWordsCompleted(wordEnds, caretIndex),
-    total: wordEnds.length,
-    fraction: ratio(caretIndex, textLength),
+    total: wordRange,
+    fraction: clamp(ratio(wordsPassed(wordEnds, caretIndex), wordRange), 0, 1),
   }),
 };
 
 interface UseTestProgressInput {
   completeOn: CompletionType;
   duration: number;
+  wordRange: number;
   elapsedSeconds: number;
   caretIndex: number;
   text: string;
@@ -69,6 +73,7 @@ const NO_WORDS: readonly number[] = [];
 export function useTestProgress({
   completeOn,
   duration,
+  wordRange,
   elapsedSeconds,
   caretIndex,
   text,
@@ -83,7 +88,7 @@ export function useTestProgress({
     duration,
     elapsedSeconds,
     caretIndex,
-    textLength: text.length,
+    wordRange,
     wordEnds,
   });
   return useMemo(() => {

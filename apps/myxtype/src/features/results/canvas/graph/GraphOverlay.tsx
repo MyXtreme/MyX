@@ -1,6 +1,11 @@
 import clsx from "clsx";
 import { X } from "lucide-react";
-import type { SpeedMetricId, SpeedPoint, TimelineSlice } from "@myx/typing-core";
+import type {
+  RhythmSegment,
+  SpeedMetricId, 
+  SpeedPoint,
+  TimelineSlice,
+} from "@myx/typing-core";
 import { cssVar } from "../../presentation/cssVar";
 import { MistakeTooltip } from "../MistakeTooltip";
 import { SpeedTooltip } from "./SpeedGraphView";
@@ -13,21 +18,30 @@ const MARK_PX = 10;
 interface GraphOverlayProps<K extends SpeedMetricId> {
   series: readonly SpeedPoint<K>[];
   slices: readonly TimelineSlice[];
+  rhythm: readonly RhythmSegment[];
   model: SpeedGraphModel<K>;
   plotSize: PlotSize;
 }
 
 /**
  * Everything drawn over the chart from shared state: the cursor and tooltip
- * (whoever moved the hover, graph or minimap), and the mistake marks, placed
+ * (pointer or keys), the selected rhythm, and the mistake marks, placed
  * on their own right-hand scale (mistakes per second), each with its own
  * pointer target.
  */
 export function GraphOverlay<K extends SpeedMetricId>(props: GraphOverlayProps<K>) {
-  const { cursor, marks, tooltip } = useGraphOverlay(props);
+  const { bands, cursor, marks, tooltip } = useGraphOverlay(props);
 
   return (
     <div className={styles.overlay}>
+      {bands.map((band) => (
+        <div
+          key={band.key}
+          className={styles.band}
+          style={{ ...cssVar("--c", band.colorVar), ...band.box }}
+        />
+      ))}
+
       {cursor && (
         <>
           <div

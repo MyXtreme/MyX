@@ -65,9 +65,8 @@
   padding: 4px;
   border: 1px solid var(--rc-control-border);
   border-radius: var(--rc-radius);
-  background: var(--color-bg);
-  box-shadow: 0 8px 24px
-    color-mix(in srgb, var(--color-primary) 16%, transparent);
+  background: var(--color-raised);
+  box-shadow: var(--rc-shadow-menu);
   font-size: 12px;
 }
 

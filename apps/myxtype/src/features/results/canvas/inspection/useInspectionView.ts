@@ -5,8 +5,10 @@ import {
   buildReplayWords,
   firstMarkedIndex,
   indexPassageChars,
+  mistakeIndexes,
   type PassageWord,
 } from "../../passageModel";
+import { useResultSync } from "../../state/hooks";
 import { useMarkNavigation } from "./useMarkNavigation";
 import { useMarkTooltip } from "./useMarkTooltip";
 import { usePassageLayout } from "./usePassageLayout";
@@ -43,6 +45,15 @@ export function useInspectionView({
   const shownWords = replayWords ?? words;
   const caretIndex = player.engaged ? (frame?.caretTextIndex ?? 0) : null;
 
+  const highlight = useResultSync((state) => state.highlight);
+  const highlighted = useMemo(
+    () =>
+      highlight?.kind === "mistake"
+        ? new Set(mistakeIndexes(breakdown, highlight.type))
+        : null,
+    [breakdown, highlight],
+  );
+
   const charsByIndex = useMemo(() => indexPassageChars(shownWords), [shownWords]);
   const firstMark = useMemo(() => firstMarkedIndex(shownWords), [shownWords]);
 
@@ -76,6 +87,7 @@ export function useInspectionView({
     wrapRef,
     scrollRef,
     words: shownWords,
+    highlighted,
     caretIndex,
     focusIndex: navigation.focusIndex ?? firstMark,
     tip,

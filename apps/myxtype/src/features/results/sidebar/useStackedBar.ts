@@ -1,4 +1,4 @@
-import { useRef, useState, type FocusEvent, type KeyboardEvent } from "react";
+import { useRef, useState, type KeyboardEvent } from "react";
 import { useDismiss } from "@myx/hooks";
 import { layoutStackedBar, type BarSegment } from "./stackedBarLayout";
 
@@ -11,13 +11,11 @@ interface StackedBarOptions {
 }
 
 /**
- * The bar's selection (scoped to the current mode), its legend tooltip
- * (shown while hovered or focused), and every way to clear the selection:
- * click it again, Escape, or a click elsewhere.
+ * The bar's selection (scoped to the current mode) and every way to clear
+ * it: select it again, Escape, or a click elsewhere.
  */
 export function useStackedBar({ slots, segments, mode, onSelect }: StackedBarOptions) {
   const rootRef = useRef<HTMLElement>(null);
-  const [hovered, setHovered] = useState(false);
   const [selection, setSelection] = useState<{ mode: string; key: string } | null>(
     null,
   );
@@ -30,23 +28,11 @@ export function useStackedBar({ slots, segments, mode, onSelect }: StackedBarOpt
 
   useDismiss(rootRef, selectedKey !== null, () => select(null));
 
-  const layout = layoutStackedBar(segments, slots, selectedKey);
-
   return {
-    ...layout,
-    hasSelection: selectedKey !== null,
-    tipOpen: hovered && !layout.empty,
+    ...layoutStackedBar(segments, slots, selectedKey),
     toggle: (key: string) => select(key === selectedKey ? null : key),
     rootProps: {
       ref: rootRef,
-      onPointerEnter: () => setHovered(true),
-      onPointerLeave: () => setHovered(false),
-      onFocus: () => setHovered(true),
-      onBlur: (event: FocusEvent<HTMLElement>) => {
-        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
-          setHovered(false);
-        }
-      },
       onKeyDown: (event: KeyboardEvent<HTMLElement>) => {
         if (event.key === "Escape" && selectedKey !== null) {
           event.stopPropagation();

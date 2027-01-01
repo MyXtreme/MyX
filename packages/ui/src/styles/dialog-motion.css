@@ -3,7 +3,8 @@
    animations before it closes the dialog; `forwards` holds their end until
    then. The page's colours return a little slower than the surface leaves. */
 dialog::backdrop {
-  background: color-mix(in srgb, var(--color-primary) 30%, transparent);
+  background: var(--rc-backdrop);
+  backdrop-filter: blur(6px);
 }
 
 @media (prefers-reduced-motion: no-preference) {

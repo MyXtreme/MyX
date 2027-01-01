@@ -1,7 +1,6 @@
 /* MyXtype tokens: typing layout sizes and the result card data palette.
    Shared MyX tokens and theme colours come from @myx/ui/styles.css. */
 :root {
-  --test-font-size: 4rem;
   --time-font-size: 4rem;
   --test-line-height: 6rem;
   --visible-lines: 3;
@@ -63,12 +62,16 @@
   }
 }
 
-:root[data-keyboard="open"] {
+:root[data-keyboard] {
   --bottomer-height: 48px;
 }
 
 /* Typing only: the strip under the test that the results card reuses. */
 #bottomer {
-  flex-direction: row;
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-md);
   height: var(--bottomer-height);
 }

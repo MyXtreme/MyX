@@ -47,6 +47,7 @@ export function ResultGraph({ results }: { results: TypingAnalysis }) {
         <GraphOverlay
           series={graph.series}
           slices={graph.slices}
+          rhythm={results.rhythm.segments}
           model={graph.model}
           plotSize={graph.plotSize}
         />

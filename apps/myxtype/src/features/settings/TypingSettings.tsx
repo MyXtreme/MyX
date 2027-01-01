@@ -47,6 +47,14 @@ export function TypingSettings() {
             />
           </SettingRow>
         ))}
+        {session.onScreenKeyboard && (
+          <SettingRow
+            name="On-screen keyboard"
+            hint="Adds a button that opens it on a touch screen. This device only"
+          >
+            <Toggle label="On-screen keyboard" {...session.onScreenKeyboard} />
+          </SettingRow>
+        )}
         <SettingRow name="Restart key" hint="Drops a running test for a new one">
           <Select label="Restart key" {...session.restartKey} />
         </SettingRow>

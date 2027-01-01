@@ -4,7 +4,6 @@
   align-items: center;
   gap: var(--space-xs);
   width: fit-content;
-  margin: auto;
   padding: var(--space-xs) var(--space-sm);
   border-radius: var(--corner-md);
   font-size: 0.8rem;

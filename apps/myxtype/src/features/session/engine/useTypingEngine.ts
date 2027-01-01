@@ -134,5 +134,5 @@ export function useTypingEngine() {
     onTimeUp: () => finish("timeEnd"),
   });
 
-  return { text, typedText, elapsedSeconds };
+  return { text, typedText, elapsedSeconds, getElapsedMs: recorder.elapsedMs };
 }

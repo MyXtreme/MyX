@@ -23,7 +23,7 @@ export {
 
 // Text
 export { generateText, type TextOptions } from "./text/generateText";
-export { findWordEnds, countWordsCompleted } from "./text/wordBoundaries";
+export { findWordEnds, countWordsCompleted, wordsPassed } from "./text/wordBoundaries";
 export {
   alignWords,
   textWords,

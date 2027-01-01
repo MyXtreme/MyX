@@ -18,7 +18,7 @@ import {
   DEFAULT_TYPING_PREFS,
   durationChosen,
   fontSizeChanged,
-  progressAppearanceChanged,
+  progressStyleChanged,
   speedWindowsChanged,
   startLineCueChanged,
   wordRangeChosen,
@@ -41,7 +41,7 @@ describe("resultView slice", () => {
     store.dispatch(hoverChanged({ source: "graph", sliceIndex: 2 }));
     const before = store.getState().resultView;
     store.dispatch(hoverChanged({ source: "graph", sliceIndex: 2 }));
-    store.dispatch(hoverCleared("minimap"));
+    store.dispatch(hoverCleared("keyboard"));
     expect(store.getState().resultView).toBe(before);
   });
 
@@ -129,14 +129,14 @@ describe("persisted preferences", () => {
     const { store, storage } = setup();
     store.dispatch(fontSizeChanged("small"));
     store.dispatch(startLineCueChanged(false));
-    store.dispatch(progressAppearanceChanged({ variant: "bar", direction: "grow" }));
+    store.dispatch(progressStyleChanged("outline"));
     store.dispatch(speedWindowsChanged({ burstWindowSec: 5 }));
 
     const restored = makeStore(storage).getState().typingPrefs;
     expect(restored.appearance).toMatchObject({
       fontSize: "small",
       startLineCue: false,
-      progress: { variant: "bar", direction: "grow" },
+      progress: "outline",
     });
     expect(restored.results.speed.windows).toEqual({
       rollingWindowSec: 5,
@@ -170,7 +170,7 @@ describe("persisted preferences", () => {
     expect(appearance.caretMotion).toBe("flow");
     expect(appearance.fontSize).toBe(defaults.fontSize);
     expect(appearance.startLineCue).toBe(defaults.startLineCue);
-    expect(appearance.progress).toEqual({ variant: "number", direction: "grow" });
+    expect(appearance.progress).toBe("number");
     expect(results.speed.windows).toEqual({ rollingWindowSec: 5, burstWindowSec: 2 });
   });
 });

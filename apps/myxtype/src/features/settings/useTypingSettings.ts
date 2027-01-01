@@ -9,7 +9,7 @@ import {
   caretMotionChanged,
   difficultyChanged,
   durationChosen,
-  progressAppearanceChanged,
+  progressStyleChanged,
   restartKeyChanged,
   selectRestartKey,
   selectResultsConfig,
@@ -21,6 +21,7 @@ import {
   wordRangeChosen,
 } from "../session/preferences/typingPrefsSlice";
 import { useFontSize } from "../session/text/useFontSize";
+import { useOnScreenKeyboard } from "../session/touch/useOnScreenKeyboard";
 import { activityChanged, selectActivity } from "../session/state/sessionSlice";
 import {
   ACTIVITY_GROUPS,
@@ -34,8 +35,6 @@ import {
   lengthChoice,
   lengthGroups,
   parseLengthChoice,
-  progressAppearanceFor,
-  progressChoice,
   secondsGroups,
 } from "./typingSettingsOptions";
 
@@ -48,7 +47,7 @@ export interface TypingModifierSetting {
 
 /**
  * MyXtype's sections of the settings overlay. They read and change the
- * typing slices only (typingPrefs, the session's activity), never another
+ * typing slices only (typingPrefs, typingDevice, the session's activity), never another
  * app's or the shell's.
  */
 export function useTypingSettings() {
@@ -58,6 +57,7 @@ export function useTypingSettings() {
   const config = useAppSelector(selectTypingConfig);
   const { windows } = useAppSelector(selectResultsConfig).speed;
   const restartKey = useAppSelector(selectRestartKey);
+  const keyboard = useOnScreenKeyboard();
   const activityId = useAppSelector(selectActivity);
   const activity = activityDefinition(activityId);
 
@@ -93,14 +93,10 @@ export function useTypingSettings() {
         onChange: (on: boolean) => dispatch(startLineCueChanged(on)),
       },
       progress: {
-        value: progressChoice(appearance.progress),
+        value: appearance.progress,
         groups: PROGRESS_GROUPS,
-        onChange: (choice: ReturnType<typeof progressChoice>) =>
-          dispatch(
-            progressAppearanceChanged(
-              progressAppearanceFor(choice, appearance.progress),
-            ),
-          ),
+        onChange: (style: typeof appearance.progress) =>
+          dispatch(progressStyleChanged(style)),
       },
     },
     session: {
@@ -120,6 +116,10 @@ export function useTypingSettings() {
         },
       },
       modifiers,
+      /** Phones always have it: nothing to choose there. */
+      onScreenKeyboard: keyboard.phone
+        ? null
+        : { checked: keyboard.enabled, onChange: keyboard.onChange },
       restartKey: {
         value: restartKey,
         groups: RESTART_KEY_GROUPS,

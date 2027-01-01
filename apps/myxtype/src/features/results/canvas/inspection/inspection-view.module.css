@@ -74,6 +74,17 @@
   border-radius: 2px;
 }
 
+/* One mistake type selected in the sidebar: the rest steps back. */
+.text[data-highlight] :is(.correct, .marked:not(.lit)) {
+  color: color-mix(in srgb, var(--color-secondary) 75%, transparent);
+  text-decoration-color: transparent;
+}
+
+.lit {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--c) 20%, transparent);
+}
+
 /* Replay caret: an accent bar before the character. */
 .caret {
   position: relative;

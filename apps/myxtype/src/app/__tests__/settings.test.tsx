@@ -135,7 +135,7 @@ describe("settings overlay", () => {
     choose(dialog, "Caret motion", "Flow");
     choose(dialog, "Font size", "Small");
     choose(dialog, "Visible lines", "2 lines");
-    choose(dialog, "Progress", "Bar, filling");
+    choose(dialog, "Progress", "Top bar");
     choose(dialog, "Burst speed window", "5 s");
     choose(dialog, "Restart key", "Enter");
 
@@ -144,7 +144,7 @@ describe("settings overlay", () => {
       caretMotion: "flow",
       fontSize: "small",
       visibleLines: 2,
-      progress: { variant: "bar", direction: "grow" },
+      progress: "bar",
     });
     expect(prefs.results.speed.windows.burstWindowSec).toBe(5);
     expect(prefs.restartKey).toBe("Enter");

@@ -33,11 +33,15 @@ export function InspectionView({ results, states, words }: InspectionViewProps) 
           tabIndex={-1}
           {...view.passageProps}
         >
-          <div className={styles.text}>
+          <div
+            className={styles.text}
+            data-highlight={view.highlighted !== null || undefined}
+          >
             <PassageText
               words={view.words}
               caretIndex={view.caretIndex}
               focusIndex={view.focusIndex}
+              highlighted={view.highlighted}
             />
           </div>
         </div>

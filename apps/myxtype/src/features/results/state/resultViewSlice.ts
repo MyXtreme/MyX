@@ -2,7 +2,7 @@ import { createSlice, type PayloadAction } from "@reduxjs/toolkit";
 import type { MistakeType, RhythmType } from "@myx/typing-core";
 
 export type ResultView = "graph" | "inspect";
-export type HoverSource = "graph" | "minimap" | "keyboard";
+export type HoverSource = "graph" | "keyboard";
 export type SegmentHighlight =
   | { kind: "mistake"; type: MistakeType }
   | { kind: "rhythm"; type: RhythmType }
@@ -26,9 +26,9 @@ export interface CharRequest {
 
 export interface ResultViewState {
   view: ResultView;
-  /** The one source of truth for the graph cursor and the minimap range. */
+  /** The graph's time cursor. */
   hover: TimelineHover | null;
-  /** A selected stacked-bar segment: the minimap dims everything else. */
+  /** A selected breakdown segment: marked on the graph or in the passage. */
   highlight: SegmentHighlight;
   /** Minimap click → scroll the passage there. */
   inspectTarget: CharRequest | null;

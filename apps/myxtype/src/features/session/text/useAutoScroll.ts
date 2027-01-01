@@ -1,16 +1,18 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useRef, useState } from "react";
 
 /**
  * Keeps the caret's line at a fixed row: the text scrolls by whole lines as
- * the caret moves between them. Back at the start, the offset is 0.
+ * the caret moves between them, or as a resize rewraps them. Returned as a
+ * count of lines, so CSS keeps it right when the line height changes.
  * `caretIndex` is the text index the caret sits before; spans are registered
  * by text index (the end of the text has its own empty span). Extras can
  * wrap a word onto the next line, so their count is watched too.
  */
 export function useAutoScroll(caretIndex: number, caretExtras = 0) {
-  const [lineOffset, setLineOffset] = useState<number>(0);
+  const [caretLine, setCaretLine] = useState(0);
 
   const spanRefsMap = useRef<Map<number, HTMLSpanElement | null>>(new Map());
+  const measureRef = useRef<() => void>(() => {});
 
   const setSpanRef = (index: number) => (elem: HTMLSpanElement | null) => {
     if (elem) spanRefsMap.current.set(index, elem);
@@ -22,28 +24,32 @@ export function useAutoScroll(caretIndex: number, caretExtras = 0) {
     [],
   );
 
-  useEffect(() => {
-    if (caretIndex === 0) return;
+  useLayoutEffect(() => {
+    measureRef.current = () => {
+      const first = getSpan(0);
+      const current = getSpan(caretIndex);
+      if (!first || !current) return;
+      const lineHeight = parseFloat(getComputedStyle(current).lineHeight);
+      const line = Math.round(
+        (current.offsetTop - first.offsetTop) / lineHeight,
+      );
+      // Measured after layout: this effect syncs state with the DOM. React
+      // skips the render when the line did not change. NaN without a layout.
+      setCaretLine(Math.max(0, line || 0));
+    };
+    measureRef.current();
+  }, [caretIndex, caretExtras, getSpan]);
 
-    const firstCharSpan = spanRefsMap.current.get(0);
-    const currentCharSpan = spanRefsMap.current.get(caretIndex);
-    if (!currentCharSpan || !firstCharSpan) return;
-
-    const lineTopHeight: number = firstCharSpan.offsetTop;
-    const lineHeight: number = parseInt(
-      window.getComputedStyle(currentCharSpan).lineHeight,
-      10,
-    );
-    const currentLineIndex = Math.round(
-      (currentCharSpan.offsetTop - lineTopHeight) / lineHeight,
-    );
-    // Measured after layout: this effect syncs state with the DOM. React
-    // skips the render when the line (and so the offset) did not change.
-    setLineOffset(Math.max(0, currentLineIndex * lineHeight));
-  }, [caretIndex, caretExtras]);
+  useLayoutEffect(() => {
+    const content = getSpan(0)?.parentElement;
+    if (!content || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => measureRef.current());
+    observer.observe(content);
+    return () => observer.disconnect();
+  }, [getSpan]);
 
   return {
-    scrollOffset: caretIndex === 0 ? 0 : lineOffset,
+    scrolledLines: caretIndex === 0 ? 0 : caretLine,
     setSpanRef,
     getSpan,
   };

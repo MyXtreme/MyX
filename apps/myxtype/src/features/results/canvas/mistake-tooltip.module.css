@@ -6,9 +6,8 @@
   padding: 8px 10px;
   border: 1px solid var(--rc-control-border);
   border-radius: var(--rc-radius);
-  background: var(--color-bg);
-  box-shadow: 0 6px 18px
-    color-mix(in srgb, var(--color-primary) 14%, transparent);
+  background: var(--color-raised);
+  box-shadow: var(--rc-shadow-menu);
   color: var(--color-primary);
   font-size: 11px;
   line-height: 1.35;

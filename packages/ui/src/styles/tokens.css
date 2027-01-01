@@ -49,6 +49,12 @@
     var(--color-primary) 28%,
     transparent
   );
+  /* A quiet panel on the page or on a raised surface. */
+  --rc-surface: color-mix(in srgb, var(--color-primary) 4%, transparent);
+  /* Behind a dialog: always darker than the page, whatever the theme. */
+  --rc-backdrop: rgb(20 16 18 / 0.42);
+  --rc-shadow-menu: 0 8px 24px rgb(20 16 18 / 0.16);
+  --rc-shadow-dialog: 0 24px 64px rgb(20 16 18 / 0.28);
   --rc-radius: 6px;
   --rc-ease: cubic-bezier(0.2, 0.7, 0.2, 1);
 }

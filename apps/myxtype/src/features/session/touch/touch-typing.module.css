@@ -3,7 +3,6 @@
   align-items: center;
   gap: var(--space-sm);
   width: fit-content;
-  margin: auto;
   padding: var(--space-xs) var(--space-sm);
   border: 1px solid var(--rc-control-border);
   border-radius: var(--corner-md);
@@ -26,5 +25,11 @@
   display: block;
   font-size: 0.7rem;
   font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.suggestion {
+  font-size: 0.8rem;
+  text-align: center;
   color: var(--color-secondary);
 }

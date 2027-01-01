@@ -1,41 +1,26 @@
-import type { RhythmSegment, TimelineIndex } from "@myx/typing-core";
 import { PASSAGE_ID, type PassageWord } from "../passageModel";
 import { GUTTER, usePassageMinimap } from "./usePassageMinimap";
 import styles from "./passage-minimap.module.css";
 
-interface PassageMinimapProps {
-  words: readonly PassageWord[];
-  timeline: TimelineIndex;
-  rhythm: readonly RhythmSegment[];
-}
-
 /**
- * An abstract, editor-style map of the passage: one strip per word, colored
- * where mistakes landed. In Graph mode it is bound to the graph's time
- * cursor both ways; in Inspection mode it is the passage's scrollbar.
+ * An abstract, editor-style map of the passage and its scrollbar: one strip
+ * per word, colored where mistakes landed, a lens over the rows on screen.
  */
-export function PassageMinimap({ words, timeline, rhythm }: PassageMinimapProps) {
-  const { ref, ...map } = usePassageMinimap({ words, timeline, rhythm });
-  const { inspect } = map;
+export function PassageMinimap({ words }: { words: readonly PassageWord[] }) {
+  const { ref, ...map } = usePassageMinimap(words);
 
   return (
     <div
       ref={ref}
       className={styles.minimap}
-      data-mode={map.view}
-      data-lit={map.lit}
       tabIndex={0}
-      role={inspect ? "scrollbar" : "group"}
-      aria-label={
-        inspect
-          ? "Passage minimap. Up and down arrows scroll the passage."
-          : "Passage minimap. Up and down arrows step through time."
-      }
-      aria-controls={inspect ? PASSAGE_ID : undefined}
-      aria-orientation={inspect ? "vertical" : undefined}
-      aria-valuenow={inspect ? map.scrollPosition : undefined}
-      aria-valuemin={inspect ? 0 : undefined}
-      aria-valuemax={inspect ? map.scrollMax : undefined}
+      role="scrollbar"
+      aria-label="Passage map. Up and down arrows scroll the passage."
+      aria-controls={PASSAGE_ID}
+      aria-orientation="vertical"
+      aria-valuenow={map.scrollPosition}
+      aria-valuemin={0}
+      aria-valuemax={map.scrollMax}
       {...map.handlers}
     >
       {map.ready && (

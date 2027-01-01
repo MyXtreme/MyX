@@ -4,6 +4,13 @@
   pointer-events: none;
 }
 
+/* Where the run had the rhythm selected in the sidebar. */
+.band {
+  position: absolute;
+  border-top: 2px solid var(--c);
+  background: color-mix(in srgb, var(--c) 16%, transparent);
+}
+
 .cursor {
   position: absolute;
   width: 0;

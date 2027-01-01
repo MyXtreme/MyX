@@ -27,6 +27,12 @@ beforeEach(() => {
     unobserve() {}
     disconnect() {}
   } as unknown as typeof ResizeObserver;
+  HTMLDialogElement.prototype.showModal ??= function (this: HTMLDialogElement) {
+    this.setAttribute("open", "");
+  };
+  HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
+    this.removeAttribute("open");
+  };
 });
 
 afterEach(() => {
@@ -55,10 +61,12 @@ describe("before a test", () => {
       </Provider>,
     );
 
-  it("offers no activity picker while only one activity is built", () => {
+  it("names the activity, and offers no other while only one is built", () => {
     renderApp();
     expect(screen.getByRole("button", { name: "Words" })).toBeTruthy();
-    for (const name of [/Activity/, "Practice", "Race", "Explore"]) {
+    const activity = screen.getByRole("button", { name: "Activity: Measure" });
+    expect(activity.getAttribute("aria-expanded")).toBeNull();
+    for (const name of ["Measure", "Practice", "Race", "Explore"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });
@@ -66,7 +74,7 @@ describe("before a test", () => {
 
 describe("on a phone", { timeout: FLOW_TIMEOUT_MS }, () => {
   const isPhone = (query: string) =>
-    query === "(pointer: coarse)" || query.includes("max-width");
+    query === "(any-pointer: coarse)" || query.includes("max-width");
   let media: { mockRestore: () => void };
 
   beforeEach(() => {
@@ -131,6 +139,67 @@ describe("on a phone", { timeout: FLOW_TIMEOUT_MS }, () => {
     fireEvent.click(screen.getByRole("button", { name: /restart/ }));
     expect(store.getState().session.status).toBe("idle");
     expect(document.activeElement).toBe(screen.getByLabelText("Type the test here"));
+  });
+});
+
+describe("on a tablet", { timeout: FLOW_TIMEOUT_MS }, () => {
+  let media: { mockRestore: () => void };
+
+  beforeEach(() => {
+    media = vi.spyOn(window, "matchMedia").mockImplementation(
+      (query) =>
+        ({
+          // Its trackpad is the main pointer; its touch still counts.
+          matches: query === "(any-pointer: coarse)",
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+  });
+  afterEach(() => {
+    cleanup();
+    media.mockRestore();
+  });
+
+  it("only mentions the on-screen keyboard until it is turned on here", () => {
+    const storage = memoryPreferences();
+    const store = makeStore(storage);
+    render(
+      <Provider store={store}>
+        <App />
+      </Provider>,
+    );
+    const button = () => screen.queryByRole("button", { name: /Tap to type/ });
+    expect(screen.getByText(/on-screen one in settings/)).toBeTruthy();
+    expect(button()).toBeNull();
+    expect(screen.queryByLabelText("Type the test here")).toBeNull();
+
+    fireEvent.click(screen.getByRole("button", { name: "Settings" }));
+    fireEvent.click(screen.getByRole("switch", { name: "On-screen keyboard" }));
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    expect(screen.queryByText(/on-screen one in settings/)).toBeNull();
+    expect(button()).toBeTruthy();
+    // Kept on the device, apart from what the account gets.
+    expect(storage.data["myxtype.device"]).toEqual({ onScreenKeyboard: true });
+    expect(storage.data["myxtype.typingPrefs"]).toBeUndefined();
+
+    // A run on a real keyboard: nothing left to press by accident.
+    const text = store.getState().session.session.body.text ?? "";
+    press(text[0]);
+    expect(store.getState().session.status).toBe("running");
+    expect(button()).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /restart/ }));
+
+    // Opened by choice: it can be opened again in the middle of a run.
+    fireEvent.click(button()!);
+    const field = screen.getByLabelText("Type the test here");
+    expect(document.activeElement).toBe(field);
+    press("a");
+    expect(button()).toBeNull();
+    act(() => field.blur());
+    expect(store.getState().session.status).toBe("running");
+    expect(button()).toBeTruthy();
   });
 });
 
