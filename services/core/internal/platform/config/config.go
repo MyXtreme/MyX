@@ -8,10 +8,14 @@ import (
 	"strings"
 )
 
-// Config is everything cmd/api needs to start.
+// Config is everything cmd/api and cmd/worker need to start.
 type Config struct {
 	Port        string
 	DatabaseURL string
+	RedisURL    string
+	// RunWorker makes cmd/api run the background jobs too, so a small
+	// deployment needs no second process. cmd/worker ignores it.
+	RunWorker bool
 	// AppURL is where the client lives; links in emails point to it.
 	AppURL string
 	// TrustProxy reads the client's address from X-Forwarded-For. Only safe
@@ -55,11 +59,17 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg := Config{
 		Port:        getenv("PORT"),
 		DatabaseURL: get("DATABASE_URL", "postgres://myxtreme:1234@localhost:5432/myx"),
+		RedisURL:    get("REDIS_URL", "redis://localhost:6379"),
+		RunWorker:   getenv("RUN_WORKER") != "false",
 		AppURL:      strings.TrimRight(get("APP_URL", "http://localhost:5173"), "/"),
 		TrustProxy:  getenv("TRUST_PROXY") == "true",
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"
+	}
+	// On by default: without any worker, emails would silently stay unsent.
+	if value := getenv("RUN_WORKER"); value != "" && value != "true" && value != "false" {
+		problems = append(problems, fmt.Errorf("RUN_WORKER: %q is neither true nor false", value))
 	}
 	if u, err := url.Parse(cfg.AppURL); err != nil || u.Host == "" {
 		problems = append(problems, fmt.Errorf("APP_URL: %q is not an absolute URL", cfg.AppURL))

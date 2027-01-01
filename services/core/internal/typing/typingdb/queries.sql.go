@@ -11,6 +11,55 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createTicket = `-- name: CreateTicket :one
+INSERT INTO typing.run_tickets (
+    user_id, complete_on, amount, punctuation, numbers, uppercase, text, expires_at
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7,
+    now() + $8::integer * interval '1 second'
+)
+RETURNING id
+`
+
+type CreateTicketParams struct {
+	UserID       pgtype.UUID
+	CompleteOn   string
+	Amount       int32
+	Punctuation  bool
+	Numbers      bool
+	Uppercase    bool
+	Text         string
+	ValidSeconds int32
+}
+
+func (q *Queries) CreateTicket(ctx context.Context, arg CreateTicketParams) (pgtype.UUID, error) {
+	row := q.db.QueryRow(ctx, createTicket,
+		arg.UserID,
+		arg.CompleteOn,
+		arg.Amount,
+		arg.Punctuation,
+		arg.Numbers,
+		arg.Uppercase,
+		arg.Text,
+		arg.ValidSeconds,
+	)
+	var id pgtype.UUID
+	err := row.Scan(&id)
+	return id, err
+}
+
+const deleteExpiredTickets = `-- name: DeleteExpiredTickets :execrows
+DELETE FROM typing.run_tickets WHERE expires_at <= now()
+`
+
+func (q *Queries) DeleteExpiredTickets(ctx context.Context) (int64, error) {
+	result, err := q.db.Exec(ctx, deleteExpiredTickets)
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
+}
+
 const getRecord = `-- name: GetRecord :one
 SELECT raw.record
 FROM typing.session_raw raw
@@ -193,6 +242,21 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]L
 	return items, nil
 }
 
+const lockDailyProgress = `-- name: LockDailyProgress :exec
+SELECT pg_advisory_xact_lock(hashtextextended('daily_progress:' || $1::uuid::text || ':' || $2::date::text, 0))
+`
+
+type LockDailyProgressParams struct {
+	UserID pgtype.UUID
+	Day    pgtype.Date
+}
+
+// One recount of a user's day at a time, or an older count could land last.
+func (q *Queries) LockDailyProgress(ctx context.Context, arg LockDailyProgressParams) error {
+	_, err := q.db.Exec(ctx, lockDailyProgress, arg.UserID, arg.Day)
+	return err
+}
+
 const raisePersonalBest = `-- name: RaisePersonalBest :exec
 INSERT INTO typing.personal_bests AS best (
     user_id, activity, complete_on, amount, punctuation, numbers, uppercase, wpm, session_id
@@ -230,4 +294,74 @@ func (q *Queries) RaisePersonalBest(ctx context.Context, arg RaisePersonalBestPa
 		arg.SessionID,
 	)
 	return err
+}
+
+const recountDailyProgress = `-- name: RecountDailyProgress :exec
+INSERT INTO typing.daily_progress (user_id, day, runs, typed_ms, wpm, best_wpm, accuracy)
+SELECT $1::uuid, $2::date, count(*),
+    sum((metrics -> 'details' ->> 'durationMs')::bigint),
+    avg((metrics -> 'summary' ->> 'wpm')::double precision),
+    max((metrics -> 'summary' ->> 'wpm')::double precision),
+    avg((metrics -> 'summary' ->> 'accuracy')::double precision)
+FROM typing.sessions s
+WHERE s.user_id = $1::uuid AND s.verdict = 'accepted'
+    AND s.finished_at >= $2::date::timestamp AT TIME ZONE 'UTC'
+    AND s.finished_at < ($2::date + 1)::timestamp AT TIME ZONE 'UTC'
+HAVING count(*) > 0
+ON CONFLICT (user_id, day) DO UPDATE
+SET runs = excluded.runs, typed_ms = excluded.typed_ms, wpm = excluded.wpm,
+    best_wpm = excluded.best_wpm, accuracy = excluded.accuracy
+`
+
+type RecountDailyProgressParams struct {
+	UserID pgtype.UUID
+	Day    pgtype.Date
+}
+
+// Counts the whole day again, so running it twice changes nothing.
+func (q *Queries) RecountDailyProgress(ctx context.Context, arg RecountDailyProgressParams) error {
+	_, err := q.db.Exec(ctx, recountDailyProgress, arg.UserID, arg.Day)
+	return err
+}
+
+const redeemTicket = `-- name: RedeemTicket :one
+DELETE FROM typing.run_tickets
+WHERE id = $1 AND user_id = $2
+RETURNING complete_on, amount, punctuation, numbers, uppercase, text,
+    (expires_at <= now())::boolean AS expired,
+    (extract(epoch FROM now() - issued_at) * 1000)::bigint AS age_ms
+`
+
+type RedeemTicketParams struct {
+	ID     pgtype.UUID
+	UserID pgtype.UUID
+}
+
+type RedeemTicketRow struct {
+	CompleteOn  string
+	Amount      int32
+	Punctuation bool
+	Numbers     bool
+	Uppercase   bool
+	Text        string
+	Expired     bool
+	AgeMs       int64
+}
+
+// Deletes the ticket as it reads it, so it counts once even when two uploads
+// race. Ages are by the database's clock, which also issued it.
+func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (RedeemTicketRow, error) {
+	row := q.db.QueryRow(ctx, redeemTicket, arg.ID, arg.UserID)
+	var i RedeemTicketRow
+	err := row.Scan(
+		&i.CompleteOn,
+		&i.Amount,
+		&i.Punctuation,
+		&i.Numbers,
+		&i.Uppercase,
+		&i.Text,
+		&i.Expired,
+		&i.AgeMs,
+	)
+	return i, err
 }

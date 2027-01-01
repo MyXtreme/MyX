@@ -14,7 +14,7 @@ func TestLoadDevelopmentDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Port != "8080" || cfg.SMTP != nil || cfg.SecureCookies() || cfg.TrustProxy {
+	if cfg.Port != "8080" || cfg.SMTP != nil || cfg.SecureCookies() || cfg.TrustProxy || !cfg.RunWorker {
 		t.Errorf("unexpected defaults: %+v", cfg)
 	}
 }
@@ -24,7 +24,7 @@ func TestLoadProductionRefusesMissingSettings(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error")
 	}
-	for _, want := range []string{"DATABASE_URL", "SMTP_ADDR", "MAIL_FROM", "APP_URL must be https"} {
+	for _, want := range []string{"DATABASE_URL", "REDIS_URL", "SMTP_ADDR", "MAIL_FROM", "APP_URL must be https"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %q: %v", want, err)
 		}
@@ -34,12 +34,13 @@ func TestLoadProductionRefusesMissingSettings(t *testing.T) {
 func TestLoadProduction(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
 		"APP_ENV": "production", "APP_URL": "https://myx.example/", "DATABASE_URL": "postgres://db",
+		"REDIS_URL": "redis://cache", "RUN_WORKER": "false",
 		"SMTP_ADDR": "smtp.example:587", "SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "MAIL_FROM": "a@myx.example",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.SecureCookies() || cfg.AppURL != "https://myx.example" || cfg.SMTP == nil {
+	if !cfg.SecureCookies() || cfg.AppURL != "https://myx.example" || cfg.SMTP == nil || cfg.RunWorker {
 		t.Errorf("unexpected config: %+v", cfg)
 	}
 }
@@ -47,5 +48,11 @@ func TestLoadProduction(t *testing.T) {
 func TestLoadRejectsUnknownEnvironment(t *testing.T) {
 	if _, err := Load(env(map[string]string{"APP_ENV": "prod"})); err == nil {
 		t.Error("a mistyped APP_ENV must not fall back to development")
+	}
+}
+
+func TestLoadRejectsAMistypedRunWorker(t *testing.T) {
+	if _, err := Load(env(map[string]string{"RUN_WORKER": "no"})); err == nil {
+		t.Error("want an error")
 	}
 }

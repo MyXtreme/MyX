@@ -11,13 +11,14 @@ import (
 
 // Run is a run to record. The zero value of a field picks a default.
 type Run struct {
-	ID       string // 0195f000-0000-7000-8000-000000000001
-	Text     string // Words(25)
-	Typed    string // Text; "\b" is a backspace
-	GapMs    int64  // the mean time between keys: 150
-	Even     bool   // every gap the same, as a script types
-	Duration int    // seconds, for a timed run; otherwise the text ends it
-	EndedAt  int64  // Unix ms: 2026-12-28T12:00:00Z
+	ID       string         // 0195f000-0000-7000-8000-000000000001
+	Text     string         // Words(25)
+	Typed    string         // Text; "\b" is a backspace
+	GapMs    int64          // the mean time between keys: 150
+	Even     bool           // every gap the same, as a script types
+	Duration int            // seconds, for a timed run; otherwise the text ends it
+	EndedAt  int64          // Unix ms: 2026-12-28T12:00:00Z
+	Activity model.Activity // model.Measure
 }
 
 // Words is a passage of n words.
@@ -38,6 +39,9 @@ func Record(run Run) model.TypingSession {
 	}
 	if run.GapMs == 0 {
 		run.GapMs = 150
+	}
+	if run.Activity == "" {
+		run.Activity = model.Measure
 	}
 	if run.EndedAt == 0 {
 		run.EndedAt = 1_798_459_200_000
@@ -97,7 +101,7 @@ func Record(run Run) model.TypingSession {
 	}
 	return model.TypingSession{
 		Header: model.TypingSessionHeader{
-			RecordVersion: model.RecordVersion, Activity: model.Measure, ID: &run.ID,
+			RecordVersion: model.RecordVersion, Activity: run.Activity, ID: &run.ID,
 			StartTimestamp: &start, EndTimestamp: &run.EndedAt, Configuration: config, Reason: reason,
 		},
 		Body: model.TypingSessionBody{

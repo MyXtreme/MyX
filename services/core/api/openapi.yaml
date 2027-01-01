@@ -274,6 +274,11 @@ paths:
               properties:
                 session:
                   $ref: "#/components/schemas/TypingSession"
+                ticket:
+                  type: string
+                  description: >-
+                    the id of the ticket a ranked run was typed with; without a
+                    valid one a compete run is stored as flagged
       responses:
         "201":
           description: stored, with the numbers the server computed from the key log
@@ -334,6 +339,79 @@ paths:
                     $ref: "#/components/schemas/TypingRun"
                   session:
                     $ref: "#/components/schemas/TypingSession"
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/typing/tickets:
+    post:
+      operationId: createTicket
+      summary: a passage for one ranked (compete) run
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [completeOn, amount, difficulty]
+              properties:
+                completeOn:
+                  $ref: "#/components/schemas/CompletionType"
+                amount:
+                  type: integer
+                  description: seconds for timeEnd, words for textEnd
+                difficulty:
+                  $ref: "#/components/schemas/Difficulty"
+      responses:
+        "201":
+          description: issued; it counts for one upload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RunTicket"
+        default:
+          $ref: "#/components/responses/Error"
+  /v1/typing/leaderboard:
+    get:
+      operationId: getLeaderboard
+      summary: the fastest ranked runs of one mode, one per user
+      parameters:
+        - name: period
+          in: query
+          required: true
+          description: the current day or week in UTC (from Monday), or all time
+          schema:
+            $ref: "#/components/schemas/LeaderboardPeriod"
+        - name: completeOn
+          in: query
+          required: true
+          schema:
+            $ref: "#/components/schemas/CompletionType"
+        - name: amount
+          in: query
+          required: true
+          schema:
+            type: integer
+        - name: punctuation
+          in: query
+          schema:
+            type: boolean
+        - name: numbers
+          in: query
+          schema:
+            type: boolean
+        - name: uppercase
+          in: query
+          schema:
+            type: boolean
+      responses:
+        "200":
+          description: a run shows up a moment after it was stored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Leaderboard"
         default:
           $ref: "#/components/responses/Error"
 security:
@@ -412,7 +490,7 @@ components:
           $ref: "#/components/schemas/TypingMode"
         verdict:
           type: string
-          description: flagged runs are kept but never count as a best
+          description: flagged runs are kept but never count as a best or for a leaderboard
           enum: [accepted, flagged]
         personalBest:
           type: boolean
@@ -428,21 +506,69 @@ components:
           type: string
           enum: [measure, practice, compete, explore]
         completeOn:
-          type: string
-          enum: [timeEnd, textEnd]
+          $ref: "#/components/schemas/CompletionType"
         amount:
           type: integer
           description: seconds for timeEnd, words for textEnd
         difficulty:
-          type: object
-          required: [punctuation, numbers, uppercase]
-          properties:
-            punctuation:
-              type: boolean
-            numbers:
-              type: boolean
-            uppercase:
-              type: boolean
+          $ref: "#/components/schemas/Difficulty"
+    CompletionType:
+      type: string
+      enum: [timeEnd, textEnd]
+    Difficulty:
+      type: object
+      required: [punctuation, numbers, uppercase]
+      properties:
+        punctuation:
+          type: boolean
+        numbers:
+          type: boolean
+        uppercase:
+          type: boolean
+    RunTicket:
+      type: object
+      required: [id, text, startWithinSeconds]
+      properties:
+        id:
+          type: string
+          format: uuid
+        text:
+          type: string
+          description: the passage; a timed run uses as much of it as it needs
+        startWithinSeconds:
+          type: integer
+          description: a run started later than this may come back too late to rank
+    LeaderboardPeriod:
+      type: string
+      enum: [day, week, all]
+    Leaderboard:
+      type: object
+      required: [entries, you, players]
+      properties:
+        entries:
+          type: array
+          description: the best, in order
+          items:
+            $ref: "#/components/schemas/LeaderboardEntry"
+        you:
+          oneOf:
+            - $ref: "#/components/schemas/LeaderboardEntry"
+            - type: "null"
+          description: the user's own entry, also when it is below the others
+        players:
+          type: integer
+    LeaderboardEntry:
+      type: object
+      required: [rank, name, wpm, accuracy]
+      properties:
+        rank:
+          type: integer
+        name:
+          type: string
+        wpm:
+          type: number
+        accuracy:
+          type: number
     SessionMetrics:
       type: object
       required: [schemaVersion, summary, details]

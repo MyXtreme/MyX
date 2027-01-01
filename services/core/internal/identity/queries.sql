@@ -50,3 +50,9 @@ DELETE FROM identity.email_tokens WHERE user_id = $1 AND purpose = $2;
 DELETE FROM identity.email_tokens
 WHERE token_hash = $1 AND purpose = $2 AND expires_at > now()
 RETURNING user_id;
+
+-- name: GetUser :one
+SELECT id, email, name, email_verified_at FROM identity.users WHERE id = $1;
+
+-- name: GetNames :many
+SELECT id, name FROM identity.users WHERE id = ANY(@ids::uuid[]);

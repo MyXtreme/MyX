@@ -11,7 +11,6 @@ import (
 	"log/slog"
 	"net/mail"
 	"strings"
-	"sync"
 	"time"
 	"unicode"
 	"unicode/utf8"
@@ -22,6 +21,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MyXtreme/MyX/services/core/internal/identity/identitydb"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/jobs"
 	mailer "github.com/MyXtreme/MyX/services/core/internal/platform/mail"
 )
 
@@ -29,7 +29,6 @@ const (
 	sessionTTL     = 30 * 24 * time.Hour
 	verifyEmailTTL = 24 * time.Hour
 	resetTTL       = time.Hour
-	backgroundTTL  = 30 * time.Second
 
 	purposeVerify = "verify-email"
 	purposeReset  = "reset-password"
@@ -66,21 +65,17 @@ type User struct {
 type Service struct {
 	pool   *pgxpool.Pool
 	db     *identitydb.Queries
+	queue  jobs.Queue
 	hasher *hasher
 	mail   mailer.Sender
 	appURL string
-
-	background sync.WaitGroup
 }
 
-// NewService builds the service; links in its emails point to appURL.
-func NewService(pool *pgxpool.Pool, sender mailer.Sender, appURL string) *Service {
-	return &Service{pool: pool, db: identitydb.New(pool), hasher: newHasher(), mail: sender, appURL: appURL}
+// NewService builds the service. Its emails are jobs on the queue; the links in
+// them point to appURL.
+func NewService(pool *pgxpool.Pool, queue jobs.Queue, sender mailer.Sender, appURL string) *Service {
+	return &Service{pool: pool, db: identitydb.New(pool), queue: queue, hasher: newHasher(), mail: sender, appURL: appURL}
 }
-
-// Wait blocks until the emails being sent are done. Call it at shutdown,
-// after the last request.
-func (s *Service) Wait() { s.background.Wait() }
 
 // SignUp creates an account and signs it in. It returns the session token.
 func (s *Service) SignUp(ctx context.Context, email, name, password string) (User, string, error) {
@@ -94,7 +89,7 @@ func (s *Service) SignUp(ctx context.Context, email, name, password string) (Use
 	}
 
 	var user User
-	var session, verify string
+	var session string
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		db := s.db.WithTx(tx)
 		row, err := db.CreateUser(ctx, identitydb.CreateUserParams{Email: email, Name: name, PasswordHash: hash})
@@ -108,15 +103,12 @@ func (s *Service) SignUp(ctx context.Context, email, name, password string) (Use
 		if session, err = createSession(ctx, db, user.ID); err != nil {
 			return err
 		}
-		verify, err = createEmailToken(ctx, db, user.ID, purposeVerify, verifyEmailTTL)
+		_, err = s.queue.InsertTx(ctx, tx, verificationEmail{UserID: user.ID}, nil)
 		return err
 	})
 	if err != nil {
 		return User{}, "", err
 	}
-	s.inBackground("verification email", func(ctx context.Context) error {
-		return s.mail.Send(ctx, s.verifyMessage(user.Email, verify))
-	})
 	return user, session, nil
 }
 
@@ -189,14 +181,8 @@ func (s *Service) SendVerification(ctx context.Context, user User) error {
 	if user.EmailVerified {
 		return nil
 	}
-	token, err := s.replaceEmailToken(ctx, user.ID, purposeVerify, verifyEmailTTL)
-	if err != nil {
-		return err
-	}
-	s.inBackground("verification email", func(ctx context.Context) error {
-		return s.mail.Send(ctx, s.verifyMessage(user.Email, token))
-	})
-	return nil
+	_, err := s.queue.Insert(ctx, verificationEmail{UserID: user.ID}, nil)
+	return err
 }
 
 // VerifyEmail redeems a verification link.
@@ -211,29 +197,11 @@ func (s *Service) VerifyEmail(ctx context.Context, token string) error {
 	})
 }
 
-// RequestPasswordReset emails a reset link if the account exists. All of it
-// runs in the background, so neither the answer nor its timing tells whether
-// it does.
-func (s *Service) RequestPasswordReset(email string) {
-	s.inBackground("password reset email", func(ctx context.Context) error {
-		user, err := s.db.GetUserByEmail(ctx, email)
-		if errors.Is(err, pgx.ErrNoRows) {
-			return nil
-		}
-		if err != nil {
-			return err
-		}
-		token, err := s.replaceEmailToken(ctx, user.ID, purposeReset, resetTTL)
-		if err != nil {
-			return err
-		}
-		return s.mail.Send(ctx, mailer.Message{
-			To:      user.Email,
-			Subject: "Reset your MyX password",
-			Body: "Open this link to choose a new password. It works once, for one hour:\n\n" +
-				s.link(purposeReset, token) + "\n\nIf you did not ask for it, ignore this email.",
-		})
-	})
+// RequestPasswordReset emails a reset link if the account exists. Only the job
+// looks it up, so neither the answer nor its timing tells whether it does.
+func (s *Service) RequestPasswordReset(ctx context.Context, email string) error {
+	_, err := s.queue.Insert(ctx, resetEmail{Email: email}, nil)
+	return err
 }
 
 // ResetPassword redeems a reset link: it sets the password and ends every
@@ -263,31 +231,17 @@ func (s *Service) ResetPassword(ctx context.Context, token, password string) err
 	})
 }
 
-// inBackground runs work that outlives the request. Phase 5 moves it to the
-// outbox, which also retries; until then a failure is only logged.
-func (s *Service) inBackground(what string, work func(context.Context) error) {
-	s.background.Go(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), backgroundTTL)
-		defer cancel()
-		if err := work(ctx); err != nil {
-			slog.Error(what, "err", err)
-		}
-	})
-}
-
-func (s *Service) verifyMessage(to, token string) mailer.Message {
-	return mailer.Message{
-		To:      to,
-		Subject: "Confirm your MyX email",
-		Body: "Open this link to confirm your email. It works once, for 24 hours:\n\n" +
-			s.link(purposeVerify, token) + "\n\nIf you did not create a MyX account, ignore this email.",
+// Names returns the names of the users that exist, by id.
+func (s *Service) Names(ctx context.Context, ids []pgtype.UUID) (map[pgtype.UUID]string, error) {
+	rows, err := s.db.GetNames(ctx, ids)
+	if err != nil {
+		return nil, err
 	}
-}
-
-// link puts the token in the URL fragment, which browsers send to no server,
-// so it stays out of access logs and Referer headers.
-func (s *Service) link(purpose, token string) string {
-	return s.appURL + "/#" + purpose + "=" + token
+	names := make(map[pgtype.UUID]string, len(rows))
+	for _, row := range rows {
+		names[row.ID] = row.Name
+	}
+	return names, nil
 }
 
 func (s *Service) replaceEmailToken(ctx context.Context, userID pgtype.UUID, purpose string, ttl time.Duration) (token string, err error) {

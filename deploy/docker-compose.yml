@@ -10,5 +10,12 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql
 
+  # No volume: everything in it can be rebuilt from Postgres.
+  redis:
+    image: redis:8
+    command: redis-server --save "" --appendonly no
+    ports:
+      - "6379:6379"
+
 volumes:
   pgdata:

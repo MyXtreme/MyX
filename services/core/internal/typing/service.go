@@ -1,5 +1,6 @@
 // Package typing keeps the runs users typed: it checks each upload, stores it
-// with the numbers computed here, and serves the history.
+// with the numbers computed here, and serves the history. Ranked runs get their
+// passage from here and go on to the leaderboard.
 package typing
 
 import (
@@ -17,6 +18,8 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
+	"github.com/MyXtreme/MyX/services/core/internal/leaderboard"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/jobs"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
@@ -37,7 +40,7 @@ type Verdict string
 
 const (
 	Accepted Verdict = "accepted"
-	Flagged  Verdict = "flagged" // kept, but never a best
+	Flagged  Verdict = "flagged" // kept, but never a best or ranked
 )
 
 // Run is a stored run without its key log, as the API sends it.
@@ -52,20 +55,23 @@ type Run struct {
 
 // Service stores and reads runs. HTTP lives in Handler.
 type Service struct {
-	pool *pgxpool.Pool
-	db   *typingdb.Queries
+	pool   *pgxpool.Pool
+	db     *typingdb.Queries
+	queue  jobs.Queue
+	boards *leaderboard.Service
 }
 
 // NewService builds the service.
-func NewService(pool *pgxpool.Pool) *Service {
-	return &Service{pool: pool, db: typingdb.New(pool)}
+func NewService(pool *pgxpool.Pool, queue jobs.Queue, boards *leaderboard.Service) *Service {
+	return &Service{pool: pool, db: typingdb.New(pool), queue: queue, boards: boards}
 }
 
 // Submit checks a run and stores it. Submitting a stored run again returns it
-// unchanged, so a client that missed the answer can simply retry.
+// unchanged, so a client that missed the answer can simply retry. ticketID is
+// the ranked run's ticket, "" without one.
 //
 // Besides this package's errors it returns those of ingest.Check.
-func (s *Service) Submit(ctx context.Context, userID pgtype.UUID, session model.TypingSession) (Run, error) {
+func (s *Service) Submit(ctx context.Context, userID pgtype.UUID, session model.TypingSession, ticketID string) (Run, error) {
 	checked, err := ingest.Check(session)
 	if err != nil {
 		return Run{}, err
@@ -74,7 +80,7 @@ func (s *Service) Submit(ctx context.Context, userID pgtype.UUID, session model.
 	if err := id.Scan(checked.ID); err != nil {
 		return Run{}, ErrInvalidID
 	}
-	if err := s.store(ctx, userID, id, checked); err != nil {
+	if err := s.store(ctx, userID, id, checked, ticketID); err != nil {
 		return Run{}, err
 	}
 	run, err := s.Run(ctx, userID, id)
@@ -84,7 +90,9 @@ func (s *Service) Submit(ctx context.Context, userID pgtype.UUID, session model.
 	return run, err
 }
 
-func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.Checked) error {
+// store keeps the run and everything that follows from it in one transaction:
+// its ticket is used up, and the jobs are queued, exactly when it is stored.
+func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.Checked, ticketID string) error {
 	record, err := pack(run.TypingSession)
 	if err != nil {
 		return err
@@ -93,19 +101,28 @@ func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.
 	if err != nil {
 		return err
 	}
-	verdict := Accepted
-	flags := make([]string, len(run.Flags))
-	for i, flag := range run.Flags {
-		verdict, flags[i] = Flagged, string(flag)
-	}
 	mode := run.Mode
 
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		db := s.db.WithTx(tx)
+		if mode.Activity == model.Compete {
+			ticket, err := redeem(ctx, db, userID, ticketID)
+			if err != nil {
+				return err
+			}
+			run.CheckTicket(ticket)
+		}
+		verdict := Accepted
+		flags := make([]string, len(run.Flags))
+		for i, flag := range run.Flags {
+			verdict, flags[i] = Flagged, string(flag)
+		}
+		finished := finishedAt(run.EndTimestamp)
+
 		inserted, err := db.InsertSession(ctx, typingdb.InsertSessionParams{
 			ID:          id,
 			UserID:      userID,
-			FinishedAt:  finishedAt(run.EndTimestamp),
+			FinishedAt:  finished,
 			Activity:    string(mode.Activity),
 			CompleteOn:  string(mode.CompleteOn),
 			Amount:      int32(mode.Amount),
@@ -122,10 +139,18 @@ func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.
 		if err := db.InsertRecord(ctx, typingdb.InsertRecordParams{SessionID: id, Record: record}); err != nil {
 			return err
 		}
-		if verdict != Accepted || !run.Completed() {
+		if verdict != Accepted {
 			return nil
 		}
-		return db.RaisePersonalBest(ctx, typingdb.RaisePersonalBestParams{
+		day := finished.Time.UTC().Format(time.DateOnly)
+		if _, err := s.queue.InsertTx(ctx, tx, recountDay{UserID: userID, Day: day}, nil); err != nil {
+			return err
+		}
+		if !run.Completed() {
+			return nil
+		}
+		// Not a job: the answer says whether the run is a best.
+		if err := db.RaisePersonalBest(ctx, typingdb.RaisePersonalBestParams{
 			UserID:      userID,
 			Activity:    string(mode.Activity),
 			CompleteOn:  string(mode.CompleteOn),
@@ -135,6 +160,19 @@ func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.
 			Uppercase:   mode.Difficulty.Uppercase,
 			Wpm:         run.Metrics.Summary.WPM,
 			SessionID:   id,
+		}); err != nil {
+			return err
+		}
+		if !run.Ranks() {
+			return nil
+		}
+		return s.boards.Submit(ctx, tx, leaderboard.Run{
+			Board:    boardOf(mode),
+			UserID:   userID,
+			RunID:    id,
+			WPM:      run.Metrics.Summary.WPM,
+			Accuracy: run.Metrics.Summary.Accuracy,
+			At:       time.Now(),
 		})
 	})
 }

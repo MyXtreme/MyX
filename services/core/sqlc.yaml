@@ -28,3 +28,12 @@ sql:
         out: internal/typing/typingdb
         sql_package: pgx/v5
         omit_unused_structs: true
+  - engine: postgresql
+    schema: migrations
+    queries: internal/leaderboard/queries.sql
+    gen:
+      go:
+        package: leaderboarddb
+        out: internal/leaderboard/leaderboarddb
+        sql_package: pgx/v5
+        omit_unused_structs: true

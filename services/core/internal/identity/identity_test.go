@@ -13,11 +13,14 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/MyXtreme/MyX/services/core/internal/platform/dbtest"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/jobs/jobstest"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
+	"github.com/MyXtreme/MyX/services/core/internal/platform/ratelimit"
 )
 
 const (
@@ -51,14 +54,12 @@ func newFixture(t *testing.T) *fixture {
 	t.Parallel()
 	pool := dbtest.New(t)
 	box := &outbox{}
-	service := NewService(pool, box, "https://app.example")
+	service := NewService(pool, jobstest.Queue(t, pool), box, "https://app.example")
+	jobstest.Run(t, pool, service)
 	mux := http.NewServeMux()
-	NewHandler(service, false, false).Routes(mux)
+	NewHandler(service, ratelimit.InProcess(), false, false).Routes(mux)
 	server := httptest.NewServer(httpx.Guard(mux))
-	t.Cleanup(func() {
-		server.Close()
-		service.Wait()
-	})
+	t.Cleanup(server.Close)
 	return &fixture{t: t, pool: pool, service: service, outbox: box, url: server.URL}
 }
 
@@ -130,7 +131,7 @@ var linkPattern = regexp.MustCompile(`https://app\.example/#([a-z-]+)=(\w+)`)
 // lastToken waits for the emails and returns the newest link's token.
 func (f *fixture) lastToken(purpose string) string {
 	f.t.Helper()
-	f.service.Wait()
+	jobstest.Wait(f.t, f.pool)
 	f.outbox.mu.Lock()
 	defer f.outbox.mu.Unlock()
 	if len(f.outbox.sent) == 0 {
@@ -376,7 +377,7 @@ func TestPasswordReset(t *testing.T) {
 func TestPasswordResetDoesNotRevealAccounts(t *testing.T) {
 	f := newFixture(t)
 	f.browser().expect(202, "", "POST", "/v1/auth/password-reset", map[string]string{"email": "nobody@myx.example"})
-	f.service.Wait()
+	jobstest.Wait(f.t, f.pool)
 	if len(f.outbox.sent) != 0 {
 		t.Errorf("sent %+v", f.outbox.sent)
 	}
@@ -407,12 +408,44 @@ func TestSecretsAreStoredHashed(t *testing.T) {
 		err := f.pool.QueryRow(t.Context(), `
 			SELECT EXISTS (SELECT FROM identity.auth_sessions s WHERE s.token_hash = convert_to($1, 'UTF8'))
 			    OR EXISTS (SELECT FROM identity.email_tokens e WHERE e.token_hash = convert_to($1, 'UTF8'))
-			    OR EXISTS (SELECT FROM identity.users u WHERE strpos(u.password_hash, $1) > 0)`, secret).Scan(&found)
+			    OR EXISTS (SELECT FROM identity.users u WHERE strpos(u.password_hash, $1) > 0)
+			    OR EXISTS (SELECT FROM platform.river_job j WHERE strpos(j.args::text, $1) > 0)`, secret).Scan(&found)
 		if err != nil {
 			t.Fatal(err)
 		}
 		if found {
 			t.Error("a secret is stored in clear")
 		}
+	}
+}
+
+func TestAnEmailIsSentAgainAfterAFailure(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	first := f.lastToken("verify-email")
+	// The provider took the email, but the worker died before it was marked
+	// as sent. The second one replaces the first.
+	if _, err := f.pool.Exec(t.Context(),
+		"UPDATE platform.river_job SET state = 'available', finalized_at = NULL"); err != nil {
+		t.Fatal(err)
+	}
+	second := f.lastToken("verify-email")
+	if first == second {
+		t.Fatal("not sent again")
+	}
+	f.browser().expect(204, "", "POST", "/v1/auth/verify-email", map[string]string{"token": second})
+}
+
+func TestNames(t *testing.T) {
+	f := newFixture(t)
+	f.browser().signUp()
+	user, err := f.service.db.GetUserByEmail(t.Context(), email)
+	if err != nil {
+		t.Fatal(err)
+	}
+	gone := pgtype.UUID{Bytes: [16]byte{1}, Valid: true}
+	names, err := f.service.Names(t.Context(), []pgtype.UUID{user.ID, gone})
+	if err != nil || len(names) != 1 || names[user.ID] != "Iks" {
+		t.Errorf("names = %v, %v", names, err)
 	}
 }
