@@ -4,11 +4,13 @@ import { ResultCard } from "./card/ResultCard";
 import { ResultActions } from "./actions/ResultActions";
 
 interface TypingResultsProps {
-  onRetry: () => void;
+  /** Left out after a race: its passage counts once. */
+  onRetry?: () => void;
   onNext: () => void;
+  onLeaderboard?: () => void;
 }
 
-export default function TypingResults({ onRetry, onNext }: TypingResultsProps) {
+export default function TypingResults(actions: TypingResultsProps) {
   const { results, submission, error } = useSessionResults();
 
   return (
@@ -17,13 +19,12 @@ export default function TypingResults({ onRetry, onNext }: TypingResultsProps) {
         <ResultCard
           results={results}
           submission={submission}
-          onRetry={onRetry}
-          onNext={onNext}
+          {...actions}
         />
       ) : (
         <div className={resultStyles.resultWrapper}>
           <span className={resultStyles.label}>{error}</span>
-          <ResultActions onRetry={onRetry} onNext={onNext} />
+          <ResultActions {...actions} />
         </div>
       )}
     </div>

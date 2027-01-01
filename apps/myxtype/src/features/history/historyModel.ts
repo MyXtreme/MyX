@@ -6,23 +6,24 @@ import {
   activityLabel,
 } from "../activities/activities";
 
-/** What was typed, in a few words: "30 s · numbers". */
-export function modeLabel({
-  activity,
+/** How long and with which modifiers: "30 s · numbers". */
+export const lengthLabel = ({
   completeOn,
   amount,
   difficulty,
-}: TypingMode): string {
-  return [
-    ...(activity === MEASURE.id ? [] : [activityLabel(activity)]),
+}: Omit<TypingMode, "activity">): string =>
+  [
     completeOn === "timeEnd" ? `${amount} s` : `${amount} words`,
     ...MEASURE.difficulty
       .filter((key) => difficulty[key])
-      .map((key) => DIFFICULTY_LABELS[key]),
-  ]
-    .join(" · ")
-    .toLowerCase();
-}
+      .map((key) => DIFFICULTY_LABELS[key].toLowerCase()),
+  ].join(" · ");
+
+/** What was typed, in a few words: "race · 30 s · numbers". */
+export const modeLabel = ({ activity, ...mode }: TypingMode): string =>
+  activity === MEASURE.id
+    ? lengthLabel(mode)
+    : `${activityLabel(activity).toLowerCase()} · ${lengthLabel(mode)}`;
 
 /** As the interface: English, whatever the browser's language is. */
 const LOCALE = "en-GB";

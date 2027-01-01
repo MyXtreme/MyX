@@ -1,6 +1,7 @@
 import type { ThunkAction, UnknownAction } from "@reduxjs/toolkit";
 import { createMyxStore, type PreferenceStorage } from "@myx/shell";
 import { historySlice } from "../features/history/historySlice";
+import { leaderboardSlice } from "../features/race/leaderboardSlice";
 import { resultViewSlice } from "../features/results/state/resultViewSlice";
 import { sessionSlice } from "../features/session/state/sessionSlice";
 import {
@@ -28,6 +29,7 @@ export function makeStore(storage?: PreferenceStorage) {
       [typingDeviceSlice.name]: typingDeviceSlice.reducer,
       [resultViewSlice.name]: resultViewSlice.reducer,
       [historySlice.name]: historySlice.reducer,
+      [leaderboardSlice.name]: leaderboardSlice.reducer,
     },
     persisted: [
       {

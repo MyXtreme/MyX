@@ -1,9 +1,8 @@
-import type { FinishedSession } from "@myx/typing-core";
+import type { SessionUpload } from "../../store/api";
 
 /** A run the server has not confirmed yet, and whose it is. */
-export interface PendingSession {
+export interface PendingSession extends SessionUpload {
   userId: string;
-  session: FinishedSession;
 }
 
 /** One entry per run, so two tabs never overwrite each other's. */
@@ -74,11 +73,11 @@ export const pendingSessions = {
     }
   },
   /** This user's runs, oldest first. */
-  of(userId: string): FinishedSession[] {
+  of(userId: string): SessionUpload[] {
     try {
       return loadAll()
         .filter((pending) => pending.userId === userId)
-        .map(({ session }) => session);
+        .map(({ session, ticket }) => ({ session, ticket }));
     } catch {
       return [];
     }

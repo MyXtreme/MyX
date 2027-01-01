@@ -61,12 +61,17 @@ describe("before a test", () => {
       </Provider>,
     );
 
-  it("names the activity, and offers no other while only one is built", () => {
+  it("names the activity, and offers only those that are built", () => {
     renderApp();
     expect(screen.getByRole("button", { name: "Words" })).toBeTruthy();
     const activity = screen.getByRole("button", { name: "Activity: Measure" });
-    expect(activity.getAttribute("aria-expanded")).toBeNull();
-    for (const name of ["Measure", "Practice", "Race", "Explore"]) {
+    expect(activity.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(activity);
+    expect(activity.getAttribute("aria-expanded")).toBe("true");
+    for (const name of ["Measure", "Race"]) {
+      expect(screen.getByRole("button", { name })).toBeTruthy();
+    }
+    for (const name of ["Practice", "Explore"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();
     }
   });

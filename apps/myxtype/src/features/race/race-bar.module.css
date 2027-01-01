@@ -1,0 +1,38 @@
+.bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-xxs) var(--space-sm);
+  font-size: 0.8rem;
+  color: var(--color-secondary);
+}
+
+.action {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  padding: var(--space-xs);
+  border-radius: var(--corner-md);
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.action:hover {
+  color: var(--color-accent);
+}
+
+.action:focus-visible {
+  outline: 1px solid var(--color-accent);
+}
+
+.action svg {
+  flex: none;
+}
+
+/* A phone has the keyboard button beside it: the trophy has to do. */
+@media (max-width: 719px) {
+  .label {
+    display: none;
+  }
+}

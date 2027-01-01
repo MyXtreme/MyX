@@ -26,9 +26,13 @@ export const MEASURE: ActivityDefinition = {
   difficulty: ["punctuation", "numbers", "uppercase"],
 };
 
+/** Ranked runs: the server picks the passage, one leaderboard per mode. */
+const COMPETE: ActivityDefinition = { ...MEASURE, id: "compete", label: "Race" };
+
 const ACTIVITIES: Record<TypingActivity, ActivityDefinition> = {
   measure: MEASURE,
-  // TODO: practice, compete, explore
+  compete: COMPETE,
+  // TODO: practice, explore
 };
 
 export const activityDefinition = (id: TypingActivity): ActivityDefinition =>
@@ -36,10 +40,10 @@ export const activityDefinition = (id: TypingActivity): ActivityDefinition =>
 
 /** In picker order. */
 const ACTIVITY_LABELS: Record<TypingActivity, string> = {
-  measure: "Measure",
+  measure: MEASURE.label,
+  compete: COMPETE.label,
   // TODO: with the activities themselves
   // practice: "Practice",
-  // compete: "Race",
   // explore: "Explore",
 };
 
