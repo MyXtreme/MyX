@@ -276,7 +276,7 @@ export interface components {
             email: string;
             emailVerified: boolean;
         };
-        /** @description unique, whatever the case */
+        /** @description unique, whatever the case; a few, such as admin, are reserved and count as taken */
         Username: string;
         NewPassword: string;
         /**

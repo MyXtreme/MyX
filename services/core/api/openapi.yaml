@@ -476,7 +476,7 @@ components:
           type: boolean
     Username:
       type: string
-      description: unique, whatever the case
+      description: unique, whatever the case; a few, such as admin, are reserved and count as taken
       pattern: "^[A-Za-z0-9_]{3,20}$"
     NewPassword:
       type: string

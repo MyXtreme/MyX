@@ -191,6 +191,7 @@ func TestSignUpRejects(t *testing.T) {
 	}{
 		{strings.ToUpper(email), "Other", password, 409, "email-taken"},
 		{"a@b.example", "IKS", password, 409, "username-taken"},
+		{"a@b.example", "Admin", password, 409, "username-taken"}, // reserved
 		{"nobody", "Other", password, 422, "invalid-email"},
 		{"Iks <a@b.example>", "Other", password, 422, "invalid-email"},
 		{"a@b.example\r\nBcc: c@d.example", "Other", password, 422, "invalid-email"},
@@ -247,6 +248,7 @@ func TestChangingNames(t *testing.T) {
 		code   string
 	}{
 		{map[string]string{"username": "ADA", "name": "New"}, 409, "username-taken"},
+		{map[string]string{"username": "MyX", "name": "New"}, 409, "username-taken"}, // reserved
 		{map[string]string{"username": "a b", "name": "New"}, 422, "invalid-username"},
 		{map[string]string{"username": "new", "name": "evil\u202ename"}, 422, "invalid-name"},
 		{map[string]string{"username": "new", "name": strings.Repeat("x", 41)}, 422, "invalid-name"},
@@ -254,6 +256,12 @@ func TestChangingNames(t *testing.T) {
 		b.expect(refused.status, refused.code, "PATCH", "/v1/me", refused.change)
 	}
 	check(b.expect(200, "", "GET", "/v1/me", nil), "x_7", "")
+
+	// Who was given a reserved username can still change the rest.
+	if _, err := f.pool.Exec(t.Context(), "UPDATE identity.users SET username = 'MyX' WHERE username = 'x_7'"); err != nil {
+		t.Fatal(err)
+	}
+	check(b.expect(200, "", "PATCH", "/v1/me", map[string]string{"name": "X"}), "MyX", "X")
 }
 
 func TestSignIn(t *testing.T) {

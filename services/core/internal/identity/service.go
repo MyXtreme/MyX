@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"log/slog"
 	"net/mail"
-	"regexp"
 	"strings"
 	"time"
 	"unicode"
@@ -44,10 +43,6 @@ const (
 	// usernameIndex is the index that refuses a username someone has.
 	usernameIndex = "users_username_lower_key"
 )
-
-// usernamePattern allows only ASCII: other alphabets have letters that look
-// the same, and one user could pass for another.
-var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9_]{3,20}$`)
 
 // What can go wrong for reasons the user can act on.
 var (
@@ -189,7 +184,13 @@ func (s *Service) UserBySession(ctx context.Context, session string) (User, erro
 // Rename sets the user's username and name, and returns the user with them.
 func (s *Service) Rename(ctx context.Context, user User, username, name string) (User, error) {
 	name = strings.TrimSpace(name)
-	if err := errors.Join(checkUsername(username), checkName(name)); err != nil {
+	// The username they have may have been reserved since, or given to them.
+	if username != user.Username {
+		if err := checkUsername(username); err != nil {
+			return User{}, err
+		}
+	}
+	if err := checkName(name); err != nil {
 		return User{}, err
 	}
 	err := s.db.RenameUser(ctx, identitydb.RenameUserParams{ID: user.ID, Username: username, Name: name})
@@ -340,13 +341,6 @@ func checkEmail(email string) error {
 	addr, err := mail.ParseAddress(email)
 	if err != nil || addr.Address != email || len(email) > maxEmailBytes {
 		return ErrInvalidEmail
-	}
-	return nil
-}
-
-func checkUsername(username string) error {
-	if !usernamePattern.MatchString(username) {
-		return ErrInvalidUsername
 	}
 	return nil
 }
