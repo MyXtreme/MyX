@@ -1,6 +1,8 @@
 import TypingDisplay from "../features/session/TypingDisplay";
 import { RestartButton } from "../features/session/restart/RestartButton";
 import { TouchTyping, TouchTypingHint } from "../features/session/touch/TouchTyping";
+import { LeaderboardSheet } from "../features/race/LeaderboardSheet";
+import { RaceBar } from "../features/race/RaceBar";
 import { PastRun } from "../features/history/PastRun";
 import TypingResults from "../features/results/TypingResults";
 import { useTypingScreen } from "./useTypingScreen";
@@ -13,7 +15,11 @@ export default function TypingScreen() {
       {screen.pastRunId !== null && <PastRun id={screen.pastRunId} />}
       {screen.showTest && <TypingDisplay attempt={screen.attempt} />}
       {screen.showResults && (
-        <TypingResults onRetry={screen.retry} onNext={screen.next} />
+        <TypingResults
+          onRetry={screen.retry}
+          onNext={screen.next}
+          onLeaderboard={screen.openLeaderboard}
+        />
       )}
       {/* Typing only: the results screen uses this height for the card. */}
       {screen.showTest && (
@@ -22,6 +28,7 @@ export default function TypingScreen() {
             <TouchTyping running={screen.running} phone={screen.phone} />
           )}
           {screen.showTouchHint && <TouchTypingHint />}
+          {screen.showRaceBar && <RaceBar />}
           {screen.running && (
             <RestartButton
               keyLabel={screen.restartKeyLabel}
@@ -30,6 +37,7 @@ export default function TypingScreen() {
           )}
         </section>
       )}
+      <LeaderboardSheet />
     </main>
   );
 }

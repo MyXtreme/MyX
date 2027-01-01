@@ -1,6 +1,7 @@
 import {
   AtSign,
   CaseUpper,
+  Flag,
   Gauge,
   Hash,
   type LucideIcon,
@@ -10,9 +11,9 @@ import type { DifficultyKey } from "../../activities/activities";
 
 export const ACTIVITY_ICONS: Record<TypingActivity, LucideIcon> = {
   measure: Gauge,
+  compete: Flag,
   // TODO: with the activities themselves
   // practice: Target,
-  // compete: Flag,
   // explore: Compass,
 };
 

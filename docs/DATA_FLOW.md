@@ -39,7 +39,7 @@ Path shorthands used below:
 ┌───────────────────────────────────────────────┼─────── services/core (Go) ───────────┐
 │  auth · rate limit · validation + anti-cheat · metrics (Go port) · history · ranks*  │
 │  PostgreSQL: users, sessions (raw + metrics), aggregates                             │
-│  Redis*: leaderboards, rate limits, caches       jobs*: recompute, snapshots, ...    │
+│  Redis: leaderboards, rate limits                jobs: boards, progress, emails      │
 └──────────────────────────────────────────────────────────────────────────────────────┘
                                                                       * = [planned]
 ```
@@ -213,7 +213,7 @@ ConfigBar ─ useConfigBar ─ dispatch(durationChosen | wordRangeChosen |
 useSessionText ◄── selectSessionText ◄───────────────────────────┘ ─► TypingText re-tokenises
 ```
 
-- What the bar offers (durations, word ranges, difficulty toggles) comes from the activity definition in `myxtype/features/activities/activities.ts`. Only `measure` is defined so far.
+- What the bar offers (durations, word ranges, difficulty toggles) comes from the activity definition in `myxtype/features/activities/activities.ts`. `measure` and `compete` ("Race") are defined so far. A race asks the server for its passage instead (§9.5), and again when its duration changes.
 - `textFor(config)` (`myxtype/features/session/state/textThunks.ts`) asks `generateText` (`core/text/generateText.ts`) for an exact word count for word tests, or a chunk for timed tests.
 - `generateText` takes an injectable `random` function. It defaults to `Math.random`, which is why the server cannot check a casual run's text (§9.5).
 
@@ -380,7 +380,7 @@ Content-Encoding: gzip
 
 - It never contains metrics, the analysis or insights. The server would refuse them: unknown fields are an error.
 - `header.id` is the idempotency key, so there is no `Idempotency-Key` header that could disagree with it.
-- Ranked runs will add a `ticket` (§9.5).
+- A ranked run also has a `ticket` next to `session` (§9.5).
 
 ### 9.3 The server pipeline (`internal/typing/ingest`)
 
@@ -392,14 +392,14 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 
 | # | Stage | Checks | On failure |
 |---|---|---|---|
-| 1 | Edge | session cookie → user id; rate limit per user (30 at once, then one per 2 s; in process until Redis arrives); at most 1 MB, counted after unpacking, so a gzip bomb stops there | 401 / 429 / 413 |
+| 1 | Edge | session cookie → user id; rate limit per user (30 at once, then one per 2 s); at most 1 MB, counted after unpacking, so a gzip bomb stops there | 401 / 429 / 413 |
 | 2 | Shape | `recordVersion` is read first, so an unknown version gets its own answer; then strict JSON; at most 10,000 keys and 10,000 bytes of text | 422 `update-client`, else `invalid-session` |
 | 3 | Structure | `metrics.ValidateSession`: the client's `validateSession` rules (§8), made stricter. Every field must be present (only `pauseEvent` and `mistakeEvent` may be empty), the reason must fit the configuration, snapshots must cover the run about once a second, and each event must be well formed | 422 `invalid-session` |
 | 4 | Integrity | the duration or word count is one the app offers; a word run has that many words and typed all of them; no key comes after the run ended, or after the time was up | 422 `invalid-session` |
 | 5 | Replay | feed `keyEvent` in order through the Go port of `resolveWordKey`, counters and classifier (`recording.Verify`): the rebuilt key events, `typed` and mistakes must equal the uploaded ones, and each snapshot must equal the counters after the keys before its `elapsedTimeMs` (keys logged in the same millisecond may fall on either side). Every key is logged, blocked, ignored and shortcut keys included, so every counter is accounted for. Only a shortcut's action is taken on trust: modifiers aren't logged, and a shortcut never changes the text | 422 `inconsistent-session` |
-| 6 | Plausibility | four signs of a run not typed by hand: `too-fast` (over 350 WPM), `too-even` (key gaps that vary by less than 10%), `burst` (ten correct keys within 100 ms), `clock-mismatch` (wall clock and elapsed time over 2 s apart). First guesses, to tune on real runs; the signs are stored, never sent | verdict `flagged`: stored, never a best |
+| 6 | Plausibility | four signs of a run not typed by hand: `too-fast` (over 350 WPM), `too-even` (key gaps that vary by less than 10%), `burst` (ten correct keys within 100 ms), `clock-mismatch` (wall clock and elapsed time over 2 s apart). First guesses, to tune on real runs; the signs are stored, never sent | verdict `flagged`: stored, never a best. A ranked run is flagged here too when its ticket doesn't fit (§9.5) |
 | 7 | Metrics | `internal/typing/metrics` (the Go port of `core/metrics/`, plus the server-only details) → `SessionMetrics { schemaVersion, summary, details }` | 500 (a server bug; the client keeps the run) |
-| 8 | Persist | one transaction: `typing.sessions` (mode, verdict, metrics), `typing.session_raw` (the gzipped record) and, for an accepted run that went to its end, `typing.personal_bests` | 500 |
+| 8 | Persist | one transaction: a ranked run's ticket is used up; `typing.sessions` (mode, verdict, metrics) and `typing.session_raw` (the gzipped record); for an accepted run the jobs that follow from it (§14) and, if it went to its end, `typing.personal_bests` | 500 |
 | 9 | Respond | `201` with the `TypingRun`: `{ id, finishedAt, mode, verdict, personalBest, metrics }` | none |
 
 **Sending a run twice.** A run already stored for this user is returned as it was stored, whatever the second upload says. An id that belongs to another user gets 409 `session-conflict`.
@@ -408,7 +408,7 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 
 **Why stage 5 matters.** The metrics port alone only proves that the numbers follow from the timeline. A script can fabricate a self-consistent timeline. Replaying every keystroke and requiring `typed`, every snapshot and every mistake to agree makes a forged log as hard to produce as typing the run. This needs a Go port of `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`) and the `core/text/` helpers they call, not just `core/metrics/`.
 
-**What it doesn't stop.** A stored run uploaded again under a new id is a second, valid run, and a script that simulates believable gaps passes stage 6. That is acceptable for a private history; the leaderboard needs tickets first (§9.5).
+**What it doesn't stop.** A stored run uploaded again under a new id is a second, valid run, and a script that simulates believable gaps passes stage 6. That is acceptable for a private history. For the leaderboard, tickets stop the first (§9.5); the second is still open.
 
 **Adding a duration or word count:** add it to `ingest/integrity.go` and deploy before the client offers it. A refused run is not sent again.
 
@@ -421,27 +421,38 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 - The numbers should not move, because both sides run the same formulas and the golden fixtures pin them. A difference is logged as a parity bug (`console.error`), and the server's number is the one shown.
 - Insights (graph, replay, rhythm, minimap) are always computed locally. The server never sends them.
 
-### 9.5 Ranked runs: server-issued tickets (proposal)
+### 9.5 Ranked runs: server-issued tickets
 
-A casual run's text comes from `Math.random` on the client, so the server cannot know whether the passage was fair. A ranked run (the `compete` activity) gets a ticket first:
+A casual run's text comes from `Math.random` on the client, so the server cannot know whether the passage was fair. A ranked run (the `compete` activity, "Race" on screen) gets its passage from the server, with a ticket:
 
 ```
-idle, ranked activity, config settled
-  └─ POST /v1/typing/runs { activity, config } → { runId, text, issuedAt, expiresAt }
-       ensureText / regenerateText use ticket.text instead of generateText
-upload: payload.ticket = runId
-server: the ticket exists, belongs to the user, is unused, config matches,
-        body.text is a prefix of ticket.text, start ≥ issuedAt, end ≤ expiresAt
+idle, Race chosen or its settings changed
+  └─ POST /v1/typing/tickets { completeOn, amount, difficulty } → { id, text, startWithinSeconds }
+       passageRequested → no text, so no key starts the run
+       passageReady     → the text, and the ticket in the session slice
+upload: { session, ticket: id }
+server: deletes the ticket as it reads it, in the transaction that stores the run
 ```
 
-- **Simplest version:** the server sends enough text for the longest timed test, so `extendText` never needs more, and stores a hash of it.
-- **Alternative:** send a `seed`. `generateText` already accepts an injectable `random`, so a seeded generator makes the passage reproducible. The server would then need a Go port of `generateText` and its corpus. This is worth it only if the passages get very long.
-- One ticket allows one upload (replay protection), and it expires (for example after `duration` + 10 minutes).
+| The run is flagged | When |
+|---|---|
+| `no-ticket` | there is none, or it is unknown, someone else's or already used |
+| `wrong-ticket` | the mode differs, or the text: a word run has the whole passage, a timed run a prefix of it |
+| `late` | it arrived after the ticket expired: 10 minutes to start, plus the run (a word run gets 6 s a word), plus 2 minutes for the way back |
+| `too-soon` | it claims to be longer than the ticket has existed |
+
+- **Flagged, not refused.** The run stays in the history as "not ranked". An honest user who was offline keeps it.
+- **Only the server's clock counts.** The client's start and end times could say anything, so the checks compare when the ticket was issued with when the run arrived.
+- **The text is generated in Go** (`internal/typing/text/generate.go`) from the client's corpus; a test compares the two word lists. A timed passage has 600 words a minute, and the client shows it in parts, so a ranked run never needs `generateText`.
+- **No ticket, still a race.** Signed out, or when the server doesn't answer within 8 s, the passage is a local one and the bar under the test says that the run won't rank, and what to do about it.
+- **New passages:** a race has no "same text again". A passage nobody started within `startWithinSeconds` is swapped for a new one, and so is one that waits while the user signs in or out.
+
+From there an accepted run goes to the leaderboard as a job (§14), so it shows up a moment later. The board is `GET /v1/typing/leaderboard`; how it is kept is in `docs/BACKEND.md` §5.5.
 
 ### 9.6 Signed-out users
 
 - **Now:** the run stays `local`. Results show and nothing is uploaded.
-- **Later:** keep the last few local sessions and offer to "claim" them on sign-in. They would upload as unranked, because they had no ticket.
+- **Later:** keep the last few local sessions and offer to "claim" them on sign-in. They had no ticket, so they wouldn't rank.
 
 ---
 
@@ -563,19 +574,29 @@ Auth and preferences belong to every MyX app, and the shell already renders the 
 
 ---
 
-## 14. Server jobs ("scripts") [planned]
+## 14. Server jobs
 
-These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving in `docs/BACKEND.md` Phase 5.
+Jobs are rows that River keeps in Postgres (`internal/platform/jobs`). They run in `cmd/worker`, or inside the API unless `RUN_WORKER=false`. A failed job is retried with growing pauses, and any job can run twice, so each one is written to survive that.
+
+**Now:**
+
+| Job | Trigger | Does |
+|---|---|---|
+| `leaderboard.run` | an accepted ranked run, in its transaction | raises the user's entry for the day, the week and all time: Postgres, then Redis |
+| `typing.recount_day` | every accepted run, in its transaction | counts that user's day (UTC) again into `typing.daily_progress`. No nightly rollup is needed. Nothing reads the table yet; the profile's charts will |
+| `identity.verification_email`, `identity.reset_email` | sign-up, resend, a reset request | makes the token and sends the link. The job holds no secret, and no longer dies with the process |
+| `typing.ticket_cleanup` | hourly | deletes expired run tickets |
+| `leaderboard.cleanup` | daily | deletes the entries of days and weeks that ended two weeks ago |
+
+**Planned:**
 
 | Job | Trigger | Does | Why it's possible |
 |---|---|---|---|
 | Metrics recompute | a deploy that bumps the metrics `schemaVersion` | re-runs `internal/typing/metrics` over stored raw sessions, rewrites metrics and bests, rebuilds leaderboards | raw events are stored, not just numbers |
-| Leaderboard snapshot | hourly or daily | Redis sorted sets → Postgres; rotates daily and weekly boards (one key per period, with a TTL) | Redis is the fast copy, Postgres the durable one |
-| Progress rollups | nightly | per-user, per-day aggregates (average WPM, accuracy, time typed) | profile charts read one row, not every session |
 | Re-score flagged | when the heuristics change | re-runs stage 6 on flagged and recent sessions; may promote them to ranked | verdicts are data, not final |
 | Retention | monthly | drops `keyEvent` from old unranked sessions and keeps the metrics (**decision:** such sessions can no longer be recomputed) | the key log is the bulk of the storage |
-| Ticket cleanup | hourly | deletes expired, unused run tickets | none |
-| Parity check | CI, on any change to `core/metrics/`, `core/recording/` or `internal/typing` | Go table tests over `packages/typing-core/test/fixtures/*.session.json` → `*.summary.json` | the fixtures are the shared contract |
+
+The parity check is not a job but a CI test: Go table tests over `packages/typing-core/test/fixtures/*.session.json` → `*.summary.json`, on any change to either side.
 
 ---
 
@@ -587,7 +608,7 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
   - `recordVersion` covers the shape of `TypingSession`.
   - `schemaVersion` covers the shape and meaning of `SessionMetrics`.
   - An unsupported `recordVersion` gets 422 `update-client`.
-- **Error shape:** `{ "code": string, "message": string }`. The client maps codes, not messages: `invalid-session`, `inconsistent-session`, `session-conflict`, `rate-limited`, `update-client`, later `ticket-expired`.
+- **Error shape:** `{ "code": string, "message": string }`. The client maps codes, not messages: `invalid-session`, `inconsistent-session`, `session-conflict`, `rate-limited`, `update-client`.
 - **Route namespaces:** shared routes (`/v1/auth/*`, `/v1/me/*`) serve every MyX app. Each app's own routes live under its name: `/v1/typing/*` now, `/v1/reading/*` later.
 
 | Method and path | Body → response | Used by |
@@ -600,12 +621,12 @@ These run in the worker binary (`cmd/worker`, River jobs on Postgres), arriving 
 | `POST /v1/auth/password-reset`, `…/password-reset/confirm` | `{ email }` → 202; `{ token, password }` → 204 | shell, emailed link |
 | `GET /v1/me/preferences` | → `{ entries: { key: { value, updatedAt } } }`, only the saved keys | page load and sign-in (§12) |
 | `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204, also when a newer copy stays; 422 `invalid-preference` | sync listener (§12) |
-| `POST /v1/typing/runs` [planned] | `{ activity, config }` → `{ runId, text, issuedAt, expiresAt }` | ranked idle |
+| `POST /v1/typing/tickets` | `{ completeOn, amount, difficulty }` → 201 `{ id, text, startWithinSeconds }` | a race before its first key (§9.5) |
 | `POST /v1/typing/sessions` | §9.2 → 201, the `TypingRun` (§9.3) | submission listener |
 | `GET /v1/typing/sessions?cursor=` | → `{ items: [TypingRun], next }`, newest first | history |
 | `GET /v1/typing/sessions/:id` | → `{ run, session }` | past-run card |
 | `GET /v1/typing/bests` [planned] | → the signed-in user's bests per mode | profile |
-| `GET /v1/typing/leaderboards/:board` [planned; a board is one mode, `docs/BACKEND.md` Phase 5] | → `{ entries: [{ user, wpm, accuracy, rank }], you }` | leaderboard view |
+| `GET /v1/typing/leaderboard?period=day\|week\|all&completeOn=&amount=&…` | one mode's board → `{ entries: [{ rank, name, wpm, accuracy }], you, players }`, the top 50 | leaderboard sheet |
 
 ---
 
@@ -638,7 +659,7 @@ What the first upload needed is done; the open ones are for later phases.
 - [x] `features/submission/`: the `pendingSessions` outbox and the listener. No slice was needed (§9.1).
 - [x] `myxApi` base in `@myx/shell`.
 - [x] The MyXtype `injectEndpoints`.
-- [ ] Ranked tickets, and a ticket-text path in `ensureText`/`regenerateText` for the `compete` activity.
+- [x] Ranked tickets, and a ticket-text path in `ensureText`/`regenerateText` for the `compete` activity (§9.5).
 - [x] Go port scope: `core/metrics/` **and** `core/recording/` (`wordInput`, `keyCapture`, `counters`, `classifyKeystroke`) plus the `core/text/` helpers they use, all checked by the fixtures.
 - [x] The metrics sheet and the hero read a server result when there is one (§9.4): override, tag and "More".
 - [ ] `session.engagement` is written but never read. Either show it (an AFK indicator) or drop it.
@@ -657,7 +678,8 @@ What the first upload needed is done; the open ones are for later phases.
 | Shared store parts, persistence | `packages/shell/src/state/myxStore.ts`, `preferenceStorage.ts` |
 | Preferences sync | `packages/shell/src/state/preferenceSync.ts`, `preferencesHydrated.ts` |
 | Lifecycle slice | `apps/myxtype/src/features/session/state/sessionSlice.ts` |
-| Text thunks | `apps/myxtype/src/features/session/state/textThunks.ts` |
+| Text thunks, ticket requests | `apps/myxtype/src/features/session/state/textThunks.ts` |
+| Races: the bar under the test, the leaderboard | `apps/myxtype/src/features/race/` |
 | Preferences slice | `apps/myxtype/src/features/session/preferences/typingPrefsSlice.ts` |
 | Run orchestration | `apps/myxtype/src/features/session/engine/useTypingEngine.ts` |
 | Recorder per mount | `apps/myxtype/src/features/session/engine/useSessionRecorder.ts` |

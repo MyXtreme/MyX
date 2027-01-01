@@ -1,8 +1,7 @@
 /** Why the user is typing; configuration belongs to the activity. */
-export type TypingActivity = "measure";
+export type TypingActivity = "measure" | "compete";
 // TODO: put each one back as it is built (the API already knows them all):
 // | "practice"
-// | "compete"
 // | "explore"
 export type TypingStatus = "idle" | "running" | "finished";
 export type TypingEngagement = "active" | "passive";

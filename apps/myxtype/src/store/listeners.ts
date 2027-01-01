@@ -10,6 +10,7 @@ import {
   runOpened,
 } from "../features/history/historySlice";
 import {
+  activityChanged,
   sessionFinished,
   sessionReset,
   sessionStarted,
@@ -20,19 +21,22 @@ import {
   wordRangeChosen,
 } from "../features/session/preferences/typingPrefsSlice";
 import {
+  needsNewPassage,
   regenerateText,
-  textConfigChanged,
 } from "../features/session/state/textThunks";
 import { resultViewReset } from "../features/results/state/resultViewSlice";
 import { startSubmissionListeners } from "../features/submission/submissionListeners";
+import { typingApi } from "./api";
 import type { AppDispatch, RootState } from "./store";
 
 /**
  * The cross-slice flow, in one place: slices stay unaware of each other.
  * - typing starts → the chrome fades (focused layout)
  * - the run ends or resets → chrome back, the result view starts fresh
- * - settings change before typing, by hand or from the account → a passage
- *   that fits them
+ * - the activity or settings change before typing, by hand or from the
+ *   account → a passage that fits them
+ * - the user signs in or out before a race, or its ticket gets old → a new
+ *   passage
  * - a past run opens → its card takes the screen, over an unfinished test
  * - the user signs out → their past run closes
  * - finished runs are uploaded (submissionListeners.ts)
@@ -85,6 +89,7 @@ startSubmissionListeners(startListening);
 
 startListening({
   matcher: isAnyOf(
+    activityChanged,
     durationChosen,
     wordRangeChosen,
     difficultyChanged,
@@ -92,11 +97,42 @@ startListening({
   ),
   effect: (_action, api) => {
     const current = api.getState();
-    const previous = api.getOriginalState();
     if (current.session.status !== "idle") return;
-    if (!textConfigChanged(previous.typingPrefs.config, current.typingPrefs.config)) {
-      return;
-    }
+    if (!needsNewPassage(api.getOriginalState(), current)) return;
     api.dispatch(regenerateText());
+  },
+});
+
+/** A race that waits for its first key. */
+const isRaceWaiting = ({ session }: RootState) =>
+  session.activity === "compete" && session.status === "idle";
+
+// Signed in or out while a race waits: now it can rank, or no longer does.
+startListening({
+  matcher: isAnyOf(
+    myxApi.endpoints.getMe.matchFulfilled,
+    myxApi.endpoints.signOut.matchFulfilled,
+  ),
+  effect: (action, api) => {
+    const state = api.getState();
+    if (!isRaceWaiting(state) || state.session.passageOnItsWay) return;
+    const signedIn =
+      myxApi.endpoints.getMe.matchFulfilled(action) && action.payload !== null;
+    if (signedIn !== (state.session.ticket !== null)) {
+      api.dispatch(regenerateText());
+    }
+  },
+});
+
+// A ticket that waited too long would come back too late to rank.
+startListening({
+  matcher: typingApi.endpoints.createTicket.matchFulfilled,
+  effect: async ({ payload }, api) => {
+    api.cancelActiveListeners();
+    await api.delay(payload.startWithinSeconds * 1000);
+    const state = api.getState();
+    if (isRaceWaiting(state) && state.session.ticket?.id === payload.id) {
+      api.dispatch(regenerateText());
+    }
   },
 });

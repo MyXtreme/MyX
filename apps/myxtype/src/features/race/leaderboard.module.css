@@ -1,0 +1,113 @@
+.mode {
+  font-size: 0.8rem;
+  color: var(--color-secondary);
+}
+
+.periods {
+  display: flex;
+  gap: var(--space-xs);
+}
+
+.period {
+  padding: var(--space-xs) 12px;
+  border: 1px solid transparent;
+  border-radius: var(--corner-md);
+  font-size: 0.8125rem;
+  color: var(--color-secondary);
+}
+
+.period[aria-pressed="true"] {
+  border-color: var(--rc-control-border);
+  font-weight: 600;
+  color: var(--color-primary);
+}
+
+.period:focus-visible {
+  outline: 1px solid var(--color-accent);
+}
+
+/* Always there, as a live region has to be; no room taken while silent. */
+.message:not(:empty) {
+  padding-block: var(--space-md);
+  text-align: center;
+  font-size: 0.875rem;
+  color: var(--color-secondary);
+}
+
+/* A panel of rows, as in the settings. */
+.board {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  margin-block: var(--space-sm);
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.board th,
+.board td {
+  padding: var(--space-xs) 6px;
+  text-align: end;
+}
+
+.board th {
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--color-secondary);
+}
+
+.board :is(th, td):first-child {
+  width: 3.25rem;
+  color: var(--color-secondary);
+}
+
+.board :is(th, td):nth-child(2) {
+  padding-inline-start: var(--space-sm);
+  text-align: start;
+}
+
+.board :is(th, td):nth-child(n + 3) {
+  width: 5.5rem;
+}
+
+.row {
+  border-top: 1px solid color-mix(in srgb, var(--color-primary) 9%, transparent);
+}
+
+.row[aria-current] {
+  background: color-mix(in srgb, var(--color-accent) 10%, transparent);
+  font-weight: 600;
+}
+
+/* Set apart: the places between are not shown. */
+.below .row {
+  border-top: var(--rc-divider-weight) solid var(--rc-divider);
+}
+
+.name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.you {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.note {
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--color-secondary);
+}
+
+@media (max-width: 719px) {
+  .board :is(th, td):first-child {
+    width: 2.5rem;
+  }
+
+  .board :is(th, td):nth-child(n + 3) {
+    width: 4.5rem;
+  }
+}

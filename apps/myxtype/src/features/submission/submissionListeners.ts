@@ -5,10 +5,14 @@ import {
   validateSession,
   type FinishedSession,
 } from "@myx/typing-core";
-import { typingApi, type TypingRun } from "../../store/api";
+import {
+  typingApi,
+  type SessionUpload,
+  type TypingRun,
+} from "../../store/api";
 import type { AppStartListening } from "../../store/listeners";
 import type { AppDispatch, RootState } from "../../store/store";
-import { sessionFinished } from "../session/state/sessionSlice";
+import { selectTicket, sessionFinished } from "../session/state/sessionSlice";
 import { pendingSessions } from "./pendingSessions";
 import { isRefused, isServerAway } from "./submission";
 
@@ -35,13 +39,13 @@ function reportDifferences(session: FinishedSession, run: TypingRun) {
 }
 
 /** Sends one run; it leaves the outbox once the server has settled it. */
-async function send(dispatch: AppDispatch, session: FinishedSession) {
-  const { id } = session.header;
+async function send(dispatch: AppDispatch, upload: SessionUpload) {
+  const { id } = upload.session.header;
   const { data: run, error } = await dispatch(
-    submitSession.initiate(session, { fixedCacheKey: id }),
+    submitSession.initiate(upload, { fixedCacheKey: id }),
   );
   if (run || isRefused(error)) pendingSessions.remove(id);
-  if (run) reportDifferences(session, run);
+  if (run) reportDifferences(upload.session, run);
   return error;
 }
 
@@ -49,12 +53,12 @@ async function send(dispatch: AppDispatch, session: FinishedSession) {
 async function sendWaiting(dispatch: AppDispatch, getState: () => RootState) {
   const userId = selectUserId(getState());
   if (userId === undefined) return;
-  for (const session of pendingSessions.of(userId)) {
-    const { id } = session.header;
+  for (const upload of pendingSessions.of(userId)) {
+    const { id } = upload.session.header;
     // Someone else (the finish, another trigger, another tab) got to it.
     const running = dispatch(getRunningMutationThunk("submitSession", id));
     if (running || !pendingSessions.has(id)) continue;
-    const error = await send(dispatch, session);
+    const error = await send(dispatch, upload);
     if (error && isServerAway(error)) return;
   }
 }
@@ -73,8 +77,10 @@ export function startSubmissionListeners(startListening: AppStartListening) {
       const check = validateSession(payload, "finished");
       const userId = selectUserId(api.getState());
       if (!check.valid || userId === undefined) return;
-      pendingSessions.add({ userId, session: check.session });
-      const error = await send(api.dispatch, check.session);
+      const ticket = selectTicket(api.getState())?.id;
+      const upload: SessionUpload = { session: check.session, ticket };
+      pendingSessions.add({ userId, ...upload });
+      const error = await send(api.dispatch, upload);
       if (!error) await sendWaiting(api.dispatch, api.getState);
     },
   });

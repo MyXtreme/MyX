@@ -1,6 +1,6 @@
 import type { MouseEvent } from "react";
 import { useTransientFlag } from "@myx/hooks";
-import { ArrowLeft, ArrowRight, RotateCcw, Send } from "lucide-react";
+import { ArrowLeft, ArrowRight, RotateCcw, Send, Trophy } from "lucide-react";
 import { IconButton } from "@myx/ui";
 import { ScrollTextIcon } from "./ScrollTextIcon";
 import styles from "./result-actions.module.css";
@@ -16,6 +16,8 @@ export interface RunActions {
   onNext?: () => void;
   /** Leaves a past run. */
   onBack?: () => void;
+  /** After a race. */
+  onLeaderboard?: () => void;
 }
 
 interface ResultActionsProps extends RunActions {
@@ -34,6 +36,7 @@ export function ResultActions({
   onRetry,
   onNext,
   onBack,
+  onLeaderboard,
   onOpenMetrics,
 }: ResultActionsProps) {
   const [notice, onShare] = useTransientFlag(NOTICE_MS);
@@ -79,6 +82,20 @@ export function ResultActions({
             onClick={onNext}
           >
             <ArrowRight {...ICON} />
+          </IconButton>
+        )}
+        {onLeaderboard && (
+          <IconButton
+            variant="bare"
+            className={styles.action}
+            aria-haspopup="dialog"
+            label="Leaderboard"
+            title="leaderboard"
+            motion="tilt"
+            onMouseDown={keepFocus}
+            onClick={onLeaderboard}
+          >
+            <Trophy {...ICON} />
           </IconButton>
         )}
       </div>

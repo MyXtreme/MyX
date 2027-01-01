@@ -34,7 +34,7 @@ const TAGS: Record<SubmissionStatus, TagText | null> = {
   },
   flagged: {
     label: "not ranked",
-    hint: "Saved to your history, but it can't be a personal best.",
+    hint: "Saved to your history, but it counts neither as a best nor for the leaderboard.",
     tone: "quiet",
   },
   rejected: {
@@ -44,9 +44,16 @@ const TAGS: Record<SubmissionStatus, TagText | null> = {
   },
 };
 
+const RANKED: TagText = {
+  label: "ranked",
+  hint: "The server replayed every key. Your best race shows on the leaderboard.",
+  tone: "good",
+};
+
 /** What the result card says about a run's place in the history. */
 export function tagText({ status, run }: Submission): TagText | null {
-  const tag = TAGS[status];
+  const ranked = status === "accepted" && run?.mode.activity === "compete";
+  const tag = ranked ? RANKED : TAGS[status];
   return tag && run?.personalBest
     ? { ...tag, label: `${tag.label} \u00b7 personal best` }
     : tag;

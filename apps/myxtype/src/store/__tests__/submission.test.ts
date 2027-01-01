@@ -10,10 +10,11 @@ import { stubApi } from "../../app/__tests__/fakeApi";
 import { finishedSession, storedRun } from "../../app/__tests__/fakeRuns";
 import { sessionFinished } from "../../features/session/state/sessionSlice";
 import { pendingSessions } from "../../features/submission/pendingSessions";
+import type { SessionUpload } from "../api";
 import { makeStore } from "../store";
 
-const idsOf = (sessions: readonly FinishedSession[]) =>
-  sessions.map(({ header }) => header.id);
+const idsOf = (uploads: readonly SessionUpload[]) =>
+  uploads.map(({ session }) => session.header.id);
 
 type Failure = { status: number; code: string } | "away";
 

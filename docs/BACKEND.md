@@ -2,7 +2,7 @@
 
 The shape of the backend that serves every MyX app, how its data is stored, and the order to build it in.
 
-- **Status:** Phases 0–4 are built: the Go service, the typing-core port, accounts, synced preferences and verified history. V1 of MyXtype ships with them; next is the V1 release (§8).
+- **Status:** Phases 0–5 are built: the Go service, the typing-core port, accounts, synced preferences, verified history, and ranked runs with leaderboards. What the V1 release needs is in §8.
 - **Related docs:**
   - [DATA_FLOW.md](DATA_FLOW.md) describes the client ↔ API flows: the upload and trust pipeline, preference sync, the HTTP contract and the jobs. "DATA_FLOW §n" below points to its sections.
   - [services/core/README.md](../services/core/README.md) describes the Go module layout.
@@ -16,7 +16,7 @@ The shape of the backend that serves every MyX app, how its data is stored, and 
 | Service shape | A modular Go **core**, plus a separate **realtime** service for live races. The **coach** starts as a core module | Apps share the backend through one API contract, which doesn't need separate deployments. Only realtime has a different runtime profile from the start (§2) |
 | Main database | **PostgreSQL**, one schema per module | Relational data, transactions, read-heavy load, JSONB, full-text search, pgvector later (§5) |
 | Fast shared state | **Redis**, arriving with the features that need it | Rate limits, leaderboards, single-use tickets, race rooms; read caching only after measuring (§5.5) |
-| Jobs and events | Transactional **outbox** + **River** (a Postgres-backed job queue for Go) | No extra infrastructure; NATS JetStream only when two services consume the same events |
+| Jobs and events | **River**, a Postgres-backed job queue for Go, whose job table is also the transactional **outbox** | No extra infrastructure; NATS JetStream only when two services consume the same events |
 | Logs | `slog` JSON → Loki/Grafana, with OpenTelemetry metrics and traces | Operational logs don't need a database |
 | Analytics | Postgres tables partitioned by month, then **ClickHouse** | Append-only data with aggregate queries |
 | Cassandra | **Not used** | Built for write volumes and cluster sizes far beyond MyX; poor for ad-hoc queries (§5.6) |
@@ -38,7 +38,7 @@ The shape of the backend that serves every MyX app, how its data is stored, and 
   identity · profile · typing ·        lobbies, rooms (one goroutine per room),
   leaderboard · competition ·          live replay, progress broadcast
   content · coach
-        │ outbox events ──► worker (Go: jobs, rollups, skill profiles)
+        │ queued jobs ────► worker (Go: jobs, rollups, skill profiles)
         │                         ┄┄► coach service (FastAPI): only if self-hosted ML needs Python
         ▼                         ┄┄► hosted LLM API: later, for conversation and generated text
  PostgreSQL (one cluster, one schema per module) · Redis · object storage (later)
@@ -70,7 +70,7 @@ That reuse does not need separate deployments. A part becomes its own service on
 |---|---|
 | Inside core | plain Go calls through module interfaces |
 | Between services (core, realtime, coach) | internal HTTP/JSON with timeouts; gRPC optional later |
-| Asynchronous side effects | a transactional `outbox` table, written in the same transaction as the change and delivered by River jobs. NATS JetStream once two separate services consume the same events |
+| Asynchronous side effects | a River job, inserted in the same transaction as the change (`InsertTx`), so it exists exactly when the change does. That is what an outbox table is for, so there is no second one. NATS JetStream once two separate services consume the same events |
 | Browser → core | session cookie |
 | Browser → realtime | a short-lived **signed race ticket** (PASETO, or a JWT signed with Ed25519) issued by core. Realtime verifies it without a DB call; single use is enforced in Redis (`SET NX` on the ticket id) |
 | Service → service | a shared secret or mTLS on the private network |
@@ -107,7 +107,7 @@ The client is never trusted. Everything it sends is checked again on the server.
 | Edited metrics, forged results | Upload raw events only. The server replays them and recomputes the metrics (DATA_FLOW §9.3, stages 3–7) |
 | The user edits their own outgoing traffic | TLS stops third parties, not the user. Signing on the client doesn't help, because the key ships inside the client. The only defense is that the server trusts nothing and replays everything |
 | Bots and scripted input | Plausibility scoring (stage 6). In races, also claimed timing against arrival timing. A flagged run is stored but not ranked |
-| Re-sending an old good run | Single-use, expiring tickets; the server issues the passage (DATA_FLOW §9.5, Phase 5). Until then an id is stored once, but a copy under a new id counts as another run in the user's own history |
+| Re-sending an old good run | Single-use, expiring tickets; the server issues the passage (DATA_FLOW §9.5). Only ranked runs have them: in the user's own history a copy under a new id counts as another run |
 | Clock manipulation | Metrics use elapsed time; a wall clock that disagrees with it flags the run; in races the server clock is the truth |
 | SQL injection | Only sqlc-generated, parameterised queries; no SQL built from strings |
 | Oversized or malformed payloads | Body and array size caps, strict OpenAPI schema, `recordVersion` |
@@ -151,8 +151,9 @@ The client is never trusted. Everything it sends is checked again on the server.
 |---|---|---|
 | `identity` | `users`, `auth_sessions`, `email_tokens` (later `oauth_accounts`) | 2 |
 | `profile` | `preferences(user_id, key, value jsonb, updated_at)`; `profiles` once there is more to store than the name in `identity.users` | 3 |
-| `typing` | `sessions`, `session_raw`, `personal_bests`, later `daily_progress`, `run_tickets` | 4–5 |
-| `platform` | `outbox` (River adds its own tables) | 5 |
+| `typing` | `sessions`, `session_raw`, `personal_bests`, `daily_progress`, `run_tickets` | 4–5 |
+| `leaderboard` | `entries` | 5 |
+| `platform` | River's tables: the jobs, which are also the outbox | 5 |
 | `competition` | `races`, `race_participants` | 6 |
 | `coach` | `skill_profiles` | 7 |
 | `content` | works, passages, reading progress | 8 |
@@ -180,11 +181,13 @@ Redis arrives with the features that need it, not only as a late optimisation. I
 
 | Use | Phase |
 |---|---|
-| Rate limits (in-process first, Redis once there are several instances) | 2 → 5 |
-| Leaderboards (sorted sets, one key per period, snapshotted to Postgres) | 5 |
-| Single-use run and race tickets | 5–6 |
+| Rate limits. While Redis is away each process counts for itself | 2 → 5 |
+| Leaderboards: a sorted set per board and period holds the order, Postgres the entries (below) | 5 |
+| Single-use race tickets. Run tickets are in Postgres: using one and storing its run is one transaction, and a crash in between would cost the user the run | 6 |
 | Race room directory, pub/sub across realtime instances | 6 |
 | Cache-aside for hot reads (profile, catalog) | 9, only after measuring |
+
+**How a board stays right.** A ranked run is written to Postgres first (`leaderboard.entries`, one row per user, board and period) and then to Redis. Nothing has to be snapshotted, and a wiped Redis loses nothing: a sorted set without its `complete` mark is rebuilt by the next reader. Both writes only ever raise a user's speed (`WHERE excluded.wpm > entry.wpm`, `ZADD GT`), so they can be repeated, arrive late or cross a rebuild without undoing anything. Sets expire after a day, which also clears out deleted accounts.
 
 ### 5.6 Logs and analytics (and why not Cassandra)
 
@@ -328,11 +331,13 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 **Phase 5: worker, Redis, leaderboards, solo ranked**
 
 - Build:
-  - `cmd/worker` on River, fed by outbox events such as `session.accepted` that update bests, `daily_progress` and the leaderboard.
-  - Redis: rate limits move here; daily, weekly and all-time leaderboards as sorted sets; run tickets for solo `compete` (DATA_FLOW §9.5).
+  - `cmd/worker` on River. Jobs queued with each accepted run update `daily_progress` and the leaderboard; emails are jobs too, and retried. Bests stay in the upload's own transaction, because the answer says whether the run is one.
+  - The API runs the same jobs in its own process unless `RUN_WORKER=false`, so a small deployment needs no second one.
+  - Redis: rate limits move here; daily, weekly and all-time leaderboards as sorted sets (§5.5).
+  - Run tickets for solo `compete` (DATA_FLOW §9.5), and the Race activity in MyXtype.
   - One board per mode (15, 30 or 60 seconds; 25, 50 or 100 words; the same punctuation, numbers and uppercase), ranked by WPM alone. Lengths never share a board, because a 15-second sprint is faster than a minute by the same person. Accuracy is shown but doesn't rank. `typing.personal_bests` compares the same way.
-  - The DATA_FLOW §14 jobs: snapshot, rollups, ticket cleanup.
-- Done when: a ranked run shows up on the board, and after wiping Redis the board is rebuilt from the Postgres snapshot.
+  - The clean-up jobs (DATA_FLOW §14).
+- Done when: a ranked run shows up on the board, and after wiping Redis the board is rebuilt from Postgres.
 
 **Phase 6: realtime races (the first real microservice)**
 

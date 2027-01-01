@@ -9,6 +9,13 @@ import {
   type TypingStatus,
 } from "@myx/typing-core";
 
+/** What a ranked run is typed with; the server checks the two together. */
+export interface RunTicket {
+  id: string;
+  /** The whole passage; a timed run shows it in parts. */
+  text: string;
+}
+
 export interface SessionState {
   activity: TypingActivity;
   status: TypingStatus;
@@ -16,6 +23,10 @@ export interface SessionState {
   session: TypingSession;
   /** Goes up with every reset, so the screen can start the next test clean. */
   attempt: number;
+  /** The server was asked for the passage; until it comes there is no text. */
+  passageOnItsWay: boolean;
+  /** Came with the passage; null when the run doesn't rank. */
+  ticket: RunTicket | null;
 }
 
 const initialState: SessionState = {
@@ -24,6 +35,8 @@ const initialState: SessionState = {
   engagement: "passive",
   session: DEFAULT_TYPING_SESSION,
   attempt: 0,
+  passageOnItsWay: false,
+  ticket: null,
 };
 
 /** The current run: its lifecycle and, once finished, its record. */
@@ -42,7 +55,8 @@ export const sessionSlice = createSlice({
     },
     /**
      * Back to a fresh run: the same text again (retry) or a new one. A run
-     * still going is dropped.
+     * still going is dropped. A race always gets a new one: its passage
+     * counts once.
      */
     sessionReset(
       state,
@@ -52,12 +66,32 @@ export const sessionSlice = createSlice({
       }>,
     ) {
       const { keepText, configuration } = action.payload;
-      const text = keepText ? state.session.body.text : null;
+      const text =
+        keepText && state.activity !== "compete"
+          ? state.session.body.text
+          : null;
       state.session = createEmptySession(configuration, text);
       state.status = "idle";
       state.attempt += 1;
+      state.passageOnItsWay = false;
+      state.ticket = null;
     },
-    /** The passage the user types (generated, or extended while typing). */
+    /** The passage has to come from the server; the old one is gone. */
+    passageRequested(state) {
+      state.session.body.text = null;
+      state.passageOnItsWay = true;
+      state.ticket = null;
+    },
+    /** A new passage, with its ticket if the run ranks. */
+    passageReady(
+      state,
+      { payload }: PayloadAction<{ text: string; ticket: RunTicket | null }>,
+    ) {
+      state.session.body.text = payload.text;
+      state.passageOnItsWay = false;
+      state.ticket = payload.ticket;
+    },
+    /** The same passage, longer. */
     textChanged(state, action: PayloadAction<string>) {
       state.session.body.text = action.payload;
     },
@@ -74,6 +108,8 @@ export const {
   sessionStarted,
   sessionFinished,
   sessionReset,
+  passageRequested,
+  passageReady,
   textChanged,
   engagementChanged,
   activityChanged,
@@ -88,3 +124,4 @@ export const selectSessionText = (state: WithSession) =>
   state.session.session.body.text;
 export const selectAttempt = (state: WithSession) => state.session.attempt;
 export const selectActivity = (state: WithSession) => state.session.activity;
+export const selectTicket = (state: WithSession) => state.session.ticket;

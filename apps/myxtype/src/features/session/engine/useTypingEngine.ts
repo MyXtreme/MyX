@@ -12,6 +12,7 @@ import { useLatestRef } from "@myx/hooks";
 import { useInputManager, type InputKeyEvent } from "@myx/input";
 import { selectOverlayOpen } from "@myx/shell";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
+import { selectLeaderboardOpen } from "../../race/leaderboardSlice";
 import { selectRestartKey, selectTypingConfig } from "../preferences/typingPrefsSlice";
 import { isRestartPress } from "../restart/restartKey";
 import {
@@ -35,7 +36,9 @@ export function useTypingEngine() {
   const { status, restart } = useTypingLifecycle();
   const config = useAppSelector(selectTypingConfig);
   const activity = useAppSelector(selectActivity);
-  const overlayOpen = useAppSelector(selectOverlayOpen);
+  const shellOverlayOpen = useAppSelector(selectOverlayOpen);
+  const leaderboardOpen = useAppSelector(selectLeaderboardOpen);
+  const overlayOpen = shellOverlayOpen || leaderboardOpen;
   const restartKey = useAppSelector(selectRestartKey);
   const text = useSessionText();
   const [typedText, setTypedText] = useState("");
@@ -70,8 +73,10 @@ export function useTypingEngine() {
 
   const onKey = (input: InputKeyEvent) => {
     const { status, config, text, typedText, overlayOpen } = latest.current;
-    // Keys pressed in a shell overlay belong to it, not to the test.
+    // Keys pressed in an overlay belong to it, not to the test.
     if (overlayOpen) return;
+    // The passage is still on its way: there is nothing to type yet.
+    if (text === "") return;
     // Only while running: at any other time Tab moves the focus, Enter
     // presses a button and Escape closes things.
     if (status === "running" && isRestartPress(input, restartKey)) {
