@@ -45,17 +45,18 @@ go_back() {
 }
 trap go_back ERR
 
-# Waits for the API in a container, and shows its log if it never answers.
+# Waits until a container answers on its port: ready <container> <port>. Shows
+# its log if it never does.
 ready() {
   local ip
   for _ in {1..30}; do
     ip=$(docker inspect --format '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$1")
-    if curl --fail --silent --output /dev/null "http://$ip:8080/readyz"; then
+    if curl --fail --silent --output /dev/null "http://$ip:$2/readyz"; then
       return
     fi
     sleep 1
   done
-  echo "the API doesn't answer; its last lines:" >&2
+  echo "nothing answers on port $2; the last lines of the log:" >&2
   docker logs --tail 20 "$1" >&2
   return 1
 }
@@ -71,12 +72,13 @@ docker compose run --rm -T migrate
 
 # First next to the live one: a version that can't start costs no downtime.
 docker compose run --detach --name myx-trial --env RUN_WORKER=false api >/dev/null
-ready myx-trial
+ready myx-trial 8080
 docker rm --force myx-trial >/dev/null
 
 docker compose up --detach --remove-orphans
 docker compose exec -T caddy caddy reload --config /etc/caddy/Caddyfile
-ready "$(docker compose ps --quiet api)"
+ready "$(docker compose ps --quiet api)" 8080
+ready "$(docker compose ps --quiet realtime)" 8081
 
 trap - ERR
 sed -i "s/^VERSION=.*/VERSION=$version/" .env

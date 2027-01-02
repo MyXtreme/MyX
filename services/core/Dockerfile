@@ -1,7 +1,7 @@
-# The core API and its worker. Build it from this folder: docker build -t myx-core .
-# The image starts the API; for a worker on its own, run it with
-# --entrypoint /worker. It also holds the migrations and the tool that runs
-# them, so a version always comes with its own.
+# The core API, its worker and the live races. Build it from this folder:
+# docker build -t myx-core . The image starts the API; for the others run it with
+# --entrypoint /worker or /realtime. It also holds the migrations and the tool
+# that runs them, so a version always comes with its own.
 #
 # Go compiles for another processor by itself, so an Arm image needs no
 # emulation: the build stage runs on the machine that builds.
@@ -18,12 +18,12 @@ RUN go install -ldflags="-s -w" \
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
-RUN go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/worker
+RUN go build -trimpath -ldflags="-s -w" -o /out/ ./cmd/api ./cmd/worker ./cmd/realtime
 
 # No shell and no root user: only the binaries, plus the CA certificates it needs
 # for TLS to the database and the email provider.
 FROM gcr.io/distroless/static-debian12:nonroot
 COPY --from=build /out/ /
 COPY migrations /migrations
-EXPOSE 8080
+EXPOSE 8080 8081
 ENTRYPOINT ["/api"]

@@ -23,10 +23,10 @@ services:
   api:
     image: &core ghcr.io/myxtreme/myx-core:${VERSION:?}
     restart: unless-stopped
-    environment:
+    environment: &settings
       APP_ENV: production
       APP_URL: ${APP_URL:?}
-      # Not through Vercel, which passes on no WebSockets.
+      # Straight to this server: Vercel passes on no WebSockets.
       REALTIME_URL: wss://${API_DOMAIN:?}/rt
       DATABASE_URL: &database postgres://myx:${POSTGRES_PASSWORD:?}@postgres:5432/myx?sslmode=disable
       REDIS_URL: redis://redis:6379
@@ -35,9 +35,19 @@ services:
       SMTP_USERNAME: ${SMTP_USERNAME:?}
       SMTP_PASSWORD: ${SMTP_PASSWORD:?}
       MAIL_FROM: ${MAIL_FROM:?}
-    depends_on:
+    depends_on: &stores
       postgres: { condition: service_healthy }
       redis: { condition: service_started }
+    logging: *logging
+
+  # The live races, a WebSocket for every player. The rooms are in its memory, so
+  # a restart ends the races that are on.
+  realtime:
+    image: *core
+    restart: unless-stopped
+    entrypoint: [/realtime]
+    environment: *settings
+    depends_on: *stores
     logging: *logging
 
   postgres:

@@ -4,7 +4,10 @@ The backend runs on one Linux server, in Docker. The apps stay on Vercel, which 
 
 ```
 browser → Vercel → Caddy → API, with its background jobs → PostgreSQL, Redis
+        ╰────────→ Caddy → realtime, the live races ─────╯
 ```
+
+A live race needs a WebSocket, which Vercel doesn't pass on, so for `/rt` browsers come to the server themselves. The API tells them the address (`REALTIME_URL` in `compose.yml`), together with the ticket that lets them in.
 
 | File | What it does |
 |---|---|
@@ -18,7 +21,7 @@ browser → Vercel → Caddy → API, with its background jobs → PostgreSQL, R
 
 ## Day to day
 
-- **Deploy:** merge to `main`. Once CI has passed it builds the image and runs `deploy.sh` on the server. Requests wait the second or two the API needs to restart. A merge that changes nothing on the server restarts nothing.
+- **Deploy:** merge to `main`. Once CI has passed it builds the image and runs `deploy.sh` on the server. Requests wait the second or two the API needs to restart. Live races that are on end, and their players come back to the same room. A merge that changes nothing on the server restarts nothing.
 - **When a deploy fails**, the version before keeps running, or comes back. The job's log in GitHub Actions says why. After a deploy that was cut off halfway, the next one can fail once while it tidies up: run it again.
 - **Migrations** run before the new version starts and are not undone when going back, so each one has to leave the version before it working. `deploy.sh` saves a copy of the database first, as `~/backups/before-<commit>.dump`.
 
@@ -26,7 +29,7 @@ The rest is done on the server, as the user `deploy`, in `/opt/myx/deploy/produc
 
 ```bash
 docker compose ps                   # what is running
-docker compose logs -f --tail 100 api
+docker compose logs -f --tail 100 api realtime
 ./deploy.sh <full commit id>        # go back to an older version, or forward again
 ./restore.sh                        # test the newest backup; changes nothing live
 docker compose pull && docker compose up -d   # new Postgres, Redis and Caddy patches: once a month

@@ -38,6 +38,16 @@
 		}
 	}
 
+	# The live races. Browsers come here themselves, as Vercel passes on no
+	# WebSockets, and nobody gets in without a ticket from the API. Here Caddy
+	# sees the visitor's address itself, and passes on nothing they made up.
+	handle /rt {
+		reverse_proxy realtime:8081 {
+			# New settings don't end the races that are on.
+			stream_close_delay 10m
+		}
+	}
+
 	handle {
 		respond 403
 	}
