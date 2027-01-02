@@ -9,8 +9,7 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/typing/typingtest"
 )
 
-// Phase 1 is done for recording/ when this passes: every recorded session
-// is fully explained by its own key log.
+// Every recorded session is fully explained by its own key log.
 func TestGoldenReplay(t *testing.T) {
 	for _, fx := range typingtest.Load(t) {
 		t.Run(fx.Name, func(t *testing.T) {

@@ -77,9 +77,9 @@ func brief(value any) string {
 }
 
 // Verify replays the session's key log and checks that it explains the rest
-// of the upload (DATA_FLOW §9.3 stage 5): the logged key events themselves,
-// the typed text, the mistakes, every timeline snapshot and the summary.
-// It returns nil, or a *Mismatch for the first disagreement.
+// of the upload: the logged key events themselves, the typed text, the
+// mistakes, every timeline snapshot and the summary. It returns nil, or a
+// *Mismatch for the first disagreement.
 //
 // It assumes a session that has passed structure checks: text and typed
 // are set.

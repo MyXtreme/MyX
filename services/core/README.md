@@ -1,8 +1,12 @@
 # MyX Core
 
-Go + PostgreSQL + Redis. Built so far: the typing-core port, accounts, synced preferences, verified typing runs, ranked runs, leaderboards and live races (Phases 0–6); the rest is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
+The backend of every MyX app, in Go, with PostgreSQL and Redis. It keeps accounts, settings, verified typing runs and leaderboards, and runs the live races.
+
+How data moves between the app and this service, and what the server checks, is in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md). How it runs in production is in [deploy/production](../../deploy/production/README.md).
 
 ## Run it
+
+You need [Go](https://go.dev) 1.27+, [Docker](https://www.docker.com) and [goose](https://github.com/pressly/goose). In this folder:
 
 ```bash
 docker compose -f ../../deploy/docker-compose.yml up -d
@@ -11,86 +15,98 @@ go run ./cmd/api
 go run ./cmd/realtime   # in another terminal, for live races
 ```
 
-Then `pnpm dev` from the root: the app forwards `/v1` to port 8080. Emails go to the API's log, so verification and reset links are there. The API also runs the background jobs; to run them in a process of their own, start it with `RUN_WORKER=false` and add `go run ./cmd/worker`.
+Then run `pnpm dev` from the root: the app passes `/v1` on to port 8080. Emails go to the API's log, and the links to confirm an address or reset a password are there.
 
-With a `.env` (see `.env.example`) the driver and URL come from there: run `goose up`, or add `-env=none` to the command above.
+With a `.env` (see `.env.example`), goose takes the database from there: run `goose up`, or add `-env=none` to the command above to ignore it. The server itself doesn't read `.env`.
 
-`go test ./...` skips the database tests unless `TEST_DATABASE_URL` is set, and those with leaderboards, race tickets or shared rate limits unless `TEST_REDIS_URL` is too (`redis://localhost:6379`). Each one creates and drops a database of its own, and deletes its own Redis keys, so the development ones are safe to use.
-
-After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; after changing a query or migration, `pnpm --filter @myx/core generate`.
-
-| Variable | Development default | Meaning |
+| Variable | In development | Meaning |
 |---|---|---|
-| `APP_ENV` | `development` | `production` refuses to start unless everything below except the ports, `RUN_WORKER` and `TRUST_PROXY` is set |
+| `APP_ENV` | `development` | `production` doesn't start unless everything below is set, except the ports, `RUN_WORKER` and `TRUST_PROXY` |
 | `PORT`, `REALTIME_PORT` | `8080`, `8081` | of `cmd/api` and `cmd/realtime` |
 | `DATABASE_URL` | the compose database | |
-| `REDIS_URL` | the compose Redis | while it is unreachable there are no leaderboards or live races, and each process counts rate limits for itself |
+| `REDIS_URL` | the compose Redis | while it can't be reached there are no leaderboards and no live races, and each process counts rate limits for itself |
 | `RUN_WORKER` | on | `false` leaves the background jobs to `cmd/worker`. Without either, no email is sent |
-| `APP_URL` | `http://localhost:5173` | where emailed links point; `https` also makes the cookie `Secure` |
-| `REALTIME_URL` | `ws://localhost:8081/rt` | where the app opens its WebSocket for a live race; `wss` in production |
+| `APP_URL` | `http://localhost:5173` | where links in emails lead. With `https` the cookie becomes `Secure` |
+| `REALTIME_URL` | `ws://localhost:8081/rt` | where the app opens its WebSocket; `wss` in production |
 | `TRUST_PROXY` | off | `true` behind our own proxy: rate limits then use `X-Forwarded-For` |
-| `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | emails go to the log | the email provider, over STARTTLS (port 587) |
+| `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | emails go to the log | the email service, over STARTTLS (port 587) |
 
-## Responsibilities
+## Change it
 
-- Accounts and synced preferences. The server stores each app's document without looking inside; a new key goes in `openapi.yaml` and in `internal/profile/service.go`.
-- Typing runs: the client uploads the **raw `TypingSession`** (events), never computed metrics. The API validates it, replays it and recomputes the metrics itself, so a client cannot alter its numbers.
-- History, personal bests, daily progress, and leaderboards of ranked runs, whose passages the server issues.
-- Live races (the realtime binary): private rooms and quick matches, over WebSockets.
-- Later the practice coach's skill profiles (the worker).
+- **Tests:** `go test ./...`. Those that need a database run only with `TEST_DATABASE_URL`, and those with leaderboards, race tickets or shared rate limits only with `TEST_REDIS_URL` too (`redis://localhost:6379`). Each test makes and drops a database of its own and deletes its own Redis keys, so the development ones are safe to use.
+- **After changing `api/openapi.yaml`:** `pnpm --filter @myx/shell generate` writes the TypeScript types.
+- **After changing a query or a migration:** `pnpm --filter @myx/core generate` writes the Go code for the queries (sqlc, needs Docker).
+- **Migrations** run before a new version starts, and going back a version doesn't undo them. So each one has to leave the version before it working.
 
-## One Go module, several binaries
+## One module, three programs
 
-| Binary | What it runs | Phase |
-|---|---|---|
-| `cmd/api` | the core HTTP API for every MyX app | 0 |
-| `cmd/worker` | the background jobs (DATA_FLOW §14), which `cmd/api` also runs unless told not to; later recompute and skill profiles | 5 |
-| `cmd/realtime` | the live races: a WebSocket for every player, and the rooms in its memory | 6 |
+| | Runs |
+|---|---|
+| `cmd/api` | the HTTP API for every MyX app, and the background jobs unless told not to |
+| `cmd/worker` | only the background jobs |
+| `cmd/realtime` | the live races: a WebSocket for each player, and the rooms, in its memory |
 
-The Docker image holds the API (its entrypoint), `/worker`, `/realtime`, and the migrations with the tool that runs them (`/goose -dir /migrations up`). How it runs in production is in [deploy/production](../../deploy/production/README.md). Each binary deploys on its own. They share code through `internal/`, so the Go port of `@myx/typing-core` exists once.
+They share the code in `internal/`, so the Go port of typing-core exists once. Live races are a program of their own because they live differently: long connections and rooms in memory, where the API answers short requests. One realtime server holds all rooms.
 
-## Planned layout
+The Docker image contains all three, and the migrations with the tool that runs them.
 
 ```
-cmd/api/  cmd/worker/  cmd/realtime/
-internal/app/          builds the modules, the same for every binary
-internal/platform/     config, HTTP rules, email, rate limits (Redis), jobs (River),
-                       and the test helpers dbtest, redistest and jobstest
-internal/identity/     accounts, password hashing (argon2id), auth sessions
-internal/profile/      synced preferences; profiles later
-internal/typing/       Go port of @myx/typing-core: model/, text/, recording/ (with
-                       Verify, the replay check), metrics/; jsstr/ (JS string
-                       semantics), typingtest/ (golden fixture loader)
-                       + ingest/ (the checks on an upload), and the service and
-                       handler for uploads, history, personal bests and run tickets
-internal/leaderboard/  entries in Postgres, their order in Redis sorted sets
-internal/competition/  race tickets (Redis) and the races that are over
-                       + room/, one live race room: an actor, so one goroutine owns it
-                       + live/, which rooms are open, and the players' WebSockets
-internal/coach/        skill profiles, drill generation
-internal/content/      library catalog (MyXread)
-migrations/            goose SQL migrations
-api/openapi.yaml       the HTTP contract shared with the apps
+cmd/                   the three programs
+internal/app/          puts the modules together, the same way for each program
+internal/platform/     what every module uses: config, HTTP rules, email, rate limits
+                       (Redis), jobs (River), and helpers for tests
+internal/identity/     accounts, passwords, sessions, emailed links
+internal/profile/      settings that follow the user
+internal/typing/       runs: upload, history, bests, tickets, recordings
+  ingest/              the checks on an upload
+  recording/, metrics/ the Go port of typing-core: typing a run again, and its numbers
+  text/                random words, quotes and stories
+  jsstr/               strings as JavaScript counts them (UTF-16)
+internal/leaderboard/  the boards: entries in Postgres, their order in Redis
+internal/competition/  live races: the tickets into a room, and races that are over
+  room/                one race room, an actor: one goroutine owns it
+  live/                which rooms are open, and the players' connections
+migrations/            SQL for goose
+api/openapi.yaml       the contract with the apps
 ```
 
-Module rules:
+**Rules between modules**
 
-- Each module owns one Postgres schema, with its own DB role. No SQL against another module's schema.
-- Modules call each other through Go interfaces only, so any module can later become its own service.
-- Queries are written for sqlc, next to their module, and are always parameterised.
+- Each module has its own Postgres schema, and no module writes SQL against another's. The one exception is in migrations: a table with user data refers to `identity.users` with `ON DELETE CASCADE`, so deleting an account deletes all its data.
+- Modules call each other only through Go interfaces.
+- Queries are written for sqlc, next to their module, and always have parameters. No SQL is built from strings.
 
-## Parity with the client
+## What is stored where
 
-`packages/typing-core/test/fixtures/*.session.json` are real recorded sessions with their expected `*.summary.json`. `internal/typing` must reproduce every summary from its session file exactly, and its replay must rebuild `typed`, every timeline snapshot and the mistakes. Run them as table tests. When the summary changes on purpose, the fixtures and the Go port change in the same commit.
+| Schema | Tables |
+|---|---|
+| `identity` | `users`, `auth_sessions`, `email_tokens` |
+| `profile` | `preferences` |
+| `typing` | `sessions`, `session_raw`, `personal_bests`, `daily_progress`, `run_tickets`, `settings` |
+| `leaderboard` | `entries` |
+| `competition` | `races`, `race_participants` |
+| `platform` | River's tables: the jobs |
 
-The details ("More") exist only here. Their expected values are in `internal/typing/metrics/testdata`; after an intended change, run `go test ./internal/typing/metrics -update` and review the diff.
+- **Raw records are kept apart.** `typing.sessions` has one narrow row per run, and the gzipped record is in `typing.session_raw`, so a list never loads it. A minute of typing is 6 to 12 KB.
+- **The history is read by position**, not by page number: "ten runs before this one". So pages stay right while new runs arrive on top.
+- **Bests and daily totals are stored**, not computed from all runs each time.
+- **Redis** never has the only copy of anything that matters. It holds rate limits, the order of the leaderboards, and the tickets into live races, which are over within a minute.
+- **Rooms** of live races exist only in the realtime server's memory.
 
-## Storage roles
+## Safety
 
-- **PostgreSQL:** one schema per module (`identity`, `profile`, `typing`, `leaderboard`, `platform`, `competition`, `coach`, `content`).
-  - `typing.sessions` stays narrow (ids, mode, verdict, metrics JSONB with its `schemaVersion`).
-  - The raw record lives in `typing.session_raw` as gzipped JSON, so history lists never load it. Postgres never looks inside, and gzip is about ten times smaller.
-- **Redis:** rate limits, leaderboards (sorted sets) and race tickets; later the race room directory and pub/sub. Read caching only after measuring. Everything in Redis can be rebuilt from Postgres, or is over within a minute.
-- **Object storage (later):** raw key logs once the database grows, and library book bodies behind a CDN.
-- **Logs:** `slog` JSON on stdout → Loki/Grafana, with OpenTelemetry metrics and traces.
-- **Analytics:** Postgres tables partitioned by month first, then ClickHouse if analytical queries slow down normal traffic. No Cassandra.
+- **Passwords** are hashed with argon2id, and only a few at a time, or sign-ins could use up the server's memory. An unknown email and a wrong password get the same answer after the same time.
+- **Sessions and emailed links** are random tokens. The database only has their hashes, so a stolen table signs nobody in. A reset ends all sessions.
+- **The cookie** is `HttpOnly`, `Secure` and `SameSite=Lax`, and every request that changes something needs a header that other sites can't send.
+- **The username** is the only name others see: 3 to 20 letters, digits or underscores, unique whatever the case. Words that look official are taken (`internal/identity/username.go`). **The name** is optional and never leaves its owner's account: other modules can only ask for usernames.
+- **Rate limits** count per address, per account and per inbox. Too many wrong passwords block an account for longer and longer, up to 15 minutes.
+- **Ticket into a live race:** a random string that counts once, within a minute, and opens nothing but that room.
+- **Uploads** have limits for bytes, keys and characters, and unknown fields are refused. What is checked after that is in [DATA_FLOW.md](../../docs/DATA_FLOW.md#43-what-the-server-checks).
+
+When something new about users is stored, or shown to others, the [privacy page](../../apps/myxtype/privacy/index.html) has to say so.
+
+## The same numbers on both sides
+
+`packages/typing-core/test/fixtures/*.session.json` are recorded runs with their expected `*.summary.json`. `internal/typing` has to compute every summary exactly, and typing each run again has to give the same text, counters and mistakes. When the numbers change on purpose, the fixtures and both sides change in the same commit.
+
+The details under "More" exist only here. Their expected values are in `internal/typing/metrics/testdata`: after an intended change, run `go test ./internal/typing/metrics -update` and read the diff.

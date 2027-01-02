@@ -1,7 +1,7 @@
 // Package jobs is the queue for work that outlives a request. It is River,
 // whose jobs are rows in Postgres. A job added in the transaction that made it
 // necessary exists exactly when the change does, so River's table is also our
-// transactional outbox (docs/BACKEND.md §2.3).
+// transactional outbox.
 //
 // A job can run twice: a worker that dies after the work but before saying so
 // leaves it to another. Every worker has to survive that.

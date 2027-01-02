@@ -47,7 +47,7 @@ export interface Mistake {
 
 /**
  * What a key did. Every key pressed during a run is logged, so the server
- * can replay the log and rebuild every counter (DATA_FLOW §9.3 stage 5):
+ * can replay the log and rebuild every counter (recording.Verify in Go):
  * - insert / delete: changed the typed input
  * - block: counted as typed, kept out of the input (spam, too many extras)
  * - ignore: changed nothing (a space before any letter, an empty undo);

@@ -1,6 +1,6 @@
 // Package ingest decides whether an uploaded run can be stored, and computes
-// its numbers (docs/DATA_FLOW.md §9.3, stages 3 to 7). It knows neither HTTP
-// nor the database.
+// its numbers (docs/DATA_FLOW.md, "What the server checks"). It knows neither
+// HTTP nor the database.
 package ingest
 
 import (

@@ -23,7 +23,10 @@ tooling/               shared tsconfig and ESLint config
 services/core/         Go core API, worker and realtime + PostgreSQL + Redis
 ```
 
-Backend architecture, database and phased roadmap: `docs/BACKEND.md`.
+How data moves through the app and the server: `docs/DATA_FLOW.md`. The
+backend: `services/core/README.md`. Plans, ideas and the roadmap are in
+`docs/plan.md`, which Git ignores: documents in the repository describe only
+what exists.
 
 Commands (from the root): `pnpm dev`, `pnpm check` (typecheck, lint, test,
 build), or `pnpm turbo run <task> --filter <package>`. Run `pnpm check`
@@ -85,8 +88,8 @@ before finishing a task.
 - Activities (measure, practice, compete, explore) are definitions in
   `apps/myxtype/src/features/activities`; configuration belongs to them.
 
-## Current focus
+## Privacy
 
-Finish the MyXtype V1 polish and release: Phases 0–6 of `docs/BACKEND.md` are
-built (accounts, verified history, leaderboards, live races); next is the V1
-release (deploy and observe).
+`apps/myxtype/privacy/index.html` tells users what is stored about them, who
+sees it and for how long. A change to any of that changes the page too, and the
+date at its top.
