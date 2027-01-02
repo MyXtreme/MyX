@@ -37,3 +37,12 @@ sql:
         out: internal/leaderboard/leaderboarddb
         sql_package: pgx/v5
         omit_unused_structs: true
+  - engine: postgresql
+    schema: migrations
+    queries: internal/competition/queries.sql
+    gen:
+      go:
+        package: competitiondb
+        out: internal/competition/competitiondb
+        sql_package: pgx/v5
+        omit_unused_structs: true

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/MyXtreme/MyX/services/core/internal/app"
+	"github.com/MyXtreme/MyX/services/core/internal/competition"
 	"github.com/MyXtreme/MyX/services/core/internal/identity"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/config"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/httpx"
@@ -60,7 +61,8 @@ func run(logger *slog.Logger) error {
 	accounts := identity.NewHandler(core.Accounts, core.Limits, cfg.SecureCookies(), cfg.TrustProxy)
 	profiles := profile.NewHandler(core.Profiles, accounts.RequireUser)
 	runs := typing.NewHandler(core.Typing, core.Limits, accounts.RequireUser)
-	mux := newMux(core.Pool, accounts, profiles, runs)
+	races := competition.NewHandler(core.Races, core.Limits, accounts.OptionalUser, cfg.TrustProxy)
+	mux := newMux(core.Pool, accounts, profiles, runs, races)
 	//server
 	srv := &http.Server{
 		Addr:              ":" + cfg.Port,

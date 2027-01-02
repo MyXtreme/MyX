@@ -18,6 +18,8 @@ type Config struct {
 	RunWorker bool
 	// AppURL is where the client lives; links in emails point to it.
 	AppURL string
+	// RealtimeURL is where the client opens its WebSocket for a live race.
+	RealtimeURL string
 	// TrustProxy reads the client's address from X-Forwarded-For. Only safe
 	// when every request comes through our own proxy.
 	TrustProxy bool
@@ -62,6 +64,7 @@ func Load(getenv func(string) string) (Config, error) {
 		RedisURL:    get("REDIS_URL", "redis://localhost:6379"),
 		RunWorker:   getenv("RUN_WORKER") != "false",
 		AppURL:      strings.TrimRight(get("APP_URL", "http://localhost:5173"), "/"),
+		RealtimeURL: get("REALTIME_URL", "ws://localhost:8081/rt"),
 		TrustProxy:  getenv("TRUST_PROXY") == "true",
 	}
 	if cfg.Port == "" {
@@ -75,6 +78,10 @@ func Load(getenv func(string) string) (Config, error) {
 		problems = append(problems, fmt.Errorf("APP_URL: %q is not an absolute URL", cfg.AppURL))
 	} else if production && u.Scheme != "https" {
 		problems = append(problems, errors.New("APP_URL must be https in production"))
+	}
+	// A page served over https can't open a ws address.
+	if u, err := url.Parse(cfg.RealtimeURL); err != nil || u.Host == "" || (u.Scheme != "wss" && (production || u.Scheme != "ws")) {
+		problems = append(problems, fmt.Errorf("REALTIME_URL: %q is not a WebSocket URL, which in production has to be wss", cfg.RealtimeURL))
 	}
 	if production || getenv("SMTP_ADDR") != "" {
 		cfg.SMTP = &SMTP{

@@ -72,7 +72,7 @@ That reuse does not need separate deployments. A part becomes its own service on
 | Between services (core, realtime, coach) | internal HTTP/JSON with timeouts; gRPC optional later |
 | Asynchronous side effects | a River job, inserted in the same transaction as the change (`InsertTx`), so it exists exactly when the change does. That is what an outbox table is for, so there is no second one. NATS JetStream once two separate services consume the same events |
 | Browser → core | session cookie, through Vercel. Vercel adds a secret header, and Caddy lets nothing in without it, so the visitor's address that Vercel passes on can be trusted for rate limits |
-| Browser → realtime | a short-lived **signed race ticket** (PASETO, or a JWT signed with Ed25519) issued by core. Realtime verifies it without a DB call; single use is enforced in Redis (`SET NX` on the ticket id) |
+| Browser → realtime | a **race ticket** from core: a random string that Redis keeps for a minute, and that is deleted as it is read (§3). It isn't signed: it may count only once, so realtime has to ask Redis anyway, and this way there is no key to guard and replace |
 | Service → service | a shared secret or mTLS on the private network |
 
 ### 2.4 Auth (identity module)
@@ -90,14 +90,24 @@ That reuse does not need separate deployments. A part becomes its own service on
 
 ## 3. Live races (realtime service)
 
-1. `POST /v1/typing/races`, or a matchmaking queue. Core creates the race and its passage, and signs one ticket per participant.
-2. The client opens a WSS connection with its ticket. A **room actor** runs one goroutine that owns the room state and reads an inbox channel. One Go process holds thousands of rooms.
-3. **Clock sync:** about 5 ping/pong rounds. The client keeps the sample with the lowest round trip, then the server sends `startAt`.
-4. Clients stream keystroke batches about every 50–100 ms: `{ seq, events: [{ key, elapsedMs }] }`. The server replays each batch through the Go `resolveWordKey` and counters. It broadcasts **its own** progress figures about 10 times a second, so other players never see what a client merely claims.
-5. Claimed times must agree with arrival times: a key cannot be claimed earlier than the server received it, beyond a set tolerance. The server decides the finish order.
-6. At the end, each full session goes through the same ingestion pipeline as a solo run (DATA_FLOW §9.3), marked `ranked`, with the race id.
+Up to 5 players type the same text at the same time, signed in or as guests (`guest-4821`), and the highest net WPM wins. There are two ways in:
 
-Start with one instance and in-memory rooms. For several instances, add a Redis room directory and pub/sub, or route connections by race id.
+- **A private room**, by link. Whoever has been there longest is the host, picks the mode and starts the race. A rematch in the same room gets another text. The text is generated, so for signed-in players the run can go on a leaderboard.
+- **A quick match** with whoever is there. It starts 10 seconds after the second player comes. Whoever is still alone after 20 seconds races recordings of up to 3 runs near their own speed, unless their owners opted out. The text is one of the quotes or stories (Phase 6).
+
+How it works:
+
+1. **Ticket.** `POST /v1/typing/race-tickets`, with the code of a room or without one for a new room. Core answers with a random string, which Redis keeps for a minute together with the room and the player. Realtime reads and deletes it in one step (`GETDEL`), so it counts once.
+2. **Connection.** The client opens a WebSocket at the ticket's `url` and sends the ticket first. A room opens when its first player enters and closes a minute after the last one left, so an old link still works.
+3. **The room** is an **actor** (`internal/competition/room`): one goroutine owns everything about it and reads an inbox channel, so nothing needs a lock. One Go process holds thousands of them.
+4. **Messages.** Whenever anything changes, everybody gets the whole state of the room and not just the change. Whoever joins late or comes back therefore needs nothing that was sent before. Only the progress of a race comes separately, 10 times a second.
+5. **Clock sync:** about 5 ping/pong rounds, of which the client keeps the one with the lowest round trip. The state then says when the race starts, 3 seconds ahead.
+6. **Keys** come in batches about every 50–100 ms: `{ seq, keys: [{ key, at }] }`. The server replays them through the Go port and sends out **its own** progress figures, so nobody sees what a client merely claims. A key that arrives counts as typed at most a second ago, whatever its `at` says.
+7. **Dropped connections.** The seat is kept for 10 seconds. A client that comes back reads in the state which batch arrived last and sends the rest. Such a run finishes but doesn't rank, because nobody can tell how fast keys were typed that arrive that late.
+8. **Nobody holds up a room.** A send never waits: a player whose connection can't keep up counts as dropped. A racer who types nothing for 30 seconds is out.
+9. **The end.** Each signed-in player's run goes through the same pipeline as a solo run (DATA_FLOW §9.3), and the race goes into the `competition` schema. Of guests only their number is kept.
+
+Start with one instance and in-memory rooms. For several instances, add a Redis room directory and pub/sub, or route connections by room: the ticket's `url` can name the instance.
 
 ---
 
@@ -346,8 +356,11 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 **Phase 6: realtime races (the first real microservice)**
 
 - Build:
-  - `cmd/realtime`, as described in §3.
-  - The `competition` schema.
+  - Race tickets and the `competition` schema, in `internal/competition`.
+  - The room actor, in `internal/competition/room`. Its tests are its specification.
+  - `cmd/realtime`: the WebSockets, the rooms that are open, and saving the races.
+  - Client: the way into a room, its lobby, and the lanes of the others.
+  - Race texts: quotes from public-domain books and short stories of our own, 40–60 words each, in `internal/typing/text/passages.json`. They are only what a test is typed on, as random words are, and not a mode. Runs on them have no personal best and no leaderboard, because a text can be learned by heart. No user can choose one yet: meaningful texts are what the explore activity will bring.
 - Done when:
   - two browsers race each other;
   - a modified client that claims progress it never typed gets no credit and is flagged;

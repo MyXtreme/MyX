@@ -14,7 +14,7 @@ Then `pnpm dev` from the root: the app forwards `/v1` to port 8080. Emails go to
 
 With a `.env` (see `.env.example`) the driver and URL come from there: run `goose up`, or add `-env=none` to the command above.
 
-`go test ./...` skips the database tests unless `TEST_DATABASE_URL` is set, and those with leaderboards or shared rate limits unless `TEST_REDIS_URL` is too (`redis://localhost:6379`). Each one creates and drops a database of its own, and deletes its own Redis keys, so the development ones are safe to use.
+`go test ./...` skips the database tests unless `TEST_DATABASE_URL` is set, and those with leaderboards, race tickets or shared rate limits unless `TEST_REDIS_URL` is too (`redis://localhost:6379`). Each one creates and drops a database of its own, and deletes its own Redis keys, so the development ones are safe to use.
 
 After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; after changing a query or migration, `pnpm --filter @myx/core generate`.
 
@@ -23,9 +23,10 @@ After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; afte
 | `APP_ENV` | `development` | `production` refuses to start unless everything below except `PORT`, `RUN_WORKER` and `TRUST_PROXY` is set |
 | `PORT` | `8080` | |
 | `DATABASE_URL` | the compose database | |
-| `REDIS_URL` | the compose Redis | while it is unreachable there are no leaderboards, and each process counts rate limits for itself |
+| `REDIS_URL` | the compose Redis | while it is unreachable there are no leaderboards or live races, and each process counts rate limits for itself |
 | `RUN_WORKER` | on | `false` leaves the background jobs to `cmd/worker`. Without either, no email is sent |
 | `APP_URL` | `http://localhost:5173` | where emailed links point; `https` also makes the cookie `Secure` |
+| `REALTIME_URL` | `ws://localhost:8081/rt` | where the app opens its WebSocket for a live race; `wss` in production |
 | `TRUST_PROXY` | off | `true` behind our own proxy: rate limits then use `X-Forwarded-For` |
 | `SMTP_ADDR`, `SMTP_USERNAME`, `SMTP_PASSWORD`, `MAIL_FROM` | emails go to the log | the email provider, over STARTTLS (port 587) |
 
@@ -61,7 +62,8 @@ internal/typing/       Go port of @myx/typing-core: model/, text/, recording/ (w
                        + ingest/ (the checks on an upload), and the service and
                        handler for uploads, history, personal bests and run tickets
 internal/leaderboard/  entries in Postgres, their order in Redis sorted sets
-internal/competition/  races, race tickets, results (core's side of realtime)
+internal/competition/  race tickets (Redis) and the races that are over
+                       + room/, one live race room: an actor, so one goroutine owns it
 internal/coach/        skill profiles, drill generation
 internal/content/      library catalog (MyXread)
 migrations/            goose SQL migrations
@@ -85,7 +87,7 @@ The details ("More") exist only here. Their expected values are in `internal/typ
 - **PostgreSQL:** one schema per module (`identity`, `profile`, `typing`, `leaderboard`, `platform`, `competition`, `coach`, `content`).
   - `typing.sessions` stays narrow (ids, mode, verdict, metrics JSONB with its `schemaVersion`).
   - The raw record lives in `typing.session_raw` as gzipped JSON, so history lists never load it. Postgres never looks inside, and gzip is about ten times smaller.
-- **Redis:** rate limits and leaderboards (sorted sets); later single-use race tickets, the race room directory and pub/sub. Read caching only after measuring. Everything in Redis can be rebuilt from Postgres.
+- **Redis:** rate limits, leaderboards (sorted sets) and race tickets; later the race room directory and pub/sub. Read caching only after measuring. Everything in Redis can be rebuilt from Postgres, or is over within a minute.
 - **Object storage (later):** raw key logs once the database grows, and library book bodies behind a CDN.
 - **Logs:** `slog` JSON on stdout → Loki/Grafana, with OpenTelemetry metrics and traces.
 - **Analytics:** Postgres tables partitioned by month first, then ClickHouse if analytical queries slow down normal traffic. No Cassandra.

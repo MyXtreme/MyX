@@ -398,6 +398,35 @@ paths:
                 $ref: "#/components/schemas/RunTicket"
         default:
           $ref: "#/components/responses/Error"
+  /v1/typing/race-tickets:
+    post:
+      operationId: createRaceTicket
+      summary: a way into a live race room, for users and guests
+      security:
+        - session: []
+        - {}
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              properties:
+                room:
+                  type: string
+                  description: the code of a friend's room, in either case; none opens a new room
+      responses:
+        "201":
+          description: issued; it opens one connection, within a minute
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RaceTicket"
+        default:
+          $ref: "#/components/responses/Error"
   /v1/typing/leaderboard:
     get:
       operationId: getLeaderboard
@@ -572,6 +601,21 @@ components:
         startWithinSeconds:
           type: integer
           description: a run started later than this may come back too late to rank
+    RaceTicket:
+      type: object
+      required: [room, ticket, url]
+      properties:
+        room:
+          type: string
+          pattern: "^[2-9BCDFGHJKMNPQRSTVWXYZ]{6}$"
+          description: the room's code, for the link that friends get
+        ticket:
+          type: string
+          description: a secret; the first message on the connection
+        url:
+          type: string
+          format: uri
+          description: the WebSocket to open
     LeaderboardPeriod:
       type: string
       enum: [day, week, all]
@@ -686,6 +730,7 @@ components:
             - invalid-password
             - invalid-token
             - invalid-preference
+            - invalid-room
             - invalid-session
             - inconsistent-session
             - session-conflict

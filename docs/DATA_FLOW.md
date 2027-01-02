@@ -624,6 +624,7 @@ The parity check is not a job but a CI test: Go table tests over `packages/typin
 | `GET /v1/me/preferences` | → `{ entries: { key: { value, updatedAt } } }`, only the saved keys | page load and sign-in (§12) |
 | `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204, also when a newer copy stays; 422 `invalid-preference` | sync listener (§12) |
 | `POST /v1/typing/tickets` | `{ completeOn, amount, difficulty }` → 201 `{ id, text, startWithinSeconds }` | a race before its first key (§9.5) |
+| `POST /v1/typing/race-tickets` | `{ room? }` → 201 `{ room, ticket, url }`, also for guests; 422 `invalid-room` | a live race (BACKEND §3); no client yet |
 | `POST /v1/typing/sessions` | §9.2 → 201, the `TypingRun` (§9.3) | submission listener |
 | `GET /v1/typing/sessions?cursor=` | → `{ items: [TypingRun], next }`, newest first | history |
 | `GET /v1/typing/sessions/:id` | → `{ run, session }` | past-run card |

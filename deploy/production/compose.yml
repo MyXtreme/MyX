@@ -26,6 +26,8 @@ services:
     environment:
       APP_ENV: production
       APP_URL: ${APP_URL:?}
+      # Not through Vercel, which passes on no WebSockets.
+      REALTIME_URL: wss://${API_DOMAIN:?}/rt
       DATABASE_URL: &database postgres://myx:${POSTGRES_PASSWORD:?}@postgres:5432/myx?sslmode=disable
       REDIS_URL: redis://redis:6379
       TRUST_PROXY: "true" # caddy passes on the visitor's address

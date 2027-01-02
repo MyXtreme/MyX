@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
+	"github.com/MyXtreme/MyX/services/core/internal/competition"
 	"github.com/MyXtreme/MyX/services/core/internal/identity"
 	"github.com/MyXtreme/MyX/services/core/internal/leaderboard"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/config"
@@ -40,10 +41,11 @@ type App struct {
 	Profiles *profile.Service
 	Boards   *leaderboard.Service
 	Typing   *typing.Service
+	Races    *competition.Service
 }
 
 // New connects and builds the modules. Without Postgres nothing works, so it
-// fails; without Redis only the leaderboards don't, so it only warns.
+// fails; without Redis only leaderboards and live races don't, so it only warns.
 func New(ctx context.Context, cfg config.Config) (*App, error) {
 	sender, err := newMailSender(cfg.SMTP)
 	if err != nil {
@@ -70,7 +72,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	}
 	client := redis.NewClient(redisOptions)
 	if err := client.Ping(pingCtx).Err(); err != nil {
-		slog.WarnContext(ctx, "redis unreachable: no leaderboards, and rate limits count per process", "err", err)
+		slog.WarnContext(ctx, "redis unreachable: no leaderboards or live races, and rate limits count per process", "err", err)
 	}
 	queue, err := jobs.NewQueue(pool)
 	if err != nil {
@@ -84,6 +86,7 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	a.Profiles = profile.NewService(pool)
 	a.Boards = leaderboard.NewService(pool, queue, client, redisPrefix, a.Accounts)
 	a.Typing = typing.NewService(pool, queue, a.Boards)
+	a.Races = competition.NewService(pool, client, redisPrefix, cfg.RealtimeURL)
 	return a, nil
 }
 

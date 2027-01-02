@@ -24,7 +24,7 @@ func TestLoadProductionRefusesMissingSettings(t *testing.T) {
 	if err == nil {
 		t.Fatal("want an error")
 	}
-	for _, want := range []string{"DATABASE_URL", "REDIS_URL", "SMTP_ADDR", "MAIL_FROM", "APP_URL must be https"} {
+	for _, want := range []string{"DATABASE_URL", "REDIS_URL", "SMTP_ADDR", "MAIL_FROM", "APP_URL must be https", "REALTIME_URL"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("error does not mention %q: %v", want, err)
 		}
@@ -34,7 +34,7 @@ func TestLoadProductionRefusesMissingSettings(t *testing.T) {
 func TestLoadProduction(t *testing.T) {
 	cfg, err := Load(env(map[string]string{
 		"APP_ENV": "production", "APP_URL": "https://myx.example/", "DATABASE_URL": "postgres://db",
-		"REDIS_URL": "redis://cache", "RUN_WORKER": "false",
+		"REDIS_URL": "redis://cache", "RUN_WORKER": "false", "REALTIME_URL": "wss://api.myx.example/rt",
 		"SMTP_ADDR": "smtp.example:587", "SMTP_USERNAME": "u", "SMTP_PASSWORD": "p", "MAIL_FROM": "a@myx.example",
 	}))
 	if err != nil {
@@ -42,6 +42,19 @@ func TestLoadProduction(t *testing.T) {
 	}
 	if !cfg.SecureCookies() || cfg.AppURL != "https://myx.example" || cfg.SMTP == nil || cfg.RunWorker {
 		t.Errorf("unexpected config: %+v", cfg)
+	}
+}
+
+func TestLoadRejectsARealtimeURLThatBrowsersRefuse(t *testing.T) {
+	for url, environment := range map[string]string{
+		"ws://api.myx.example/rt":    "production", // from a page served over https
+		"https://api.myx.example/rt": "development",
+		"localhost:8081":             "development",
+	} {
+		_, err := Load(env(map[string]string{"APP_ENV": environment, "REALTIME_URL": url}))
+		if err == nil || !strings.Contains(err.Error(), "REALTIME_URL: ") {
+			t.Errorf("%s in %s: %v", url, environment, err)
+		}
 	}
 }
 

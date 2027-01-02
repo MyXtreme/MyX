@@ -245,6 +245,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/typing/race-tickets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** a way into a live race room, for users and guests */
+        post: operations["createRaceTicket"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/typing/leaderboard": {
         parameters: {
             query?: never;
@@ -340,6 +357,17 @@ export interface components {
             /** @description a run started later than this may come back too late to rank */
             startWithinSeconds: number;
         };
+        RaceTicket: {
+            /** @description the room's code, for the link that friends get */
+            room: string;
+            /** @description a secret; the first message on the connection */
+            ticket: string;
+            /**
+             * Format: uri
+             * @description the WebSocket to open
+             */
+            url: string;
+        };
         /** @enum {string} */
         LeaderboardPeriod: "day" | "week" | "all";
         Leaderboard: {
@@ -391,7 +419,7 @@ export interface components {
              * @description what clients map to their own text
              * @enum {string}
              */
-            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-username" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "invalid-session" | "inconsistent-session" | "session-conflict" | "update-client" | "not-found" | "email-taken" | "username-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
+            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-username" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "invalid-room" | "invalid-session" | "inconsistent-session" | "session-conflict" | "update-client" | "not-found" | "email-taken" | "username-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
             /** @description for logs, not for users */
             message: string;
         };
@@ -886,6 +914,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RunTicket"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    createRaceTicket: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description any value; a foreign page cannot send a custom header */
+                "X-MyX-CSRF": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description the code of a friend's room, in either case; none opens a new room */
+                    room?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description issued; it opens one connection, within a minute */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RaceTicket"];
                 };
             };
             default: components["responses"]["Error"];

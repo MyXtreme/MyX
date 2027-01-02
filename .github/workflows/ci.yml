@@ -45,6 +45,9 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @myx/core run sqlc diff
       - run: pnpm turbo run typecheck lint test build
+      # Again for the code with many goroutines, now looking for data races.
+      - run: go test -race ./internal/competition/...
+        working-directory: services/core
 
   # What the server runs, for Oracle's Arm servers and for ordinary ones.
   image:

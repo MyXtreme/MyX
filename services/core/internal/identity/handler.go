@@ -71,6 +71,22 @@ func (h *Handler) RequireUser(next UserHandler) http.HandlerFunc {
 	}
 }
 
+// OptionalUser is RequireUser for routes that guests may use too. A guest is
+// the zero User, whose ID is not Valid.
+func (h *Handler) OptionalUser(next UserHandler) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var user User
+		if cookie, err := r.Cookie(cookieName); err == nil {
+			user, err = h.service.UserBySession(r.Context(), cookie.Value)
+			if err != nil && !errors.Is(err, ErrUnauthenticated) {
+				writeServiceError(w, r, err)
+				return
+			}
+		}
+		next(w, r, user)
+	}
+}
+
 func (h *Handler) limited(next http.HandlerFunc) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		if wait, ok := h.perIP.Allow(r.Context(), httpx.ClientIP(r, h.trustProxy)); !ok {
