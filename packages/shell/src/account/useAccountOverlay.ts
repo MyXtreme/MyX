@@ -27,9 +27,10 @@ export function useAccountOverlay() {
   const dispatch = useDispatch();
   const { open, view, token, notice } = useSelector(selectAccount);
   const { data } = useGetMeQuery();
-  // Two forms come before the account: an emailed link's, which works whoever
-  // is signed in, and the one that edits the account itself.
-  const user = token === null && view !== "profile" ? data : null;
+  // Some forms come before the account: an emailed link's, which works whoever
+  // is signed in, and those that change the account itself.
+  const changing = view === "profile" || view === "delete-account";
+  const user = token === null && !changing ? data : null;
 
   // The token leaves the address bar and the history as soon as it is read.
   useEffect(() => {

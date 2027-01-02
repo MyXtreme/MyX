@@ -381,6 +381,21 @@ func TestSaveRace(t *testing.T) {
 	}
 }
 
+func TestADeletedPlayerCostsNobodyTheRace(t *testing.T) {
+	f := newFixture(t)
+	gone := f.browser(t, "ada")
+	ada, bob := gone.enter("").Player, f.browser(t, "bob").enter("").Player
+	if res, answer := gone.post("/v1/me/delete", `{"password": "correct horse battery"}`); res.StatusCode != 204 {
+		t.Fatalf("delete = %d %s", res.StatusCode, answer)
+	}
+	if err := f.races.SaveRace(t.Context(), race(map[room.Player]string{ada: "a b c", bob: "a b c"}, ada, bob)); err != nil {
+		t.Fatal(err)
+	}
+	if got := f.participants(t); len(got) != 1 || got[0].User != "bob" || got[0].Place != 2 {
+		t.Errorf("participants = %+v, want bob, second", got)
+	}
+}
+
 func TestARaceOnAQuoteNamesIt(t *testing.T) {
 	f := newFixture(t)
 	ada := f.browser(t, "ada").enter("").Player

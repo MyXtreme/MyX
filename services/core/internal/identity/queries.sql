@@ -57,5 +57,10 @@ RETURNING user_id;
 -- name: GetUser :one
 SELECT id, email, email_verified_at FROM identity.users WHERE id = $1;
 
+-- name: DeleteUser :exec
+-- Every table with something about the user refers to this row, and loses its
+-- own with it (ON DELETE CASCADE).
+DELETE FROM identity.users WHERE id = $1;
+
 -- name: GetUsernames :many
 SELECT id, username FROM identity.users WHERE id = ANY(@ids::uuid[]);

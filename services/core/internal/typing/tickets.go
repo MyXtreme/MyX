@@ -10,6 +10,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgtype"
 
+	"github.com/MyXtreme/MyX/services/core/internal/identity"
 	"github.com/MyXtreme/MyX/services/core/internal/leaderboard"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
@@ -92,9 +93,11 @@ func NewTicketID() pgtype.UUID {
 	return id
 }
 
-// IssueRaceTickets stores the tickets of a live race that starts now.
+// IssueRaceTickets stores the tickets of a live race that starts now. A player
+// who has deleted their account meanwhile gets none, and the others keep theirs.
+// Doing it twice changes nothing.
 func (s *Service) IssueRaceTickets(ctx context.Context, race RaceTickets) error {
-	params := typingdb.CreateRaceTicketsParams{
+	params := typingdb.CreateRaceTicketParams{
 		CompleteOn:   string(race.Mode.CompleteOn),
 		Amount:       int32(race.Mode.Amount),
 		Punctuation:  race.Mode.Difficulty.Punctuation,
@@ -104,9 +107,12 @@ func (s *Service) IssueRaceTickets(ctx context.Context, race RaceTickets) error 
 		ValidSeconds: int32((longest(race.Mode) + uploadWithin).Seconds()),
 	}
 	for userID, ticketID := range race.Tickets {
-		params.UserIds, params.Ids = append(params.UserIds, userID), append(params.Ids, ticketID)
+		params.UserID, params.ID = userID, ticketID
+		if err := s.db.CreateRaceTicket(ctx, params); err != nil && !identity.IsGone(err) {
+			return err
+		}
 	}
-	return s.db.CreateRaceTickets(ctx, params)
+	return nil
 }
 
 // Passage makes up random words for a test of the mode.

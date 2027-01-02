@@ -210,6 +210,54 @@ func TestSignUpRejects(t *testing.T) {
 	}
 }
 
+func TestDeletingTheAccount(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.expect(401, "unauthenticated", "POST", "/v1/me/delete", map[string]string{"password": password})
+	b.signUp()
+	other := f.browser()
+	other.expect(200, "", "POST", "/v1/auth/sign-in", credentials(password))
+
+	b.expect(403, "wrong-password", "POST", "/v1/me/delete", map[string]string{"password": "not my password"})
+	b.expect(200, "", "GET", "/v1/me", nil)
+	b.expect(204, "", "POST", "/v1/me/delete", map[string]string{"password": password})
+	b.expect(401, "unauthenticated", "GET", "/v1/me", nil)
+	other.expect(401, "unauthenticated", "GET", "/v1/me", nil)
+	b.expect(401, "invalid-credentials", "POST", "/v1/auth/sign-in", credentials(password))
+
+	b.signUp() // the email and the username are free again
+}
+
+func TestDeletingIsNoWayToGuessThePassword(t *testing.T) {
+	f := newFixture(t)
+	b := f.browser()
+	b.signUp()
+	for range 5 {
+		b.expect(403, "wrong-password", "POST", "/v1/me/delete", map[string]string{"password": "not my password"})
+	}
+	b.do("POST", "/v1/me/delete", map[string]string{"password": "not my password"})
+	b.expect(429, "rate-limited", "POST", "/v1/me/delete", map[string]string{"password": password})
+}
+
+// Whoever adds a table with a user_id has to let it go with the user.
+func TestNothingOutlivesTheAccount(t *testing.T) {
+	f := newFixture(t)
+	var left []string
+	err := f.pool.QueryRow(t.Context(), `
+		SELECT coalesce(array_agg(c.table_schema || '.' || c.table_name), '{}')
+		FROM information_schema.columns c
+		WHERE c.column_name = 'user_id' AND NOT EXISTS (
+			SELECT 1 FROM pg_constraint k
+			WHERE k.conrelid = format('%I.%I', c.table_schema, c.table_name)::regclass
+				AND k.confrelid = 'identity.users'::regclass AND k.confdeltype = 'c')`).Scan(&left)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(left) > 0 {
+		t.Errorf("tables that keep a deleted user's rows: %v", left)
+	}
+}
+
 func TestChangingNames(t *testing.T) {
 	f := newFixture(t)
 	b := f.browser()

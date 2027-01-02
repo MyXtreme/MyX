@@ -14,6 +14,7 @@ export function useAccountPanel() {
   const error = signingOut.error ?? resending.error;
   return {
     onEdit: () => dispatch(accountViewChanged({ view: "profile" })),
+    onDelete: () => dispatch(accountViewChanged({ view: "delete-account" })),
     onSignOut: () => void signOut(),
     onResend: () => void resend(),
     pending: signingOut.isLoading || resending.isLoading,

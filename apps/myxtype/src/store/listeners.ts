@@ -10,6 +10,7 @@ import {
   runOpened,
 } from "../features/history/historySlice";
 import { selectInRoom } from "../features/race/room/roomSlice";
+import { leaveRoom } from "../features/race/room/roomThunks";
 import {
   activityChanged,
   sessionFinished,
@@ -42,6 +43,7 @@ import type { AppDispatch, RootState } from "./store";
  *   (none of this in a live race room, which brings its own: roomThunks.ts)
  * - a past run opens → its card takes the screen, over an unfinished test
  * - the user signs out → their past run closes
+ * - they delete their account → that too, and they leave a live race room
  * - finished runs are uploaded (submissionListeners.ts)
  */
 export const listeners = createListenerMiddleware();
@@ -82,9 +84,20 @@ startListening({
 });
 
 startListening({
-  matcher: myxApi.endpoints.signOut.matchFulfilled,
+  matcher: isAnyOf(
+    myxApi.endpoints.signOut.matchFulfilled,
+    myxApi.endpoints.deleteMe.matchFulfilled,
+  ),
   effect: (_action, api) => {
     api.dispatch(runClosed());
+  },
+});
+
+// A live race room knows the user by the name of the account.
+startListening({
+  matcher: myxApi.endpoints.deleteMe.matchFulfilled,
+  effect: (_action, api) => {
+    if (selectInRoom(api.getState())) api.dispatch(leaveRoom());
   },
 });
 
@@ -118,6 +131,7 @@ startListening({
   matcher: isAnyOf(
     myxApi.endpoints.getMe.matchFulfilled,
     myxApi.endpoints.signOut.matchFulfilled,
+    myxApi.endpoints.deleteMe.matchFulfilled,
   ),
   effect: (action, api) => {
     const state = api.getState();

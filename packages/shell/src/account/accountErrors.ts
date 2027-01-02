@@ -11,6 +11,7 @@ const MESSAGES: Partial<Record<ApiError["code"], string>> = {
   "email-taken": "This email already has an account.",
   "username-taken": "This username is taken. Try another.",
   "invalid-credentials": "Wrong email or password.",
+  "wrong-password": "That is not your password.",
   unauthenticated: "You are signed out. Sign in again.",
   "rate-limited": "Too many attempts. Wait a little and try again.",
 };

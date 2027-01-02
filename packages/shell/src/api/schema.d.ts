@@ -175,6 +175,23 @@ export interface paths {
         patch: operations["updateMe"];
         trace?: never;
     };
+    "/v1/me/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** delete the account with everything stored about it, for good */
+        post: operations["deleteMe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/me/preferences": {
         parameters: {
             query?: never;
@@ -609,7 +626,7 @@ export interface components {
              * @description what clients map to their own text
              * @enum {string}
              */
-            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-username" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "invalid-room" | "invalid-session" | "inconsistent-session" | "session-conflict" | "update-client" | "not-found" | "email-taken" | "username-taken" | "invalid-credentials" | "unauthenticated" | "rate-limited" | "internal";
+            code: "invalid-request" | "body-too-large" | "csrf" | "invalid-email" | "invalid-username" | "invalid-name" | "invalid-password" | "invalid-token" | "invalid-preference" | "invalid-room" | "invalid-session" | "inconsistent-session" | "session-conflict" | "update-client" | "not-found" | "email-taken" | "username-taken" | "invalid-credentials" | "wrong-password" | "unauthenticated" | "rate-limited" | "internal";
             /** @description for logs, not for users */
             message: string;
         };
@@ -926,6 +943,34 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["User"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    deleteMe: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description any value; a foreign page cannot send a custom header */
+                "X-MyX-CSRF": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description deleted; clears the session cookie */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

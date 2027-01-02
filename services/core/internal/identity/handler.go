@@ -48,6 +48,8 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("POST /v1/auth/password-reset/confirm", h.limited(h.confirmReset))
 	mux.HandleFunc("GET /v1/me", h.RequireUser(h.me))
 	mux.HandleFunc("PATCH /v1/me", h.limited(h.RequireUser(h.updateMe)))
+	// Not DELETE /v1/me: it has a body, which some proxies drop from a DELETE.
+	mux.HandleFunc("POST /v1/me/delete", h.limited(h.RequireUser(h.deleteMe)))
 }
 
 // UserHandler is a handler that runs only for a signed-in user.
@@ -127,6 +129,30 @@ func (h *Handler) updateMe(w http.ResponseWriter, r *http.Request, user User) {
 		return
 	}
 	writeUser(w, http.StatusOK, user)
+}
+
+func (h *Handler) deleteMe(w http.ResponseWriter, r *http.Request, user User) {
+	var body struct{ Password string }
+	if !httpx.ReadJSON(w, r, &body) {
+		return
+	}
+	if len(body.Password) > maxPasswordRunes*4 {
+		writeServiceError(w, r, ErrWrongPassword)
+		return
+	}
+	// Counted together with sign-ins, or this would be a second way to guess.
+	account := strings.ToLower(user.Email)
+	if wait, ok := h.passwords.Attempt(r.Context(), account); !ok {
+		httpx.WriteRateLimited(w, wait)
+		return
+	}
+	if err := h.service.Delete(r.Context(), user, body.Password); err != nil {
+		writeServiceError(w, r, err)
+		return
+	}
+	h.passwords.Reset(r.Context(), account)
+	h.setCookie(w, "", -1)
+	w.WriteHeader(http.StatusNoContent)
 }
 
 func (h *Handler) signUp(w http.ResponseWriter, r *http.Request) {
@@ -275,6 +301,7 @@ func writeServiceError(w http.ResponseWriter, r *http.Request, err error) {
 		{ErrEmailTaken, http.StatusConflict, "email-taken"},
 		{ErrUsernameTaken, http.StatusConflict, "username-taken"},
 		{ErrInvalidCredentials, http.StatusUnauthorized, "invalid-credentials"},
+		{ErrWrongPassword, http.StatusForbidden, "wrong-password"},
 		{ErrUnauthenticated, http.StatusUnauthorized, "unauthenticated"},
 	} {
 		if errors.Is(err, known.err) {

@@ -118,6 +118,17 @@ func (q *Queries) DeleteSession(ctx context.Context, tokenHash []byte) error {
 	return err
 }
 
+const deleteUser = `-- name: DeleteUser :exec
+DELETE FROM identity.users WHERE id = $1
+`
+
+// Every table with something about the user refers to this row, and loses its
+// own with it (ON DELETE CASCADE).
+func (q *Queries) DeleteUser(ctx context.Context, id pgtype.UUID) error {
+	_, err := q.db.Exec(ctx, deleteUser, id)
+	return err
+}
+
 const deleteUserSessions = `-- name: DeleteUserSessions :exec
 DELETE FROM identity.auth_sessions WHERE user_id = $1
 `

@@ -11,7 +11,7 @@ export interface AccountPanelProps {
 
 /** Who is signed in, whether their email is confirmed, and the way out. */
 export function AccountPanel({ user, children }: AccountPanelProps) {
-  const { onEdit, onSignOut, onResend, pending, resent, error } =
+  const { onEdit, onDelete, onSignOut, onResend, pending, resent, error } =
     useAccountPanel();
   return (
     <div className={styles.stack}>
@@ -57,6 +57,9 @@ export function AccountPanel({ user, children }: AccountPanelProps) {
             Send a new link
           </button>
         )}
+        <button type="button" className={styles.link} onClick={onDelete}>
+          Delete account
+        </button>
       </div>
     </div>
   );

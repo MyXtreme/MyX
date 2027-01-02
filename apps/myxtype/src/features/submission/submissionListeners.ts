@@ -85,6 +85,18 @@ export function startSubmissionListeners(startListening: AppStartListening) {
     },
   });
 
+  // Nobody is left to send them for, and nothing of a deleted account stays.
+  startListening({
+    matcher: myxApi.endpoints.deleteMe.matchFulfilled,
+    effect: (_action, api) => {
+      const userId = selectUserId(api.getOriginalState());
+      if (userId === undefined) return;
+      for (const { session } of pendingSessions.of(userId)) {
+        pendingSessions.remove(session.header.id);
+      }
+    },
+  });
+
   startListening({
     matcher: isAnyOf(
       myxApi.endpoints.getMe.matchFulfilled,

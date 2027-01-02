@@ -47,6 +47,24 @@ func (u *user) liveRace(n int, passage string, gapMs int64) (run Run, ticket pgt
 	return run, ticket
 }
 
+func TestADeletedPlayerCostsNobodyTheTicket(t *testing.T) {
+	f := newRankedFixture(t)
+	kim := f.user(t, "kim")
+	tickets := map[pgtype.UUID]pgtype.UUID{kim.account(): NewTicketID()}
+	for range 4 {
+		tickets[NewTicketID()] = NewTicketID() // users nobody has
+	}
+	if err := f.runs.IssueRaceTickets(t.Context(), RaceTickets{
+		Mode: ingest.Mode{CompleteOn: model.TextEnd, Amount: 2}, Text: "the fox", Tickets: tickets,
+	}); err != nil {
+		t.Fatal(err)
+	}
+	var stored int
+	if err := f.pool.QueryRow(t.Context(), "SELECT count(*) FROM typing.run_tickets").Scan(&stored); err != nil || stored != 1 {
+		t.Errorf("%d tickets, %v; want kim's", stored, err)
+	}
+}
+
 // passages returns two of the length.
 func passages(t *testing.T, length text.Length) (a, b *text.Passage) {
 	t.Helper()

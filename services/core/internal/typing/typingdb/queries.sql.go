@@ -11,19 +11,19 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
-const createRaceTickets = `-- name: CreateRaceTickets :exec
+const createRaceTicket = `-- name: CreateRaceTicket :exec
 INSERT INTO typing.run_tickets (
     id, user_id, complete_on, amount, punctuation, numbers, uppercase, text, expires_at
-)
-SELECT unnest($1::uuid[]), unnest($2::uuid[]),
-    $3, $4, $5, $6, $7, $8,
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8,
     now() + $9::integer * interval '1 second'
+)
 ON CONFLICT (id) DO NOTHING
 `
 
-type CreateRaceTicketsParams struct {
-	Ids          []pgtype.UUID
-	UserIds      []pgtype.UUID
+type CreateRaceTicketParams struct {
+	ID           pgtype.UUID
+	UserID       pgtype.UUID
 	CompleteOn   string
 	Amount       int32
 	Punctuation  bool
@@ -33,11 +33,11 @@ type CreateRaceTicketsParams struct {
 	ValidSeconds int32
 }
 
-// The same passage for everybody in a live race; the ids are made there.
-func (q *Queries) CreateRaceTickets(ctx context.Context, arg CreateRaceTicketsParams) error {
-	_, err := q.db.Exec(ctx, createRaceTickets,
-		arg.Ids,
-		arg.UserIds,
+// For one player of a live race, which makes the id.
+func (q *Queries) CreateRaceTicket(ctx context.Context, arg CreateRaceTicketParams) error {
+	_, err := q.db.Exec(ctx, createRaceTicket,
+		arg.ID,
+		arg.UserID,
 		arg.CompleteOn,
 		arg.Amount,
 		arg.Punctuation,

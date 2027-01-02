@@ -9,6 +9,7 @@ export type AccountView =
   | "sign-up"
   | "forgot-password"
   | "profile"
+  | "delete-account"
   | EmailLinkView;
 
 /** Views opened by a link from an email; they need its token. */

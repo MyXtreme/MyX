@@ -26,6 +26,8 @@ function submission(
       return endpoints.signUp.initiate({ email, username, password });
     case "profile":
       return endpoints.updateMe.initiate({ username, name });
+    case "delete-account":
+      return endpoints.deleteMe.initiate({ password });
     case "forgot-password":
       return endpoints.requestPasswordReset.initiate({ email });
     case "reset-password":

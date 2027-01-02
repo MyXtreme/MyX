@@ -232,6 +232,28 @@ paths:
                 $ref: "#/components/schemas/User"
         default:
           $ref: "#/components/responses/Error"
+  /v1/me/delete:
+    post:
+      operationId: deleteMe
+      summary: delete the account with everything stored about it, for good
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [password]
+              properties:
+                password:
+                  type: string
+      responses:
+        "204":
+          description: deleted; clears the session cookie
+        default:
+          $ref: "#/components/responses/Error"
   /v1/me/preferences:
     get:
       operationId: getPreferences
@@ -1033,6 +1055,7 @@ components:
             - email-taken
             - username-taken
             - invalid-credentials
+            - wrong-password
             - unauthenticated
             - rate-limited
             - internal

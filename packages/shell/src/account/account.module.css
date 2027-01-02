@@ -94,6 +94,14 @@
   color: var(--color-raised);
 }
 
+.submit[data-danger] {
+  background: var(--color-incorrect);
+}
+
+.submit[data-danger]:hover {
+  background: color-mix(in srgb, var(--color-incorrect) 88%, var(--color-primary));
+}
+
 .submit:disabled {
   opacity: 0.6;
   cursor: default;

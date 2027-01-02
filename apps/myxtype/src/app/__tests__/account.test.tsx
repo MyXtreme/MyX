@@ -55,6 +55,10 @@ function fakeServer({ signedIn = false } = {}) {
       case "/auth/sign-up":
         current = true;
         return { status: 201, body: user };
+      case "/me/delete":
+        if (body.password !== PASSWORD) return fail(403, "wrong-password");
+        current = false;
+        return { status: 204 };
       case "/auth/sign-out":
         current = false;
         return { status: 204 };
@@ -222,6 +226,38 @@ describe("account overlay", () => {
       ["PATCH", { username: "Ada", name: "" }],
       ["PATCH", { username: "iks_2", name: "Iks X." }],
     ]);
+  });
+
+  it("deletes the account, with the password", async () => {
+    fakeServer({ signedIn: true });
+    const run = (userId: string) =>
+      localStorage.setItem(
+        `myx:myxtype.pendingSession:${userId}`,
+        JSON.stringify({ userId, session: { header: { id: userId, endTimestamp: 1 } } }),
+      );
+    const store = renderApp();
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Account" }).title).toBe("Iks"),
+    );
+    run(USER.id);
+    run("2");
+    openAccount();
+    fireEvent.click(await screen.findByRole("button", { name: "Delete account" }));
+    await dialog("Delete account");
+    fill(/Password/, "wrong password");
+    submit("Delete for good");
+    expect((await screen.findByRole("alert")).textContent).toBe("That is not your password.");
+
+    fill(/Password/, PASSWORD);
+    submit("Delete for good");
+    const signIn = await dialog("Sign in");
+    expect(within(signIn).getByText("Your account is deleted.")).toBeTruthy();
+    expect(store.getState().shell.account.open).toBe(true);
+    // Their waiting runs go too, another user's stay.
+    expect(Object.keys(localStorage).filter((key) => key.includes("pendingSession"))).toEqual([
+      "myx:myxtype.pendingSession:2",
+    ]);
+    localStorage.clear();
   });
 
   it("confirms an email from its link and hides the token", async () => {

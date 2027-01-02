@@ -39,7 +39,8 @@ const (
 	// Argon2 takes any length; the cap only stops absurd input.
 	maxPasswordRunes = 128
 
-	uniqueViolation = "23505"
+	uniqueViolation     = "23505"
+	foreignKeyViolation = "23503"
 	// usernameIndex is the index that refuses a username someone has.
 	usernameIndex = "users_username_lower_key"
 )
@@ -53,6 +54,7 @@ var (
 	ErrEmailTaken         = errors.New("this email already has an account")
 	ErrUsernameTaken      = errors.New("this username is taken")
 	ErrInvalidCredentials = errors.New("wrong email or password")
+	ErrWrongPassword      = errors.New("wrong password")
 	ErrInvalidToken       = errors.New("this link is invalid or has expired")
 	ErrUnauthenticated    = errors.New("not signed in")
 )
@@ -201,6 +203,26 @@ func (s *Service) Rename(ctx context.Context, user User, username, name string) 
 	return user, nil
 }
 
+// Delete removes the account and everything stored about it, for good. It asks
+// for the password: a session alone could be a computer left unlocked.
+func (s *Service) Delete(ctx context.Context, user User, password string) error {
+	row, err := s.db.GetUserByEmail(ctx, user.Email)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return ErrUnauthenticated // deleted a moment ago, from elsewhere
+	}
+	if err != nil {
+		return err
+	}
+	match, err := s.hasher.verify(ctx, password, row.PasswordHash)
+	if err != nil {
+		return err
+	}
+	if !match {
+		return ErrWrongPassword
+	}
+	return s.db.DeleteUser(ctx, user.ID)
+}
+
 // SendVerification emails a new verification link, which replaces older ones.
 func (s *Service) SendVerification(ctx context.Context, user User) error {
 	if user.EmailVerified {
@@ -314,6 +336,13 @@ func hashToken(token string) []byte {
 
 func expiresIn(ttl time.Duration) pgtype.Timestamptz {
 	return pgtype.Timestamptz{Time: time.Now().Add(ttl), Valid: true}
+}
+
+// IsGone reports whether a row could not be stored because its user has been
+// deleted meanwhile.
+func IsGone(err error) bool {
+	pgErr, ok := errors.AsType[*pgconn.PgError](err)
+	return ok && pgErr.Code == foreignKeyViolation && strings.HasSuffix(pgErr.ConstraintName, "_user_id_fkey")
 }
 
 // takenError says what is taken when a unique index refused the query, and

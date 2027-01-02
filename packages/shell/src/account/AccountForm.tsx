@@ -35,7 +35,12 @@ export function AccountForm({ view, token }: AccountFormProps) {
         </p>
       )}
       <div className={styles.actions}>
-        <button type="submit" className={styles.submit} disabled={pending}>
+        <button
+          type="submit"
+          className={styles.submit}
+          data-danger={spec.danger}
+          disabled={pending}
+        >
           {spec.submit}
         </button>
         {spec.links.map((link) => (

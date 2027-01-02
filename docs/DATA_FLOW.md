@@ -405,6 +405,7 @@ Two settings are different. The on-screen keyboard belongs to the device and is 
 - Others only ever see the **username**. The name is optional, and only its owner gets to see it.
 - `getMe` answers `null` for somebody who is signed out: that is not an error.
 - **Signing out** empties the whole API cache. Settings stay on the device. Waiting runs stay too, until the same user is back.
+- **Deleting the account** needs the password. One deletion in the database takes everything with it, because every table refers to the user with `ON DELETE CASCADE`. The browser forgets the waiting runs and leaves a live race room. In a race that is on, the others keep their places.
 
 What MyX stores about its users, in their words, is on the [privacy page](../apps/myxtype/privacy/index.html). Whoever changes what is stored changes that page too.
 
@@ -433,6 +434,7 @@ Jobs are rows in Postgres, kept by River. One that follows from a change is adde
 | | Does |
 |---|---|
 | `GET`, `PATCH /v1/me` | the signed-in user; change username and name |
+| `POST /v1/me/delete` | delete the account; needs the password |
 | `POST /v1/auth/sign-up`, `sign-in`, `sign-out` | accounts |
 | `POST /v1/auth/verify-email`, `…/resend` | the emailed link, and a new one |
 | `POST /v1/auth/password-reset`, `…/confirm` | ask for a link, and use it |

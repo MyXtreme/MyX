@@ -79,6 +79,17 @@ export const myxApi = createApi({
         dispatch(myxApi.util.resetApiState());
       },
     }),
+    deleteMe: build.mutation<void, Body<"deleteMe">>({
+      query: (body) => ({ url: "/me/delete", method: "POST", body }),
+      onQueryStarted: async (_body, { dispatch, queryFulfilled }) => {
+        try {
+          await queryFulfilled;
+        } catch {
+          return; // the account is still there; the caller shows the error
+        }
+        dispatch(myxApi.util.resetApiState());
+      },
+    }),
     verifyEmail: build.mutation<void, Body<"verifyEmail">>({
       query: (body) => ({ url: "/auth/verify-email", method: "POST", body }),
       invalidatesTags: (_result, error) => (error ? [] : ["User"]),

@@ -179,14 +179,18 @@ func (s *Service) SaveRace(ctx context.Context, race room.Result) error {
 			if !ok {
 				continue
 			}
-			if err := db.InsertParticipant(ctx, competitiondb.InsertParticipantParams{
-				RaceID:   id,
-				UserID:   userID,
-				TicketID: race.Tickets[place.ID],
-				Place:    pgtype.Int4{Int32: int32(place.Place), Valid: place.Place > 0},
-				Wpm:      place.WPM,
-				Accuracy: place.Accuracy,
-			}); err != nil {
+			// In a savepoint: one who has deleted their account meanwhile must not
+			// cost the others the race.
+			if err := pgx.BeginFunc(ctx, tx, func(tx pgx.Tx) error {
+				return s.db.WithTx(tx).InsertParticipant(ctx, competitiondb.InsertParticipantParams{
+					RaceID:   id,
+					UserID:   userID,
+					TicketID: race.Tickets[place.ID],
+					Place:    pgtype.Int4{Int32: int32(place.Place), Valid: place.Place > 0},
+					Wpm:      place.WPM,
+					Accuracy: place.Accuracy,
+				})
+			}); err != nil && !identity.IsGone(err) {
 				return err
 			}
 		}

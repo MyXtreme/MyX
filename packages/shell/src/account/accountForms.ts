@@ -21,6 +21,8 @@ export interface AccountFormSpec {
   hint?: string;
   fields: readonly AccountField[];
   submit: string;
+  /** It destroys something: the button says so with its colour. */
+  danger?: boolean;
   /** Other views this one links to. */
   links: readonly { view: AccountView; label: string }[];
   /** Where a success leads. Without it the overlay closes. */
@@ -99,6 +101,15 @@ export const ACCOUNT_FORMS: Record<AccountView, AccountFormSpec> = {
     submit: "Save",
     links: [{ view: "sign-in", label: "Cancel" }],
     done: { view: "sign-in" },
+  },
+  "delete-account": {
+    title: "Delete account",
+    hint: "This deletes your account with all your runs, bests and settings. Nobody can bring them back. Enter your password if you are sure.",
+    fields: [PASSWORD],
+    submit: "Delete for good",
+    danger: true,
+    links: [{ view: "sign-in", label: "Cancel" }],
+    done: { view: "sign-in", notice: "Your account is deleted." },
   },
   "forgot-password": {
     title: "Forgot password",

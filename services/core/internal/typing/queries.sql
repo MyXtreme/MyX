@@ -53,14 +53,14 @@ INSERT INTO typing.run_tickets (
 )
 RETURNING id;
 
--- name: CreateRaceTickets :exec
--- The same passage for everybody in a live race; the ids are made there.
+-- name: CreateRaceTicket :exec
+-- For one player of a live race, which makes the id.
 INSERT INTO typing.run_tickets (
     id, user_id, complete_on, amount, punctuation, numbers, uppercase, text, expires_at
-)
-SELECT unnest(@ids::uuid[]), unnest(@user_ids::uuid[]),
-    @complete_on, @amount, @punctuation, @numbers, @uppercase, @text,
+) VALUES (
+    @id, @user_id, @complete_on, @amount, @punctuation, @numbers, @uppercase, @text,
     now() + @valid_seconds::integer * interval '1 second'
+)
 ON CONFLICT (id) DO NOTHING; -- stored by an earlier try
 
 -- name: RedeemTicket :one
