@@ -1,0 +1,94 @@
+# MyX on one server: everything but the apps themselves, which Vercel serves.
+# The settings come from .env next to this file. deploy.sh starts new versions;
+# README.md says how the rest is done.
+name: myx
+
+services:
+  # The only way in from the internet. Gets and renews the certificate itself.
+  caddy:
+    image: caddy:2.11-alpine
+    restart: unless-stopped
+    ports: ["80:80", "443:443"]
+    environment:
+      API_DOMAIN: ${API_DOMAIN:?}
+      ORIGIN_SECRET: ${ORIGIN_SECRET:?}
+    volumes:
+      # The folder and not the file: a file replaced by git stays the old one.
+      - ./caddy:/etc/caddy:ro
+      - caddy:/data
+    logging: &logging
+      driver: local # rotates by itself
+
+  # Also runs the background jobs.
+  api:
+    image: &core ghcr.io/myxtreme/myx-core:${VERSION:?}
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      APP_URL: ${APP_URL:?}
+      DATABASE_URL: &database postgres://myx:${POSTGRES_PASSWORD:?}@postgres:5432/myx?sslmode=disable
+      REDIS_URL: redis://redis:6379
+      TRUST_PROXY: "true" # caddy passes on the visitor's address
+      SMTP_ADDR: ${SMTP_ADDR:?}
+      SMTP_USERNAME: ${SMTP_USERNAME:?}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:?}
+      MAIL_FROM: ${MAIL_FROM:?}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_started }
+    logging: *logging
+
+  postgres:
+    image: postgres:18
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: myx
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+    volumes: ["postgres:/var/lib/postgresql"]
+    healthcheck:
+      # Over TCP: while it sets itself up, Postgres only answers on its socket.
+      test: pg_isready -h 127.0.0.1 -U myx
+      interval: 2s
+      retries: 30
+    logging: *logging
+
+  # No volume: everything in it can be rebuilt from Postgres.
+  redis:
+    image: redis:8
+    restart: unless-stopped
+    command: redis-server --save "" --appendonly no
+    logging: *logging
+
+  # The ones below don't keep running: the scripts call them.
+  migrate:
+    image: *core
+    profiles: [tools]
+    entrypoint: [/goose, -dir, /migrations]
+    command: up
+    environment:
+      GOOSE_DRIVER: postgres
+      GOOSE_DBSTRING: *database
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Copies backups to and from the bucket, here called "bucket:". Any storage
+  # that speaks S3 will do.
+  rclone:
+    image: rclone/rclone:1.76
+    profiles: [tools]
+    environment:
+      RCLONE_CONFIG: "" # no file: all its settings are here
+      RCLONE_CONFIG_BUCKET_TYPE: alias
+      RCLONE_CONFIG_BUCKET_REMOTE: s3:${BACKUP_BUCKET}
+      RCLONE_CONFIG_S3_TYPE: s3
+      RCLONE_CONFIG_S3_PROVIDER: Other
+      RCLONE_CONFIG_S3_ENDPOINT: ${BACKUP_ENDPOINT}
+      RCLONE_CONFIG_S3_REGION: ${BACKUP_REGION}
+      RCLONE_CONFIG_S3_ACCESS_KEY_ID: ${BACKUP_ACCESS_KEY_ID}
+      RCLONE_CONFIG_S3_SECRET_ACCESS_KEY: ${BACKUP_SECRET_ACCESS_KEY}
+      RCLONE_CONFIG_S3_NO_CHECK_BUCKET: "true" # the key need not be allowed to make one
+    volumes: ["~/backups:/backups"]
+
+volumes:
+  caddy:
+  postgres:

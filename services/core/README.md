@@ -44,7 +44,7 @@ After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; afte
 | `cmd/worker` | the background jobs (DATA_FLOW §14), which `cmd/api` also runs unless told not to; later recompute and skill profiles | 5 |
 | `cmd/realtime` | the WebSocket race server | 6 |
 
-The Docker image holds both the API (its entrypoint) and `/worker`. Each binary deploys on its own. They share code through `internal/`, so the Go port of `@myx/typing-core` exists once.
+The Docker image holds the API (its entrypoint), `/worker`, and the migrations with the tool that runs them (`/goose -dir /migrations up`). How it runs in production is in [deploy/production](../../deploy/production/README.md). Each binary deploys on its own. They share code through `internal/`, so the Go port of `@myx/typing-core` exists once.
 
 ## Planned layout
 

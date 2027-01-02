@@ -45,3 +45,47 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm --filter @myx/core run sqlc diff
       - run: pnpm turbo run typecheck lint test build
+
+  # What the server runs, for Oracle's Arm servers and for ordinary ones.
+  image:
+    needs: check
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: docker/setup-buildx-action@v4
+      - uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@v7
+        with:
+          context: services/core
+          platforms: linux/arm64,linux/amd64
+          push: true
+          tags: ghcr.io/myxtreme/myx-core:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  # Skipped until the repo has the variable DEPLOY_HOST, so until there is a
+  # server (deploy/production/README.md). The key can only run deploy.sh there.
+  deploy:
+    needs: image
+    if: vars.DEPLOY_HOST != ''
+    runs-on: ubuntu-latest
+    concurrency: deploy
+    steps:
+      - env:
+          DEPLOY_HOST: ${{ vars.DEPLOY_HOST }}
+          DEPLOY_HOST_KEY: ${{ vars.DEPLOY_HOST_KEY }}
+          DEPLOY_KEY: ${{ secrets.DEPLOY_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          echo "$DEPLOY_HOST_KEY" >~/.ssh/known_hosts
+          (umask 077 && echo "$DEPLOY_KEY" >~/.ssh/id_ed25519)
+          # shellcheck disable=SC2029 # meant to be filled in here
+          ssh "deploy@$DEPLOY_HOST" "$GITHUB_SHA"

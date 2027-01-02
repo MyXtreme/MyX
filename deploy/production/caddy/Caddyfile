@@ -1,0 +1,44 @@
+{
+	# HTTP/3 would need UDP port 443 open too, and nothing here gains from it.
+	servers {
+		protocols h1 h2
+	}
+}
+
+{$API_DOMAIN} {
+	# Headers hold cookies, the secret below and the visitor's address.
+	log {
+		format filter {
+			request>headers delete
+			resp_headers delete
+		}
+	}
+	encode
+	# The API has its own, lower limits; this stops what it should never see.
+	request_body {
+		max_size 2MB
+	}
+
+	# For the monitor that watches from outside.
+	@health path /healthz /readyz
+	handle @health {
+		reverse_proxy api:8080
+	}
+
+	# Browsers reach the API through Vercel, which adds the secret. Only then is
+	# X-Forwarded-For the visitor's address; anyone else could write in it
+	# whatever they like, and rate limits count by it.
+	@vercel header X-Origin-Secret {$ORIGIN_SECRET}
+	handle @vercel {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {header.X-Forwarded-For}
+			header_up -X-Origin-Secret
+			# While a deploy restarts the API, requests wait instead of failing.
+			lb_try_duration 15s
+		}
+	}
+
+	handle {
+		respond 403
+	}
+}

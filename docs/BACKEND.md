@@ -71,7 +71,7 @@ That reuse does not need separate deployments. A part becomes its own service on
 | Inside core | plain Go calls through module interfaces |
 | Between services (core, realtime, coach) | internal HTTP/JSON with timeouts; gRPC optional later |
 | Asynchronous side effects | a River job, inserted in the same transaction as the change (`InsertTx`), so it exists exactly when the change does. That is what an outbox table is for, so there is no second one. NATS JetStream once two separate services consume the same events |
-| Browser → core | session cookie |
+| Browser → core | session cookie, through Vercel. Vercel adds a secret header, and Caddy lets nothing in without it, so the visitor's address that Vercel passes on can be trusted for rate limits |
 | Browser → realtime | a short-lived **signed race ticket** (PASETO, or a JWT signed with Ed25519) issued by core. Realtime verifies it without a DB call; single use is enforced in Redis (`SET NX` on the ticket id) |
 | Service → service | a shared secret or mTLS on the private network |
 
@@ -209,7 +209,7 @@ services/
                       internal/{platform,identity,profile,typing,leaderboard,competition,coach,content}
                       migrations/, api/openapi.yaml
   coach/              FastAPI, only if Phase 7 needs Python at runtime
-deploy/               docker-compose.yml, Caddyfile
+deploy/               docker-compose.yml for development; production/ for the server
 ```
 
 See [services/core/README.md](../services/core/README.md) for what each package holds.
@@ -323,10 +323,11 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 
 **V1 release: deploy and observe**
 
+- Decided 2027-01-02: one server on Oracle Cloud's free tier, with Postgres on it, nightly backups to object storage, and an outside monitor that sends an email when the API is down or a backup is missing. The files are in [deploy/production](../deploy/production/README.md) and run on any small Linux server.
 - Build:
   - Caddy at the edge.
-  - Managed Postgres, or a VPS with automated backups.
-  - OpenTelemetry → Grafana (metrics, logs, traces).
+  - Automated backups, and a script that tests them.
+  - Later: OpenTelemetry → Grafana (metrics, logs, traces).
 - Done when: the app is live with accounts, sync and verified history, and a backup has been restored successfully at least once.
 
 ### After V1

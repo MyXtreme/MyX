@@ -1,0 +1,10 @@
+[Unit]
+Description=Back up the MyX database every night
+
+[Timer]
+OnCalendar=*-*-* 03:00:00 UTC
+# If the server was off at that time, as soon as it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

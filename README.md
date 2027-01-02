@@ -92,7 +92,7 @@ packages/
   utils/          small pure helpers
 services/
   core/           Go API
-deploy/           Docker Compose for local development
+deploy/           Docker Compose for local development, and the production server
 tooling/          shared TypeScript and ESLint configs
 brand/            logos, icons and Iks the cuttlefish
 docs/             design documents
