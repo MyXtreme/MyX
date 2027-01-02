@@ -23,6 +23,15 @@ export const RHYTHM_THRESHOLDS = {
   MIN_SEGMENT_MS: 600, // shorter typing fragments join their neighbour
 };
 
+/**
+ * How long a test can be, in seconds and in words. The server refuses any
+ * other: allow more in services/core/internal/typing/ingest/integrity.go first.
+ */
+export const TEST_LENGTHS = {
+  duration: { min: 5, max: 600 },
+  wordRange: { min: 5, max: 500 },
+} as const;
+
 export const DEFAULT_TYPING_CONFIG: TypingConfiguration = {
   duration: 30,
   wordRange: 25,

@@ -197,6 +197,46 @@ describe("settings overlay", () => {
     });
   });
 
+  it("takes a time and a word count of the user's own", () => {
+    const { store, storage } = renderApp();
+    const dialog = openSettings();
+    const time = within(dialog).getByRole("textbox", { name: "Custom time" });
+    const words = within(dialog).getByRole("textbox", { name: "Custom word count" });
+    const enter = (field: HTMLElement, value: string) => {
+      fireEvent.change(field, { target: { value } });
+      fireEvent.blur(field);
+    };
+    const config = () => store.getState().typingPrefs.config;
+
+    enter(time, "45");
+    expect(config()).toMatchObject({ completeOn: "timeEnd", duration: 45 });
+    expect(current(dialog, "Length")).toBe("45 seconds");
+    // It stays on offer, in the bar too, beside the usual ones.
+    choose(dialog, "Length", "15 seconds");
+    choose(dialog, "Length", "45 seconds");
+    const bar = screen.getByRole("group", { name: "Test settings" });
+    expect(within(bar).getByRole("button", { name: "45", hidden: true })).toBeTruthy();
+
+    enter(words, "4o0"); // digits only
+    expect(config()).toMatchObject({ completeOn: "textEnd", wordRange: 40 });
+    expect(store.getState().session.session.body.text?.split(" ")).toHaveLength(40);
+    enter(words, "9999"); // the limit
+    expect((words as HTMLInputElement).value).toBe("500");
+    expect(config().wordRange).toBe(500);
+    expect(storage.data["myxtype.typingPrefs"]).toMatchObject({
+      customLengths: { duration: 45, wordRange: 500 },
+    });
+
+    // Escape brings back what was there; empty takes the length away.
+    fireEvent.change(words, { target: { value: "7" } });
+    fireEvent.keyDown(words, { key: "Escape" });
+    fireEvent.blur(words);
+    expect(config().wordRange).toBe(500);
+    enter(words, "");
+    expect(config()).toMatchObject({ completeOn: "textEnd", wordRange: 25 });
+    expect(current(dialog, "Length")).toBe("25 words");
+  });
+
   it("switches modifiers and the start-line animation", () => {
     const { store } = renderApp();
     const dialog = openSettings();
@@ -213,6 +253,15 @@ describe("settings overlay", () => {
 
     fireEvent.click(within(dialog).getByRole("switch", { name: "Numbers" }));
     expect(store.getState().typingPrefs.config.difficulty.numbers).toBe(true);
+  });
+
+  it("hides the others' carets in a live race", () => {
+    const { store } = renderApp();
+    const dialog = openSettings();
+    fireEvent.click(within(dialog).getByRole("switch", { name: "Others' carets" }));
+    expect(store.getState().typingPrefs.rivalCarets).toBe(false);
+    // Their own runs are an account's business.
+    expect(within(dialog).queryByRole("switch", { name: "Let others race my runs" })).toBeNull();
   });
 
   it("applies the theme to the whole document and keeps it", () => {

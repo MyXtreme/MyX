@@ -262,6 +262,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/v1/typing/settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** what the user decided about their runs */
+        get: operations["getTypingSettings"];
+        /** replace them */
+        put: operations["putTypingSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/v1/typing/leaderboard": {
         parameters: {
             query?: never;
@@ -269,7 +287,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** the fastest ranked runs of one mode, one per user */
+        /**
+         * the fastest ranked runs of one mode, one per user
+         * @description Only 15, 30 and 60 seconds and 25, 50 and 100 words have a leaderboard; any other length is an invalid-request.
+         */
         get: operations["getLeaderboard"];
         put?: never;
         post?: never;
@@ -324,6 +345,10 @@ export interface components {
              */
             finishedAt: string;
             mode: components["schemas"]["TypingMode"];
+            /** @description of the quote or story it was typed on; null for random words */
+            source: components["schemas"]["TextSource"] | null;
+            /** @description how it did in a live race that is over; null otherwise, or without a place */
+            race: components["schemas"]["Placing"] | null;
             /**
              * @description flagged runs are kept but never count as a best or for a leaderboard
              * @enum {string}
@@ -338,9 +363,22 @@ export interface components {
             /** @enum {string} */
             activity: "measure" | "practice" | "compete" | "explore";
             completeOn: components["schemas"]["CompletionType"];
-            /** @description seconds for timeEnd, words for textEnd */
+            /** @description seconds for timeEnd (5 to 600), words for textEnd (5 to 500) */
             amount: number;
             difficulty: components["schemas"]["Difficulty"];
+        };
+        TextSource: {
+            title: string;
+            /** @description empty for a story of our own */
+            author: string;
+        };
+        Placing: {
+            place: number;
+            players: number;
+        };
+        TypingSettings: {
+            /** @description whether others may race the user's earlier runs; true until they say otherwise */
+            recordings: boolean;
         };
         /** @enum {string} */
         CompletionType: "timeEnd" | "textEnd";
@@ -358,15 +396,167 @@ export interface components {
             startWithinSeconds: number;
         };
         RaceTicket: {
-            /** @description the room's code, for the link that friends get */
+            /** @description the room's code, for the link that friends get; empty for a quick match */
             room: string;
-            /** @description a secret; the first message on the connection */
+            /** @description a secret for the first message on the connection; good for nothing else */
             ticket: string;
             /**
              * Format: uri
              * @description the WebSocket to open
              */
             url: string;
+        };
+        /** @description What a browser says on the WebSocket of a race ticket, as JSON text. The first message is enter, or resume after a connection broke. A player who leaves closes the WebSocket with the code 1000, or 1001 as a closed tab does; after any other end they may resume. */
+        RaceClientMessage: {
+            /** @constant */
+            type: "enter";
+            ticket: string;
+        } | {
+            /** @constant */
+            type: "resume";
+            /** @description from the welcome */
+            token: string;
+        } | {
+            /** @constant */
+            type: "ping";
+            /** @description comes back in the pong */
+            at: number;
+        } | {
+            /** @constant */
+            type: "setup";
+            setup: components["schemas"]["RaceSetup"];
+        } | {
+            /** @constant */
+            type: "start";
+        } | {
+            /** @constant */
+            type: "keys";
+            batch: components["schemas"]["RaceKeys"];
+        } | {
+            /** @constant */
+            type: "next";
+        };
+        /** @description What the server says. After refused, full and replaced it hangs up for good. Whenever else it does, the browser may resume. */
+        RaceServerMessage: {
+            /** @constant */
+            type: "welcome";
+            data: {
+                /** @description for resume */
+                token: string;
+            };
+        } | {
+            /** @constant */
+            type: "pong";
+            data: {
+                at: number;
+                /** @description the server's clock, in milliseconds since 1970 */
+                now: number;
+            };
+        } | {
+            /** @constant */
+            type: "refused";
+            data: {
+                /** @enum {string} */
+                code: "invalid-ticket" | "room-gone";
+            };
+        } | {
+            /** @constant */
+            type: "state";
+            data: components["schemas"]["RaceState"];
+        } | {
+            /** @constant */
+            type: "progress";
+            data: {
+                lanes: components["schemas"]["RaceLane"][];
+            };
+        } | {
+            /** @constant */
+            type: "full";
+            data: Record<string, never>;
+        } | {
+            /** @constant */
+            type: "replaced";
+            data: Record<string, never>;
+        };
+        /**
+         * @description up to 30 words, up to 60, up to 120, or more
+         * @enum {string}
+         */
+        QuoteLength: "short" | "medium" | "long" | "extra-long";
+        RaceSetup: {
+            mode: components["schemas"]["TypingMode"];
+            /** @description a quote or story of this length instead of random words; empty for random words */
+            quote: components["schemas"]["QuoteLength"] | "";
+        };
+        /** @description what a racer typed since the last batch */
+        RaceKeys: {
+            /** @description from 1 in every race, one higher each time */
+            seq: number;
+            keys: {
+                /** @description a character or Backspace */
+                key: string;
+                /** @description milliseconds since the start of the race */
+                at: number;
+            }[];
+        };
+        /** @description everything about a room; it comes whenever any of it changes */
+        RaceState: {
+            /** @description the id of whoever gets it */
+            you: string;
+            /** @description the last batch of theirs that came */
+            seq: number;
+            /** @description for the upload of their run; empty for a guest */
+            ticket: string;
+            quick: boolean;
+            /** @description empty in a quick match */
+            host: string;
+            /** @enum {string} */
+            phase: "lobby" | "countdown" | "racing" | "over";
+            /**
+             * Format: date-time
+             * @description when a quick match begins its countdown
+             */
+            startsAt: string | null;
+            setup: components["schemas"]["RaceSetup"];
+            /** @description longest here first */
+            players: {
+                id: string;
+                name: string;
+                /** @description dropped, and may still come back */
+                away: boolean;
+            }[];
+            /** @description the one that is on, from its countdown to its end */
+            race: components["schemas"]["RaceOn"] | null;
+            /** @description of the race before, until the next one starts */
+            places: components["schemas"]["RacePlace"][] | null;
+        };
+        RaceOn: {
+            mode: components["schemas"]["TypingMode"];
+            text: string;
+            source: components["schemas"]["TextSource"] | null;
+            /** Format: date-time */
+            startAt: string;
+            racers: components["schemas"]["Racer"][];
+        };
+        Racer: {
+            id: string;
+            name: string;
+            /** @description not them, but an earlier run of theirs */
+            recorded: boolean;
+        };
+        RaceLane: {
+            id: string;
+            /** @enum {string} */
+            status: "typing" | "finished" | "out";
+            /** @description the text index of their caret */
+            position: number;
+            wpm: number;
+        };
+        RacePlace: components["schemas"]["Racer"] & {
+            /** @description from 1; 0 for one who didn't finish */
+            place: number;
+            wpm: number;
+            accuracy: number;
         };
         /** @enum {string} */
         LeaderboardPeriod: "day" | "week" | "all";
@@ -934,6 +1124,8 @@ export interface operations {
                 "application/json": {
                     /** @description the code of a friend's room, in either case; none opens a new room */
                     room?: string;
+                    /** @description into a quick match instead, with whoever is there */
+                    quick?: boolean;
                 };
             };
         };
@@ -946,6 +1138,53 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["RaceTicket"];
                 };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    getTypingSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description the settings, or the defaults */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TypingSettings"];
+                };
+            };
+            default: components["responses"]["Error"];
+        };
+    };
+    putTypingSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description any value; a foreign page cannot send a custom header */
+                "X-MyX-CSRF": components["parameters"]["Csrf"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TypingSettings"];
+            };
+        };
+        responses: {
+            /** @description saved */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
             };
             default: components["responses"]["Error"];
         };

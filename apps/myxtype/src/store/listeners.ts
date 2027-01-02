@@ -9,6 +9,7 @@ import {
   runClosed,
   runOpened,
 } from "../features/history/historySlice";
+import { selectInRoom } from "../features/race/room/roomSlice";
 import {
   activityChanged,
   sessionFinished,
@@ -16,6 +17,7 @@ import {
   sessionStarted,
 } from "../features/session/state/sessionSlice";
 import {
+  customLengthChanged,
   difficultyChanged,
   durationChosen,
   wordRangeChosen,
@@ -37,6 +39,7 @@ import type { AppDispatch, RootState } from "./store";
  *   account → a passage that fits them
  * - the user signs in or out before a race, or its ticket gets old → a new
  *   passage
+ *   (none of this in a live race room, which brings its own: roomThunks.ts)
  * - a past run opens → its card takes the screen, over an unfinished test
  * - the user signs out → their past run closes
  * - finished runs are uploaded (submissionListeners.ts)
@@ -71,7 +74,7 @@ startListening({
     api.dispatch(accountClosed());
     // The test leaves the screen, and an unfinished run has no result.
     const { session, typingPrefs } = api.getState();
-    if (session.status !== "running") return;
+    if (session.status !== "running" || selectInRoom(api.getState())) return;
     api.dispatch(
       sessionReset({ keepText: false, configuration: typingPrefs.config }),
     );
@@ -92,20 +95,23 @@ startListening({
     activityChanged,
     durationChosen,
     wordRangeChosen,
+    customLengthChanged,
     difficultyChanged,
     preferencesHydrated,
   ),
   effect: (_action, api) => {
     const current = api.getState();
-    if (current.session.status !== "idle") return;
+    if (current.session.status !== "idle" || selectInRoom(current)) return;
     if (!needsNewPassage(api.getOriginalState(), current)) return;
     api.dispatch(regenerateText());
   },
 });
 
-/** A race that waits for its first key. */
-const isRaceWaiting = ({ session }: RootState) =>
-  session.activity === "compete" && session.status === "idle";
+/** A race of the user's own that waits for its first key. */
+const isRaceWaiting = (state: RootState) =>
+  state.session.activity === "compete" &&
+  state.session.status === "idle" &&
+  !selectInRoom(state);
 
 // Signed in or out while a race waits: now it can rank, or no longer does.
 startListening({

@@ -91,6 +91,10 @@ export function alignWords(text: string, typed: string): WordAlignment {
   return { chars, caret: caretOf(words, inputs, text.length) };
 }
 
+/** The caret alone, for a long text that is typed key by key. */
+export const findCaret = (text: string, typed: string): AlignedCaret =>
+  caretOf(textWords(text), typedWords(typed), text.length);
+
 function caretOf(
   words: readonly TextWord[],
   inputs: readonly string[],

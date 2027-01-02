@@ -4,6 +4,7 @@ import {
   DEFAULT_RESULTS_CONFIGURATION,
   DEFAULT_TYPING_CONFIG,
   SPEED_METRIC_IDS,
+  TEST_LENGTHS,
   type ActiveSpeedMetrics,
   type ResultsConfiguration,
   type TypingConfiguration,
@@ -56,21 +57,31 @@ export const TYPING_PREFS_KEY = "myxtype.typingPrefs";
 
 type SpeedWindows = ResultsConfiguration["speed"]["windows"];
 
+/** A time and a word count of the user's own, offered beside the usual ones. */
+export type CustomLengths = Record<keyof typeof TEST_LENGTHS, number | null>;
+
 /** Typing preferences kept between visits. */
 export interface TypingPrefsState {
   config: TypingConfiguration;
+  customLengths: CustomLengths;
   results: ResultsConfiguration;
   appearance: TypingAppearance;
   /** Drops a running test. */
   restartKey: RestartKey;
+  /** In a live race: the others' carets in the text. */
+  rivalCarets: boolean;
 }
 
 export const DEFAULT_TYPING_PREFS: TypingPrefsState = {
   config: DEFAULT_TYPING_CONFIG,
+  customLengths: { duration: null, wordRange: null },
   results: DEFAULT_RESULTS_CONFIGURATION,
   appearance: DEFAULT_TYPING_APPEARANCE,
   restartKey: "Tab",
+  rivalCarets: true,
 };
+
+const COMPLETE_ON = { duration: "timeEnd", wordRange: "textEnd" } as const;
 
 export const typingPrefsSlice = createSlice({
   name: "typingPrefs",
@@ -85,6 +96,23 @@ export const typingPrefsSlice = createSlice({
     wordRangeChosen(state, action: PayloadAction<number>) {
       state.config.wordRange = action.payload;
       state.config.completeOn = "textEnd";
+    },
+    /**
+     * The user's own time or word count, and right away a test of that length.
+     * null takes it back, and the test with it.
+     */
+    customLengthChanged(
+      state,
+      { payload }: PayloadAction<{ of: keyof CustomLengths; length: number | null }>,
+    ) {
+      const { of, length } = payload;
+      if (length !== null) {
+        state.config[of] = length;
+        state.config.completeOn = COMPLETE_ON[of];
+      } else if (state.config[of] === state.customLengths[of]) {
+        state.config[of] = DEFAULT_TYPING_CONFIG[of];
+      }
+      state.customLengths[of] = length;
     },
     difficultyChanged(
       state,
@@ -113,6 +141,9 @@ export const typingPrefsSlice = createSlice({
     restartKeyChanged(state, action: PayloadAction<RestartKey>) {
       state.restartKey = action.payload;
     },
+    rivalCaretsChanged(state, action: PayloadAction<boolean>) {
+      state.rivalCarets = action.payload;
+    },
     /** The rolling and burst speed windows, in seconds. */
     speedWindowsChanged(state, action: PayloadAction<Partial<SpeedWindows>>) {
       Object.assign(state.results.speed.windows, action.payload);
@@ -136,6 +167,7 @@ export const typingPrefsSlice = createSlice({
 export const {
   durationChosen,
   wordRangeChosen,
+  customLengthChanged,
   difficultyChanged,
   speedLinesChanged,
   caretMotionChanged,
@@ -145,6 +177,7 @@ export const {
   startLineCueChanged,
   progressStyleChanged,
   restartKeyChanged,
+  rivalCaretsChanged,
   speedWindowsChanged,
 } = typingPrefsSlice.actions;
 
@@ -152,12 +185,17 @@ interface WithPrefs {
   typingPrefs: TypingPrefsState;
 }
 export const selectTypingConfig = (state: WithPrefs) => state.typingPrefs.config;
+export const selectCustomLengths = (state: WithPrefs) =>
+  state.typingPrefs.customLengths;
 export const selectResultsConfig = (state: WithPrefs) =>
   state.typingPrefs.results;
 export const selectTypingAppearance = (state: WithPrefs) =>
   state.typingPrefs.appearance;
 export const selectRestartKey = (state: WithPrefs) =>
   state.typingPrefs.restartKey;
+
+export const selectRivalCarets = (state: WithPrefs) =>
+  state.typingPrefs.rivalCarets;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null;
@@ -167,11 +205,16 @@ const isBool = (v: unknown) => typeof v === "boolean";
 const isFontSize = (v: unknown) =>
   (FONT_SIZES as readonly unknown[]).includes(v);
 const isPositive = (v: unknown) => typeof v === "number" && v > 0;
+const isLength = (of: keyof CustomLengths) => (v: unknown) =>
+  Number.isInteger(v) &&
+  TEST_LENGTHS[of].min <= (v as number) &&
+  (v as number) <= TEST_LENGTHS[of].max;
 
 /** Restores saved preferences, field by field, falling back to defaults. */
 export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
   const prefs = isRecord(saved) ? saved : {};
   const config = isRecord(prefs.config) ? prefs.config : {};
+  const custom = isRecord(prefs.customLengths) ? prefs.customLengths : {};
   const difficulty = isRecord(config.difficulty) ? config.difficulty : {};
   const results = isRecord(prefs.results) ? prefs.results : {};
   const speed = isRecord(results.speed) ? results.speed : {};
@@ -186,8 +229,12 @@ export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
 
   return {
     config: {
-      duration: pick(config.duration, base.config.duration, isPositive),
-      wordRange: pick(config.wordRange, base.config.wordRange, isPositive),
+      duration: pick(config.duration, base.config.duration, isLength("duration")),
+      wordRange: pick(
+        config.wordRange,
+        base.config.wordRange,
+        isLength("wordRange"),
+      ),
       completeOn: pick(
         config.completeOn,
         base.config.completeOn,
@@ -211,6 +258,10 @@ export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
           isBool,
         ),
       },
+    },
+    customLengths: {
+      duration: pick(custom.duration, null, isLength("duration")),
+      wordRange: pick(custom.wordRange, null, isLength("wordRange")),
     },
     results: {
       speed: {
@@ -263,5 +314,6 @@ export function sanitizeTypingPrefs(saved: unknown): TypingPrefsState {
     restartKey: pick(prefs.restartKey, base.restartKey, (v) =>
       (RESTART_KEYS as readonly unknown[]).includes(v),
     ),
+    rivalCarets: pick(prefs.rivalCarets, base.rivalCarets, isBool),
   };
 }

@@ -1,3 +1,5 @@
+import type { TypingRun } from "../../../store/api";
+import { hasLeaderboard } from "../../activities/lengths";
 import type {
   Submission,
   SubmissionStatus,
@@ -50,9 +52,13 @@ const RANKED: TagText = {
   tone: "good",
 };
 
+/** Races of the usual lengths meet on a leaderboard, but not on a quote. */
+const isRanked = ({ mode, source }: TypingRun) =>
+  mode.activity === "compete" && hasLeaderboard(mode) && source === null;
+
 /** What the result card says about a run's place in the history. */
 export function tagText({ status, run }: Submission): TagText | null {
-  const ranked = status === "accepted" && run?.mode.activity === "compete";
+  const ranked = status === "accepted" && run !== null && isRanked(run);
   const tag = ranked ? RANKED : TAGS[status];
   return tag && run?.personalBest
     ? { ...tag, label: `${tag.label} \u00b7 personal best` }

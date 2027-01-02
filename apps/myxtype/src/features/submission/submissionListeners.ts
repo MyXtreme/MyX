@@ -77,7 +77,7 @@ export function startSubmissionListeners(startListening: AppStartListening) {
       const check = validateSession(payload, "finished");
       const userId = selectUserId(api.getState());
       if (!check.valid || userId === undefined) return;
-      const ticket = selectTicket(api.getState())?.id;
+      const ticket = selectTicket(api.getState())?.id ?? undefined;
       const upload: SessionUpload = { session: check.session, ticket };
       pendingSessions.add({ userId, ...upload });
       const error = await send(api.dispatch, upload);

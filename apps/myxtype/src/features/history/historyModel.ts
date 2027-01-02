@@ -19,11 +19,34 @@ export const lengthLabel = ({
       .map((key) => DIFFICULTY_LABELS[key].toLowerCase()),
   ].join(" · ");
 
-/** What was typed, in a few words: "race · 30 s · numbers". */
-export const modeLabel = ({ activity, ...mode }: TypingMode): string =>
-  activity === MEASURE.id
-    ? lengthLabel(mode)
-    : `${activityLabel(activity).toLowerCase()} · ${lengthLabel(mode)}`;
+const ORDINALS = new Intl.PluralRules("en", { type: "ordinal" });
+const ORDINAL_ENDINGS: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: "st",
+  two: "nd",
+  few: "rd",
+};
+
+/** "2nd of 4". */
+export const placingLabel = ({ place, players }: NonNullable<TypingRun["race"]>) =>
+  `${place}${ORDINAL_ENDINGS[ORDINALS.select(place)] ?? "th"} of ${players}`;
+
+/**
+ * What was typed, in a few words: "race · 30 s · numbers", or after a live
+ * race on a quote "race · 2nd of 4 · Walden".
+ */
+export const runLabel = ({
+  mode: { activity, ...mode },
+  race,
+  source,
+}: Pick<TypingRun, "mode" | "race" | "source">): string =>
+  [
+    activity !== MEASURE.id && activityLabel(activity).toLowerCase(),
+    // Nobody to beat is no placing.
+    race && race.players > 1 && placingLabel(race),
+    source ? source.title : lengthLabel(mode),
+  ]
+    .filter(Boolean)
+    .join(" · ");
 
 /** As the interface: English, whatever the browser's language is. */
 const LOCALE = "en-GB";
@@ -81,7 +104,7 @@ export function historyDays(
       id: run.id,
       wpm: formatWhole(run.metrics.summary.wpm),
       accuracy: formatPercentOf100(run.metrics.summary.accuracy),
-      mode: modeLabel(run.mode),
+      mode: runLabel(run),
       time: timeOf(finished),
       personalBest: run.personalBest,
       flagged: run.verdict === "flagged",

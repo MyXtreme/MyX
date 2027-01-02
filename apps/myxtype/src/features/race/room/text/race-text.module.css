@@ -1,0 +1,53 @@
+/* The text takes what the lanes leave, like a test without its settings bar. */
+.race {
+  --header-height: 0px;
+
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  container-type: size;
+}
+
+.countdown {
+  font-size: var(--progress-size, var(--time-font-size));
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--color-accent);
+}
+
+/* Thinner and quieter than the user's own, in the colour of its lane. */
+.caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 3px;
+  height: 0.9em;
+  border-radius: 2px;
+  background: var(--data-amber);
+  opacity: 0.75;
+  pointer-events: none;
+  will-change: transform;
+}
+
+.caret[hidden] {
+  display: none;
+}
+
+.caret[data-tone="2"] {
+  background: var(--data-green);
+}
+
+.caret[data-tone="3"] {
+  background: var(--data-violet);
+}
+
+.caret[data-tone="4"] {
+  background: var(--data-teal);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .caret[data-animate="true"] {
+    transition: transform 120ms linear;
+  }
+}

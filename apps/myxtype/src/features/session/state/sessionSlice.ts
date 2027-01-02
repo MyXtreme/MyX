@@ -9,9 +9,10 @@ import {
   type TypingStatus,
 } from "@myx/typing-core";
 
-/** What a ranked run is typed with; the server checks the two together. */
+/** What a race is typed with; the server checks the two together. */
 export interface RunTicket {
-  id: string;
+  /** null for a guest in a live race: their run isn't stored. */
+  id: string | null;
   /** The whole passage; a timed run shows it in parts. */
   text: string;
 }

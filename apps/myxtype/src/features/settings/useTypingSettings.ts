@@ -1,3 +1,9 @@
+import { useGetMeQuery } from "@myx/shell";
+import { TEST_LENGTHS } from "@myx/typing-core";
+import {
+  useGetTypingSettingsQuery,
+  useUpdateTypingSettingsMutation,
+} from "../../store/api";
 import {
   DIFFICULTY_LABELS,
   HAS_ACTIVITY_CHOICE,
@@ -7,12 +13,16 @@ import {
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import {
   caretMotionChanged,
+  customLengthChanged,
   difficultyChanged,
   durationChosen,
   progressStyleChanged,
   restartKeyChanged,
+  rivalCaretsChanged,
+  selectCustomLengths,
   selectRestartKey,
   selectResultsConfig,
+  selectRivalCarets,
   selectTypingAppearance,
   selectTypingConfig,
   speedWindowsChanged,
@@ -27,11 +37,13 @@ import {
   ACTIVITY_GROUPS,
   BURST_WINDOWS_SEC,
   CARET_MOTION_GROUPS,
+  CUSTOM_LENGTHS,
   FONT_SIZE_GROUPS,
   PROGRESS_GROUPS,
   RESTART_KEY_GROUPS,
   ROLLING_WINDOWS_SEC,
   VISIBLE_LINE_GROUPS,
+  customLengthHint,
   lengthChoice,
   lengthGroups,
   parseLengthChoice,
@@ -46,6 +58,21 @@ export interface TypingModifierSetting {
 }
 
 /**
+ * Whether others may race the user's earlier runs. The server decides by it, so
+ * it is kept there and not among the preferences; null until it is known.
+ */
+function useSharedRuns() {
+  const { data: user } = useGetMeQuery();
+  const { data: settings } = useGetTypingSettingsQuery(undefined, { skip: !user });
+  const [update] = useUpdateTypingSettingsMutation();
+  if (!user || !settings) return null;
+  return {
+    checked: settings.recordings,
+    onChange: (recordings: boolean) => void update({ recordings }),
+  };
+}
+
+/**
  * MyXtype's sections of the settings overlay. They read and change the
  * typing slices only (typingPrefs, typingDevice, the session's activity), never another
  * app's or the shell's.
@@ -55,8 +82,11 @@ export function useTypingSettings() {
   const appearance = useAppSelector(selectTypingAppearance);
   const { fontSize, onChange: onFontSizeChange } = useFontSize();
   const config = useAppSelector(selectTypingConfig);
+  const custom = useAppSelector(selectCustomLengths);
   const { windows } = useAppSelector(selectResultsConfig).speed;
   const restartKey = useAppSelector(selectRestartKey);
+  const rivalCarets = useAppSelector(selectRivalCarets);
+  const sharedRuns = useSharedRuns();
   const keyboard = useOnScreenKeyboard();
   const activityId = useAppSelector(selectActivity);
   const activity = activityDefinition(activityId);
@@ -109,12 +139,21 @@ export function useTypingSettings() {
         : null,
       length: {
         value: lengthChoice(config),
-        groups: lengthGroups(activity, config),
+        groups: lengthGroups(activity, config, custom),
         onChange: (choice: ReturnType<typeof lengthChoice>) => {
           const { unit, amount } = parseLengthChoice(choice);
           dispatch(unit === "time" ? durationChosen(amount) : wordRangeChosen(amount));
         },
       },
+      customLengths: CUSTOM_LENGTHS.map(({ of, name, unit }) => ({
+        name,
+        hint: customLengthHint(of, unit),
+        unit,
+        value: custom[of],
+        ...TEST_LENGTHS[of],
+        onChange: (length: number | null) =>
+          dispatch(customLengthChanged({ of, length })),
+      })),
       modifiers,
       /** Phones always have it: nothing to choose there. */
       onScreenKeyboard: keyboard.phone
@@ -125,6 +164,13 @@ export function useTypingSettings() {
         groups: RESTART_KEY_GROUPS,
         onChange: (key: typeof restartKey) => dispatch(restartKeyChanged(key)),
       },
+    },
+    races: {
+      rivalCarets: {
+        checked: rivalCarets,
+        onChange: (on: boolean) => dispatch(rivalCaretsChanged(on)),
+      },
+      sharedRuns,
     },
     results: {
       rollingWindow: {

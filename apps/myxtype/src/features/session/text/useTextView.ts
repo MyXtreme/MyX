@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
-import { useAppSelector } from "../../../store/hooks";
-import { useTypingEngine } from "../engine/useTypingEngine";
 import {
-  selectTypingAppearance,
-  selectTypingConfig,
-} from "../preferences/typingPrefsSlice";
+  findCaret,
+  type TypingConfiguration,
+  type TypingStatus,
+} from "@myx/typing-core";
+import { useAppSelector } from "../../../store/hooks";
+import { selectTypingAppearance } from "../preferences/typingPrefsSlice";
 import { useTestProgress } from "../progress/useTestProgress";
-import { selectStatus } from "../state/sessionSlice";
 import { FONT_LINE_HEIGHTS } from "./fontSizes";
-import { generateTextTokens } from "./textTokens";
+import { liveWords } from "./textTokens";
 import { useAutoScroll } from "./useAutoScroll";
 import { useCaretPosition } from "./useCaretPosition";
 import { useFontSize } from "./useFontSize";
@@ -16,19 +16,31 @@ import { useFontSize } from "./useFontSize";
 /** No key for this long and the caret starts blinking. */
 const REST_AFTER_MS = 500;
 
-/** Everything the live test text shows, from the engine's current state. */
-export function useTypingSurface() {
-  const status = useAppSelector(selectStatus);
-  const config = useAppSelector(selectTypingConfig);
+/** A run as its engine describes it. */
+export interface LiveRun {
+  text: string;
+  typedText: string;
+  config: TypingConfiguration;
+  status: TypingStatus;
+  elapsedSeconds: number;
+  getElapsedMs: () => number;
+}
+
+/** Everything the text of a run shows, from the run's current state. */
+export function useTextView({
+  text,
+  typedText,
+  config,
+  status,
+  elapsedSeconds,
+  getElapsedMs,
+}: LiveRun) {
   const appearance = useAppSelector(selectTypingAppearance);
   const { fontSize } = useFontSize();
-  const { text, typedText, elapsedSeconds, getElapsedMs } = useTypingEngine();
 
-  const { tokens, caret } = useMemo(
-    () => generateTextTokens(text, typedText),
-    [text, typedText],
-  );
-  const { scrolledLines, setSpanRef, getSpan } = useAutoScroll(
+  const words = useMemo(() => liveWords(text, typedText), [text, typedText]);
+  const caret = useMemo(() => findCaret(text, typedText), [text, typedText]);
+  const { scrolledLines, setSpan, getSpan } = useAutoScroll(
     caret.textIndex,
     caret.extras,
   );
@@ -71,9 +83,9 @@ export function useTypingSurface() {
 
   return {
     text,
-    tokens,
+    words,
     scrolledLines,
-    setSpanRef,
+    setSpan,
     getSpan,
     caretRef,
     caretMotion: appearance.caretMotion,
@@ -90,3 +102,5 @@ export function useTypingSurface() {
     idle,
   };
 }
+
+export type TextViewModel = ReturnType<typeof useTextView>;

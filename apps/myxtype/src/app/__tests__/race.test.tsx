@@ -17,6 +17,7 @@ import { memoryPreferences, myxApi } from "@myx/shell";
 import type { FinishedSession } from "@myx/typing-core";
 import App from "../App";
 import {
+  customLengthChanged,
   durationChosen,
   wordRangeChosen,
 } from "../../features/session/preferences/typingPrefsSlice";
@@ -202,6 +203,23 @@ describe("a race", { timeout: FLOW_TIMEOUT_MS }, () => {
     expect(textOf(store)).toBe(whole);
     act(() => void store.dispatch(extendText()));
     expect(textOf(store)).toBe(whole);
+  });
+
+  it("has no leaderboard for a length of the user's own", async () => {
+    const server = fakeServer();
+    const store = await openRace();
+    await screen.findByText("Ranked");
+    act(() => void store.dispatch(customLengthChanged({ of: "wordRange", length: 40 })));
+    await screen.findByText("This length has no leaderboard.");
+    // The server still makes the passage, so the run can be verified.
+    expect(server.issued.at(-1)).toMatchObject({ completeOn: "textEnd", amount: 40 });
+    expect(textOf(store)?.split(" ")).toHaveLength(40);
+
+    const queries = server.boardQueries.length;
+    fireEvent.click(screen.getByRole("button", { name: "Leaderboard" }));
+    const dialog = await screen.findByRole("dialog", { name: "Leaderboard" });
+    await within(dialog).findByText("This length has no leaderboard.");
+    expect(server.boardQueries).toHaveLength(queries);
   });
 
   it("can be typed without a ticket, but says that it won't rank", async () => {

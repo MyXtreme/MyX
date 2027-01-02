@@ -6,6 +6,7 @@ import {
   type LeaderboardPeriod,
 } from "../../store/api";
 import { useAppDispatch, useAppSelector } from "../../store/hooks";
+import { hasLeaderboard } from "../activities/lengths";
 import { lengthLabel } from "../history/historyModel";
 import { selectTypingConfig } from "../session/preferences/typingPrefsSlice";
 import {
@@ -55,13 +56,15 @@ export function useLeaderboard() {
   const mode = raceModeOf(useAppSelector(selectTypingConfig));
   const period = useAppSelector(selectLeaderboardPeriod);
   const { data: user } = useGetMeQuery();
+  const exists = hasLeaderboard(mode);
   const { currentData: board, isError } = useGetLeaderboardQuery(
     { ...mode, period },
     // Others race too: a board is never kept from one opening to the next.
-    { skip: !user, refetchOnMountOrArgChange: true },
+    { skip: !user || !exists, refetchOnMountOrArgChange: true },
   );
 
   const message = (): string | null => {
+    if (!exists) return "This length has no leaderboard.";
     if (!user) return "Sign in to see the leaderboard.";
     if (isError) return "Can't load the leaderboard right now.";
     if (!board) return "Loading";

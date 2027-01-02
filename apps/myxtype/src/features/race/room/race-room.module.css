@@ -1,0 +1,49 @@
+/* Lanes on top and the rest in the middle of what they leave. */
+.room {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+  min-height: 0;
+}
+
+/* Always there, as a live region has to be. */
+.notice {
+  flex: none;
+  min-height: 1.25rem;
+  text-align: center;
+  font-size: 0.8125rem;
+  color: var(--color-secondary);
+}
+
+.ended {
+  margin: auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-sm);
+  text-align: center;
+}
+
+.actions {
+  display: flex;
+  gap: var(--space-sm);
+}
+
+.action {
+  padding: var(--space-xs) 12px;
+  border-radius: var(--corner-md);
+  font-weight: 600;
+  color: var(--color-accent);
+}
+
+.action:focus-visible {
+  outline: 1px solid var(--color-accent);
+}
+
+.touch {
+  display: flex;
+  flex: none;
+  justify-content: center;
+  padding-bottom: var(--space-xs);
+}

@@ -4,7 +4,7 @@ import { useAppDispatch, useAppSelector } from "../../store/hooks";
 import { sessionResults } from "../results/sessionResults";
 import { selectResultsConfig } from "../session/preferences/typingPrefsSlice";
 import type { Submission } from "../submission/submission";
-import { finishedLabel, modeLabel } from "./historyModel";
+import { finishedLabel, runLabel } from "./historyModel";
 import { runClosed } from "./historySlice";
 
 /**
@@ -22,7 +22,7 @@ export function usePastRun(id: string) {
     if (!results) return null;
     const { run } = past;
     const submission: Submission = { status: run.verdict, run };
-    const caption = `${finishedLabel(run.finishedAt)} \u00b7 ${modeLabel(run.mode)}`;
+    const caption = `${finishedLabel(run.finishedAt)} \u00b7 ${runLabel(run)}`;
     return { results, submission, caption };
   }, [past, config]);
 

@@ -68,7 +68,7 @@ const requestPassage =
   };
 
 /** A word test shows its whole passage, a timed one starts with a part. */
-const shownPart = (passage: string, config: TypingConfiguration) =>
+export const shownPart = (passage: string, config: TypingConfiguration) =>
   config.completeOn === "textEnd" ? passage : extended(passage, 0);
 
 /** The passage up to a chunk of words past `length`. */

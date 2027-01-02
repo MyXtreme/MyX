@@ -1,0 +1,177 @@
+/*
+ * A line per player:  ● name ───────●────────  82 wpm  98%
+ *
+ * Flat, like the rest: the track is a divider, and what was typed of it is in
+ * the player's colour. The user's is the accent, as their caret is; the others
+ * get the data palette, in the order they came.
+ */
+.lanes {
+  display: flex;
+  flex-direction: column;
+  flex: none;
+  width: 100%;
+  max-width: 860px;
+  margin: 0 auto;
+  padding: 0;
+  list-style: none;
+  font-size: 0.875rem;
+}
+
+.lane {
+  --lane: var(--color-accent);
+
+  display: grid;
+  grid-template-columns: 1.25rem minmax(0, 13rem) minmax(0, 1fr) 5rem 3.25rem;
+  align-items: center;
+  column-gap: var(--space-xs);
+  height: 28px;
+  color: var(--color-primary);
+}
+
+.lane[data-tone="1"] {
+  --lane: var(--data-amber);
+}
+
+.lane[data-tone="2"] {
+  --lane: var(--data-green);
+}
+
+.lane[data-tone="3"] {
+  --lane: var(--data-violet);
+}
+
+.lane[data-tone="4"] {
+  --lane: var(--data-teal);
+}
+
+.lane[data-away],
+.lane[data-status="out"] {
+  color: var(--color-secondary);
+}
+
+.place {
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--lane);
+}
+
+.lane[data-away] .dot,
+.lane[data-status="out"] .dot {
+  background: none;
+  box-shadow: inset 0 0 0 2px var(--lane);
+}
+
+.name {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  font-weight: 600;
+}
+
+.nameText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.name > svg {
+  flex: none;
+  color: var(--color-secondary);
+}
+
+.you {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.track {
+  position: relative;
+  height: var(--rc-divider-weight);
+  border-radius: var(--rc-divider-radius);
+  background: var(--rc-divider);
+}
+
+/* Scaled and not resized, so that it can move ten times a second. */
+.fill {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--lane);
+  transform: scaleX(var(--progress));
+  transform-origin: left;
+}
+
+/* The head of the line: where the player is. */
+.track::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 100%;
+  height: 8px;
+  margin-top: -4px;
+  background: radial-gradient(circle closest-side, var(--lane) 98%, transparent)
+    left / 8px 8px no-repeat;
+  transform: translateX(calc(var(--progress) * (100% - 8px)));
+}
+
+.lane[data-status="waiting"] .track::after {
+  content: none;
+}
+
+.wpm,
+.accuracy {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.wpm {
+  font-weight: 600;
+}
+
+.unit,
+.out {
+  font-size: 0.7rem;
+  font-weight: 400;
+  color: var(--color-secondary);
+}
+
+.accuracy {
+  font-size: 0.8125rem;
+  color: var(--color-secondary);
+}
+
+/* Between two reports a tenth of a second passes: the lane glides over it. */
+@media (prefers-reduced-motion: no-preference) {
+  .fill,
+  .track::after {
+    transition: transform 120ms linear;
+  }
+}
+
+@media (max-width: 719px) {
+  .lanes {
+    font-size: 0.8125rem;
+  }
+
+  .lane {
+    grid-template-columns: 1rem minmax(0, 7.5rem) minmax(0, 1fr) 3.75rem;
+    column-gap: 6px;
+    height: 24px;
+  }
+
+  .accuracy {
+    display: none;
+  }
+}

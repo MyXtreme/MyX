@@ -1,10 +1,10 @@
 import { SettingRow, SettingsSection } from "@myx/shell";
-import { Select, Toggle } from "@myx/ui";
+import { NumberField, Select, Toggle } from "@myx/ui";
 import { useTypingSettings } from "./useTypingSettings";
 
 /** MyXtype's sections of the shared settings overlay. */
 export function TypingSettings() {
-  const { text, session, results } = useTypingSettings();
+  const { text, session, races, results } = useTypingSettings();
 
   return (
     <>
@@ -38,6 +38,11 @@ export function TypingSettings() {
         <SettingRow name="Length">
           <Select label="Length" {...session.length} />
         </SettingRow>
+        {session.customLengths.map(({ name, hint, ...field }) => (
+          <SettingRow key={name} name={name} hint={hint}>
+            <NumberField label={name} placeholder="none" {...field} />
+          </SettingRow>
+        ))}
         {session.modifiers.map((modifier) => (
           <SettingRow key={modifier.key} name={modifier.label}>
             <Toggle
@@ -58,6 +63,20 @@ export function TypingSettings() {
         <SettingRow name="Restart key" hint="Drops a running test for a new one">
           <Select label="Restart key" {...session.restartKey} />
         </SettingRow>
+      </SettingsSection>
+
+      <SettingsSection title="Live races">
+        <SettingRow name="Others' carets" hint="Shows in the text where they are">
+          <Toggle label="Others' carets" {...races.rivalCarets} />
+        </SettingRow>
+        {races.sharedRuns && (
+          <SettingRow
+            name="Let others race my runs"
+            hint="When nobody else is there. They see your username"
+          >
+            <Toggle label="Let others race my runs" {...races.sharedRuns} />
+          </SettingRow>
+        )}
       </SettingsSection>
 
       <SettingsSection title="Results">

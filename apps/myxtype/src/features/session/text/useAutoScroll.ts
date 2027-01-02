@@ -14,10 +14,11 @@ export function useAutoScroll(caretIndex: number, caretExtras = 0) {
   const spanRefsMap = useRef<Map<number, HTMLSpanElement | null>>(new Map());
   const measureRef = useRef<() => void>(() => {});
 
-  const setSpanRef = (index: number) => (elem: HTMLSpanElement | null) => {
+  /** Registers the span at a text index, or takes it away. */
+  const setSpan = useCallback((index: number, elem: HTMLSpanElement | null) => {
     if (elem) spanRefsMap.current.set(index, elem);
     else spanRefsMap.current.delete(index);
-  };
+  }, []);
 
   const getSpan = useCallback(
     (index: number) => spanRefsMap.current.get(index) ?? null,
@@ -41,7 +42,7 @@ export function useAutoScroll(caretIndex: number, caretExtras = 0) {
   }, [caretIndex, caretExtras, getSpan]);
 
   useLayoutEffect(() => {
-    const content = getSpan(0)?.parentElement;
+    const content = getSpan(0)?.offsetParent;
     if (!content || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(() => measureRef.current());
     observer.observe(content);
@@ -50,7 +51,7 @@ export function useAutoScroll(caretIndex: number, caretExtras = 0) {
 
   return {
     scrolledLines: caretIndex === 0 ? 0 : caretLine,
-    setSpanRef,
+    setSpan,
     getSpan,
   };
 }

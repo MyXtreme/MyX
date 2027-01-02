@@ -6,7 +6,8 @@ import { ResultActions } from "./actions/ResultActions";
 interface TypingResultsProps {
   /** Left out after a race: its passage counts once. */
   onRetry?: () => void;
-  onNext: () => void;
+  /** Left out in a live race: the room has its own way on. */
+  onNext?: () => void;
   onLeaderboard?: () => void;
 }
 

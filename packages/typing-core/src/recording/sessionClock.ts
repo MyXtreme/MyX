@@ -12,9 +12,10 @@ export function createSessionClock() {
   /** Elapsed time frozen at stop; null while running or before the start. */
   let frozenMs: number | null = null;
 
-  const start = () => {
-    startTime = performance.now();
-    startWallTime = Date.now();
+  /** Starts now, or at a moment that has just passed (by performance.now()). */
+  const start = (at = performance.now()) => {
+    startTime = at;
+    startWallTime = Math.round(Date.now() - (performance.now() - at));
     frozenMs = null;
   };
 

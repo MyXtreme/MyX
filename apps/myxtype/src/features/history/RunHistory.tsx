@@ -30,7 +30,9 @@ export function RunHistory() {
                     {row.wpm} <span className={styles.unit}>wpm</span>
                   </span>
                   <span className={styles.accuracy}>{row.accuracy}</span>
-                  <span className={styles.mode}>{row.mode}</span>
+                  <span className={styles.mode} title={row.mode}>
+                    {row.mode}
+                  </span>
                   <span className={styles.mark}>
                     {row.personalBest && (
                       <Trophy size={14} role="img" aria-label="personal best" />

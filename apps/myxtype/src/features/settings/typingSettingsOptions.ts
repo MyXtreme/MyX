@@ -1,10 +1,16 @@
-import type { TypingActivity, TypingConfiguration } from "@myx/typing-core";
+import {
+  TEST_LENGTHS,
+  type TypingActivity,
+  type TypingConfiguration,
+} from "@myx/typing-core";
 import type { SelectGroup } from "@myx/ui";
 import { ACTIVITY_CHOICES, type ActivityDefinition } from "../activities/activities";
+import { lengthsToChoose } from "../activities/lengths";
 import {
   CARET_MOTIONS,
   FONT_SIZES,
   type CaretMotion,
+  type CustomLengths,
   type FontSize,
   type VisibleLines,
 } from "../session/preferences/typingPrefsSlice";
@@ -101,18 +107,22 @@ export function parseLengthChoice(choice: LengthChoice): {
   return { unit: unit === "time" ? "time" : "words", amount: Number(amount) };
 }
 
-/** The activity's durations and word counts, in two groups. */
+/** The durations and word counts to choose from, in two groups. */
 export function lengthGroups(
   activity: ActivityDefinition,
   config: TypingConfiguration,
+  custom: CustomLengths,
 ): SelectGroup<LengthChoice>[] {
-  const timed = config.completeOn === "timeEnd";
-  const durations = timed
-    ? withCurrent(activity.durations, config.duration)
-    : activity.durations;
-  const wordRanges = timed
-    ? activity.wordRanges
-    : withCurrent(activity.wordRanges, config.wordRange);
+  const durations = lengthsToChoose(
+    activity.durations,
+    custom.duration,
+    config.duration,
+  );
+  const wordRanges = lengthsToChoose(
+    activity.wordRanges,
+    custom.wordRange,
+    config.wordRange,
+  );
   return [
     {
       label: "Time",
@@ -130,6 +140,15 @@ export function lengthGroups(
     },
   ];
 }
+
+/** The fields for a length of the user's own. */
+export const CUSTOM_LENGTHS = [
+  { of: "duration", name: "Custom time", unit: "seconds" },
+  { of: "wordRange", name: "Custom word count", unit: "words" },
+] as const;
+
+export const customLengthHint = (of: keyof CustomLengths, unit: string) =>
+  `${TEST_LENGTHS[of].min} to ${TEST_LENGTHS[of].max} ${unit}, without a leaderboard`;
 
 export const ROLLING_WINDOWS_SEC = [3, 5, 10] as const;
 export const BURST_WINDOWS_SEC = [1, 2, 3, 5] as const;

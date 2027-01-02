@@ -6,6 +6,9 @@ export type TypingRun = ApiSchemas["TypingRun"];
 export type TypingMode = ApiSchemas["TypingMode"];
 /** A passage for one ranked run. */
 export type IssuedTicket = ApiSchemas["RunTicket"];
+/** A way into a live race room. */
+export type RaceTicket = ApiSchemas["RaceTicket"];
+export type TypingUserSettings = ApiSchemas["TypingSettings"];
 export type Leaderboard = ApiSchemas["Leaderboard"];
 export type LeaderboardEntry = ApiSchemas["LeaderboardEntry"];
 export type LeaderboardPeriod = ApiSchemas["LeaderboardPeriod"];
@@ -42,7 +45,7 @@ const gzip = (text: string) =>
 
 /** MyXtype's own endpoints, added to the API every MyX app shares. */
 export const typingApi = myxApi
-  .enhanceEndpoints({ addTagTypes: ["History"] })
+  .enhanceEndpoints({ addTagTypes: ["History", "TypingSettings"] })
   .injectEndpoints({
     endpoints: (build) => ({
       submitSession: build.mutation<TypingRun, SessionUpload>({
@@ -85,6 +88,36 @@ export const typingApi = myxApi
           timeout: TICKET_TIMEOUT_MS,
         }),
       }),
+      /** For a friend's room, a new one, or a quick match. */
+      createRaceTicket: build.mutation<
+        RaceTicket,
+        { room?: string; quick?: boolean }
+      >({
+        query: (body) => ({
+          url: "/typing/race-tickets",
+          method: "POST",
+          body,
+          timeout: TICKET_TIMEOUT_MS,
+        }),
+      }),
+      getTypingSettings: build.query<TypingUserSettings, void>({
+        query: () => "/typing/settings",
+        providesTags: ["TypingSettings"],
+      }),
+      updateTypingSettings: build.mutation<void, TypingUserSettings>({
+        query: (body) => ({ url: "/typing/settings", method: "PUT", body }),
+        // Shown at once; asked for again only if it didn't work.
+        onQueryStarted: async (body, { dispatch, queryFulfilled }) => {
+          const change = dispatch(
+            typingApi.util.updateQueryData("getTypingSettings", undefined, () => body),
+          );
+          try {
+            await queryFulfilled;
+          } catch {
+            change.undo();
+          }
+        },
+      }),
       getLeaderboard: build.query<
         Leaderboard,
         Omit<TypingMode, "activity"> & { period: LeaderboardPeriod }
@@ -102,4 +135,6 @@ export const {
   useGetHistoryInfiniteQuery,
   useGetRunQuery,
   useGetLeaderboardQuery,
+  useGetTypingSettingsQuery,
+  useUpdateTypingSettingsMutation,
 } = typingApi;

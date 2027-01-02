@@ -3,6 +3,7 @@ import { RestartButton } from "../features/session/restart/RestartButton";
 import { TouchTyping, TouchTypingHint } from "../features/session/touch/TouchTyping";
 import { LeaderboardSheet } from "../features/race/LeaderboardSheet";
 import { RaceBar } from "../features/race/RaceBar";
+import { RaceRoom } from "../features/race/room/RaceRoom";
 import { PastRun } from "../features/history/PastRun";
 import TypingResults from "../features/results/TypingResults";
 import { useTypingScreen } from "./useTypingScreen";
@@ -13,6 +14,7 @@ export default function TypingScreen() {
   return (
     <main className="section" id="main">
       {screen.pastRunId !== null && <PastRun id={screen.pastRunId} />}
+      {screen.showRoom && <RaceRoom />}
       {screen.showTest && <TypingDisplay attempt={screen.attempt} />}
       {screen.showResults && (
         <TypingResults

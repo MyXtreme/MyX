@@ -15,8 +15,9 @@ export interface ActivityDefinition {
 }
 
 /**
- * The API refuses runs with any other duration or word range: add a value to
- * services/core/internal/typing/ingest/integrity.go first.
+ * These lengths have a leaderboard: to change one, change Mode.Ranked in
+ * services/core/internal/typing/ingest/ticket.go too. Users can add a length of
+ * their own in the settings (TEST_LENGTHS in @myx/typing-core).
  */
 export const MEASURE: ActivityDefinition = {
   id: "measure",

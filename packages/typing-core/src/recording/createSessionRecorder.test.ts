@@ -67,6 +67,29 @@ describe("createSessionRecorder", () => {
     expect(recorder.elapsedMs()).toBe(2800);
   });
 
+  it("starts by the clock of a race, also when it is late", () => {
+    const recorder = createSessionRecorder(DEFAULT_TYPING_CONFIG);
+    const startedAt = performance.now();
+    const wallStart = Date.now();
+    vi.advanceTimersByTime(2300); // the connection was away
+    recorder.start(DEFAULT_TYPING_CONFIG, "compete", startedAt);
+    vi.advanceTimersByTime(200);
+    type(recorder, "", "a");
+    vi.advanceTimersByTime(1000);
+
+    const session = recorder.stop("textEnd", TEXT, "a");
+    expect(session.header.startTimestamp).toBe(wallStart);
+    expect(session.body.keyEvent[0].elapsedMs).toBe(2500);
+    const { timeLine } = session.body;
+    expect(timeLine.map((s) => [s.elapsedTimeMs, s.typedChars])).toEqual([
+      [1000, 0],
+      [2000, 0],
+      [3300, 1],
+      [3500, 1],
+    ]);
+    expect(timeLine[1].timeStamp).toBe(wallStart + 2000);
+  });
+
   it("ignores keys before the start", () => {
     const recorder = createSessionRecorder(DEFAULT_TYPING_CONFIG);
     expect(type(recorder, "", "a")).toBe(false);

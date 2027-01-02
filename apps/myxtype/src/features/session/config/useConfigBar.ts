@@ -10,10 +10,12 @@ import {
   activityLabel,
   type DifficultyKey,
 } from "../../activities/activities";
+import { lengthsToChoose } from "../../activities/lengths";
 import { useAppDispatch, useAppSelector } from "../../../store/hooks";
 import {
   difficultyChanged,
   durationChosen,
+  selectCustomLengths,
   selectTypingConfig,
   wordRangeChosen,
 } from "../preferences/typingPrefsSlice";
@@ -59,6 +61,7 @@ export function useConfigBar() {
   const dispatch = useAppDispatch();
   const immersive = useAppSelector(selectIsImmersive);
   const config = useAppSelector(selectTypingConfig);
+  const custom = useAppSelector(selectCustomLengths);
   const activityId = useAppSelector(selectActivity);
   const activity = activityDefinition(activityId);
 
@@ -127,7 +130,11 @@ export function useConfigBar() {
     ...panel("time", () => {
       if (!timed) dispatch(durationChosen(config.duration));
     }),
-    choices: activity.durations.map((seconds) => ({
+    choices: lengthsToChoose(
+      activity.durations,
+      custom.duration,
+      config.duration,
+    ).map((seconds) => ({
       key: seconds,
       label: String(seconds),
       current: timed && config.duration === seconds,
@@ -141,7 +148,11 @@ export function useConfigBar() {
     ...panel("words", () => {
       if (timed) dispatch(wordRangeChosen(config.wordRange));
     }),
-    choices: activity.wordRanges.map((count) => ({
+    choices: lengthsToChoose(
+      activity.wordRanges,
+      custom.wordRange,
+      config.wordRange,
+    ).map((count) => ({
       key: count,
       label: String(count),
       current: !timed && config.wordRange === count,

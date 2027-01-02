@@ -40,18 +40,20 @@ export function createSessionRecorder(
   /**
    * Starts a run. Pass the configuration and activity in effect when typing
    * begins: the user may change them between creating the recorder and the
-   * first key.
+   * first key. A live race starts by the clock and not with a key: `at` is when
+   * it did, by performance.now().
    */
   const start = (
     configuration?: TypingConfiguration,
     activity?: TypingActivity,
+    at?: number,
   ) => {
     if (typingSessionID !== null || recording) {
       console.warn("recorder starting for second time");
     }
     if (configuration) sessionHeader = { ...sessionHeader, configuration };
     if (activity) sessionHeader = { ...sessionHeader, activity };
-    context.clock.start();
+    context.clock.start(at);
     context.counters = createCounters();
     keys.reset();
     pauses.start();

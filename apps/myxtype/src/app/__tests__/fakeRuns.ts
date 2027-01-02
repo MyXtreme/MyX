@@ -35,6 +35,8 @@ export function storedRun(
       amount: header.configuration.wordRange,
       difficulty: header.configuration.difficulty,
     },
+    source: null,
+    race: null,
     verdict: "accepted",
     personalBest: false,
     metrics: {

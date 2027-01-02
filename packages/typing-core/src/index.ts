@@ -18,6 +18,7 @@ export {
   CHARS_PER_WORD,
   DEFAULT_TYPING_CONFIG,
   DEFAULT_TYPING_SESSION,
+  TEST_LENGTHS,
   createEmptySession,
 } from "./defaults";
 
@@ -26,6 +27,7 @@ export { generateText, type TextOptions } from "./text/generateText";
 export { findWordEnds, countWordsCompleted, wordsPassed } from "./text/wordBoundaries";
 export {
   alignWords,
+  findCaret,
   textWords,
   typedWords,
   type AlignedCaret,

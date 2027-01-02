@@ -63,7 +63,7 @@ export function StartLineUnderline({
     };
     measure();
 
-    const content = getSpan(0)?.parentElement;
+    const content = getSpan(0)?.offsetParent;
     if (!content || typeof ResizeObserver === "undefined") return;
     const observer = new ResizeObserver(measure);
     observer.observe(content);

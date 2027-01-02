@@ -13,4 +13,5 @@ export {
   type SelectValue,
 } from "./select/selectModel";
 export { Toggle, type ToggleProps } from "./toggle/Toggle";
+export { NumberField, type NumberFieldProps } from "./numberField/NumberField";
 export { Sheet, type SheetProps } from "./sheet/Sheet";
