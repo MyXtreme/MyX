@@ -6,9 +6,7 @@ import (
 	"reflect"
 	"sort"
 
-	"github.com/MyXtreme/MyX/services/core/internal/typing/jsstr"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
-	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
 )
 
 // Replayed is what the server rebuilds from an uploaded key log alone.
@@ -21,10 +19,7 @@ type Replayed struct {
 	After []model.TypingCounters
 }
 
-// Replay runs every uploaded key through the port the way the client's
-// engine ran it live (useTypingEngine.ts and test/sessionDriver.ts):
-// resolve the key against the words, capture it, then change the input
-// unless the key was blocked.
+// Replay types every uploaded key again.
 //
 // Only the key, its time and its action are taken from the upload. The
 // action is trusted for shortcuts alone, because modifier keys are not
@@ -35,37 +30,20 @@ type Replayed struct {
 // the final text gives the same result because the client keeps a buffer
 // of text ahead of the caret.
 func Replay(passageText string, keys []model.KeyStroke) Replayed {
-	passage := jsstr.From(passageText)
-	words := text.TextWords(passage)
-	var typed jsstr.String
-	capture := NewKeyCapture()
+	typist := NewTypist(passageText)
 	after := make([]model.TypingCounters, 0, len(keys)+1)
-	after = append(after, capture.Counters)
-
+	after = append(after, typist.Counters())
 	for _, key := range keys {
 		at := KeyTime{Timestamp: key.Timestamp, ElapsedMs: key.ElapsedMs}
-		cursor := len(typed)
-
 		if key.Action == model.ActionShortcut {
-			capture.CountOtherKey(key.Key, cursor, at)
+			typist.PressShortcut(key.Key, at)
 		} else {
-			wordKey := resolveWordKey(passage, words, typed, key.Key)
-			if blocked := capture.Capture(key.Key, wordKey, cursor, at); !blocked {
-				if wordKey.Kind == KindDelete {
-					// JS typed.slice(0, -1): one UTF-16 unit, not one character.
-					if len(typed) > 0 {
-						typed = typed[:len(typed)-1]
-					}
-				} else {
-					typed = append(typed, jsstr.From(key.Key)...)
-				}
-			}
+			typist.Press(key.Key, at)
 		}
-		after = append(after, capture.Counters)
+		after = append(after, typist.Counters())
 	}
-
-	keyEvent, mistakes := capture.Events()
-	return Replayed{Typed: typed.Go(), KeyEvent: keyEvent, Mistakes: mistakes, After: after}
+	keyEvent, mistakes := typist.Events()
+	return Replayed{Typed: typist.Typed(), KeyEvent: keyEvent, Mistakes: mistakes, After: after}
 }
 
 // Mismatch is the first place an uploaded session disagrees with its replay.
