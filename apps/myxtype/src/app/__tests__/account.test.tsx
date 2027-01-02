@@ -168,6 +168,17 @@ describe("account overlay", () => {
     await within(account).findByText("A new link is on its way.");
   });
 
+  it("leads to the privacy page, as the footer does", async () => {
+    fakeServer();
+    renderApp();
+    const pages = () =>
+      screen.getAllByRole("link", { name: "Privacy" }).map((link) => link.getAttribute("href"));
+    expect(pages()).toEqual(["/privacy/"]);
+    openAccount();
+    await dialog("Sign in");
+    expect(pages()).toEqual(["/privacy/", "/privacy/"]);
+  });
+
   it("stays signed in after a reload", async () => {
     fakeServer({ signedIn: true });
     renderApp();

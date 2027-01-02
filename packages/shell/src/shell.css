@@ -49,7 +49,24 @@ body {
   height: var(--footer-height);
 }
 
-/* Phones: the empty footer's room goes to the main section. */
+#footer a {
+  border-radius: var(--corner-sm);
+  font-size: 0.8125rem;
+  color: var(--color-secondary);
+  text-decoration: none;
+}
+
+#footer a:hover {
+  color: var(--color-accent);
+}
+
+#footer a:focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 4px;
+}
+
+/* Phones: the footer's room goes to the main section. Its link is in the account
+   overlay too. */
 @media (max-width: 719px), (max-height: 500px) {
   #footer {
     display: none;

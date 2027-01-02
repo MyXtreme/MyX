@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Sheet } from "@myx/ui";
+import { PrivacyLink } from "../PrivacyLink";
 import { AccountForm } from "./AccountForm";
 import { AccountPanel } from "./AccountPanel";
 import { useAccountOverlay } from "./useAccountOverlay";
@@ -29,6 +30,9 @@ export function AccountDialog({ children }: AccountDialogProps) {
       ) : (
         <AccountForm key={view} view={view} token={token} />
       )}
+      <p className={styles.privacy}>
+        <PrivacyLink />
+      </p>
     </Sheet>
   );
 }

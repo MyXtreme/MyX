@@ -1,0 +1,167 @@
+<!doctype html>
+<!--
+  What MyX stores, in plain words. Every promise here is about code: whoever
+  changes what is stored, shown or kept changes this page first, and its date.
+  A page of its own, so it opens without the app and can be linked to.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Privacy | MyX</title>
+    <meta
+      name="description"
+      content="What MyX stores about you, who else can see it, and how to get it deleted."
+    />
+    <script>
+      // The theme chosen in the app; without one the default applies.
+      try {
+        const { theme } = JSON.parse(localStorage.getItem("myx:shell.preferences"));
+        document.documentElement.dataset.theme = theme;
+      } catch {}
+    </script>
+    <link rel="stylesheet" href="./privacy.css" />
+  </head>
+  <body>
+    <header>
+      <!-- As in packages/shell/src/AppWordmark.tsx. -->
+      <a class="wordmark" href="/" aria-label="Back to MyXtype"
+        >My<svg viewBox="4 9 82 80" aria-hidden="true">
+          <path class="in" d="M6 29H34L84 89H56Z" />
+          <path class="out" d="M2 89H20L98 9H80Z" />
+          <path
+            class="crossing"
+            d="M31.12 59.14L46.21 43.65L54.51 53.61L39.41 69.09Z"
+          /></svg
+        >type</a
+      >
+    </header>
+
+    <main>
+      <h1>Privacy</h1>
+      <p>
+        What MyX stores about you, who else can see it, and how to get it
+        deleted. MyX has no ads and no trackers, and your data is never sold.
+      </p>
+      <p class="quiet">
+        Last changed on <time datetime="2027-01-02">2 January 2027</time>
+      </p>
+
+      <h2>Without an account</h2>
+      <p>
+        Your settings and your results stay in this browser. Nothing about your
+        tests is sent anywhere.
+      </p>
+      <p>
+        You can join a live race as a guest, with a made-up name such as
+        <code>guest-4821</code>. During the race the server needs the keys you
+        type, to tell the others how far you are. When it is over, they are
+        gone. All that stays is how many players the race had.
+      </p>
+
+      <h2>With an account</h2>
+      <p>An account keeps your runs and settings for you. It holds:</p>
+      <dl>
+        <dt>Your email address</dt>
+        <dd>
+          You sign in with it. MyX writes to you only to confirm the address,
+          and when you ask for a new password. Nobody else sees it.
+        </dd>
+        <dt>Your username</dt>
+        <dd>
+          The only name others see. You choose it, and can change it at any
+          time.
+        </dd>
+        <dt>Your name, if you enter one</dt>
+        <dd>
+          Only you see it, in your account. It is never shown to other users,
+          and never passed on to third parties.
+        </dd>
+        <dt>Your password</dt>
+        <dd>
+          Not the password itself, but a hash of it (argon2id). Nobody can read
+          the password from that.
+        </dd>
+        <dt>Your settings</dt>
+        <dd>So that they follow you to other browsers.</dd>
+        <dt>Your tests and races</dt>
+        <dd>
+          The text, every key you pressed and when, and the results. The server
+          types your keys again to check the result, and your history can replay
+          them. MyX records keys only while a test or race is running, and only
+          on its own page.
+        </dd>
+      </dl>
+
+      <h2>What other users see</h2>
+      <dl>
+        <dt>In a live race</dt>
+        <dd>
+          Your username, how far you are, your speed and accuracy, and your
+          place.
+        </dd>
+        <dt>On a leaderboard</dt>
+        <dd>
+          Your username, with the speed and accuracy of your best ranked race.
+        </dd>
+        <dt>As a recording</dt>
+        <dd>
+          Somebody who is alone in a quick match can race earlier runs of other
+          users. They see your username, and the run as you typed it. If you
+          don't want that, turn off "Let others race my runs" in the settings.
+        </dd>
+      </dl>
+
+      <h2>In your browser</h2>
+      <p>
+        There is one cookie, <code>myx_session</code>. It keeps you signed in
+        for up to 30 days and does nothing else. The browser's storage holds
+        your settings, and finished runs that still wait to be sent.
+      </p>
+
+      <h2>Who else handles your data</h2>
+      <p>
+        These companies run parts of MyX. They handle data only to do that:
+      </p>
+      <ul>
+        <li>
+          Vercel delivers the app and passes requests on to the MyX server.
+        </li>
+        <li>
+          A cloud provider runs that server, with the database and its backups.
+        </li>
+        <li>An email service delivers the emails mentioned above.</li>
+      </ul>
+      <p>
+        Like every website, MyX gets to see your IP address. It limits how often
+        one address can try something, such as guessing a password. The address
+        can also appear in the server's log, where new entries replace old ones.
+      </p>
+
+      <h2>How long, and how to get it deleted</h2>
+      <p>
+        Your data stays as long as your account does. To have the account
+        deleted, write to
+        <a href="mailto:contact.myxapp@gmail.com">contact.myxapp@gmail.com</a>
+        from its email address. Everything listed above goes with it. A backup
+        is kept for 30 days, and after that the last copy is gone too.
+      </p>
+      <p>
+        Write to the same address if you want a copy of your data, or if
+        something in it is wrong.
+      </p>
+
+      <h2>Changes</h2>
+      <p>
+        When MyX starts to store something else, this page says so first, with a
+        new date at the top.
+      </p>
+
+      <h2>Questions</h2>
+      <p>
+        <a href="mailto:contact.myxapp@gmail.com">contact.myxapp@gmail.com</a>
+      </p>
+    </main>
+  </body>
+</html>

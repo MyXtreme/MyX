@@ -9,6 +9,7 @@ import { Provider } from "react-redux";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { memoryPreferences, settingsOpened } from "@myx/shell";
 import type { FinishedSession } from "@myx/typing-core";
+import privacyPage from "../../../privacy/index.html?raw";
 import App from "../App";
 import type { RoomState } from "../../features/race/room/protocol";
 import { leaveRoom } from "../../features/race/room/roomThunks";
@@ -290,6 +291,8 @@ describe("recordings", () => {
     fireEvent.click(shared);
     await vi.waitFor(() => expect(server.recordings).toBe(false));
     expect(shared.getAttribute("aria-checked")).toBe("false");
+    // The privacy page sends people to this setting, by its name.
+    expect(privacyPage).toContain('"Let others race my runs"');
   });
 });
 
