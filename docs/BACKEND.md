@@ -2,7 +2,7 @@
 
 The shape of the backend that serves every MyX app, how its data is stored, and the order to build it in.
 
-- **Status:** Phases 0–5 are built: the Go service, the typing-core port, accounts, synced preferences, verified history, and ranked runs with leaderboards. What the V1 release needs is in §8.
+- **Status:** Phases 0–6 are built: the Go service, the typing-core port, accounts, synced preferences, verified history, ranked runs with leaderboards, and live races. What the V1 release needs is in §8.
 - **Related docs:**
   - [DATA_FLOW.md](DATA_FLOW.md) describes the client ↔ API flows: the upload and trust pipeline, preference sync, the HTTP contract and the jobs. "DATA_FLOW §n" below points to its sections.
   - [services/core/README.md](../services/core/README.md) describes the Go module layout.
@@ -90,22 +90,25 @@ That reuse does not need separate deployments. A part becomes its own service on
 
 ## 3. Live races (realtime service)
 
-Up to 5 players type the same text at the same time, signed in or as guests (`guest-4821`), and the highest net WPM wins. There are two ways in:
+Up to 5 players type the same text at the same time, signed in or as guests (`guest-4821`), and the highest net WPM wins, timed from the shared start. There are two ways in:
 
-- **A private room**, by link. Whoever has been there longest is the host, picks the mode and starts the race. A rematch in the same room gets another text. The text is generated, so for signed-in players the run can go on a leaderboard.
-- **A quick match** with whoever is there. It starts 10 seconds after the second player comes. Whoever is still alone after 20 seconds races recordings of up to 3 runs near their own speed, unless their owners opted out. The text is one of the quotes or stories (Phase 6).
+- **A private room**, by link (`#race=K7M2QX`). Whoever has been there longest is the host, picks what is typed and starts the race, as often as they like. That is a time or a number of words, the host's own included, or a quote of some length.
+- **A quick match** with whoever is there, for one race on a quote of 31 to 60 words. It starts 10 seconds after the second player comes, and at once when it is full. Whoever is still alone after 20 seconds races up to 3 recordings of earlier runs near their own speed, if there are any. Users can keep their runs out of them in the settings.
 
 How it works:
 
-1. **Ticket.** `POST /v1/typing/race-tickets`, with the code of a room or without one for a new room. Core answers with a random string, which Redis keeps for a minute together with the room and the player. Realtime reads and deletes it in one step (`GETDEL`), so it counts once.
-2. **Connection.** The client opens a WebSocket at the ticket's `url` and sends the ticket first. A room opens when its first player enters and closes a minute after the last one left, so an old link still works.
+1. **Ticket.** `POST /v1/typing/race-tickets`, with the code of a room, without one for a new room, or for a quick match. Core answers with a random string, which Redis keeps for a minute together with the room and the player. Realtime reads and deletes it in one step (`GETDEL`), so it counts once. It lets its holder into that room and is good for nothing else.
+2. **Connection.** The browser opens a WebSocket at the ticket's `url` and sends the ticket first. `internal/competition/live` has the **hub**, which knows the open rooms, and a **client** for every connection. A room opens when its first player enters and closes a minute after the last one left, so an old link still works.
 3. **The room** is an **actor** (`internal/competition/room`): one goroutine owns everything about it and reads an inbox channel, so nothing needs a lock. One Go process holds thousands of them.
-4. **Messages.** Whenever anything changes, everybody gets the whole state of the room and not just the change. Whoever joins late or comes back therefore needs nothing that was sent before. Only the progress of a race comes separately, 10 times a second.
-5. **Clock sync:** about 5 ping/pong rounds, of which the client keeps the one with the lowest round trip. The state then says when the race starts, 3 seconds ahead.
-6. **Keys** come in batches about every 50–100 ms: `{ seq, keys: [{ key, at }] }`. The server replays them through the Go port and sends out **its own** progress figures, so nobody sees what a client merely claims. A key that arrives counts as typed at most a second ago, whatever its `at` says.
-7. **Dropped connections.** The seat is kept for 10 seconds. A client that comes back reads in the state which batch arrived last and sends the rest. Such a run finishes but doesn't rank, because nobody can tell how fast keys were typed that arrive that late.
+4. **Messages** are JSON, described in `api/openapi.yaml` (`RaceClientMessage`, `RaceServerMessage`). Whenever anything changes, everybody gets the whole state of the room and not just the change. Whoever joins late or comes back therefore needs nothing that was sent before. Only the progress of a race comes separately, 10 times a second.
+5. **Clock sync:** 5 ping/pong rounds at first and one every 2 seconds, of which the client uses the quickest. The state says when the race starts, 3 seconds ahead, and both sides time the run from then on.
+6. **Keys** come in batches every 60 ms: `{ seq, keys: [{ key, at }] }`. The server replays them through the Go port and sends out **its own** progress figures, so nobody sees what a client merely claims. A key that arrives counts as typed at most a second ago, whatever its `at` says, and a run faster than anyone types (350 WPM) gets no place.
+7. **Dropped connections.** The seat is kept for 10 seconds. A client that comes back reads in the state which batch arrived last and sends the rest.
 8. **Nobody holds up a room.** A send never waits: a player whose connection can't keep up counts as dropped. A racer who types nothing for 30 seconds is out.
-9. **The end.** Each signed-in player's run goes through the same pipeline as a solo run (DATA_FLOW §9.3), and the race goes into the `competition` schema. Of guests only their number is kept.
+9. **The runs** go the way of every other run. At the start, each signed-in player gets a run ticket for the race's text, and the client uploads its own record with it (DATA_FLOW §9.5). So a live race needs no second pipeline, and a run isn't lost when its connection was. On random words of the usual lengths it can rank.
+10. **The race** goes into the `competition` schema: its mode, the number of players, and the place of each signed-in one. Race and run find each other by the ticket, which is how the history knows "2nd of 4". Of guests nothing is stored.
+
+Recordings are those runs too. `typing.Service.Opponents` picks a quote that others have typed, and the room types their keys again at the times they were typed.
 
 Start with one instance and in-memory rooms. For several instances, add a Redis room directory and pub/sub, or route connections by room: the ticket's `url` can name the instance.
 
@@ -141,7 +144,7 @@ The client is never trusted. Everything it sends is checked again on the server.
 | History list, past run | read | occasional | yes |
 | Session upload | insert only, about 10 KB gzipped | once per run | **no**: the outbox sends it, and local results already show (DATA_FLOW §9.1) |
 | Preference change, reading position | small upsert | debounced | no |
-| Live race keystrokes | **no database**: realtime's memory | 10–20 per second per player | **yes, milliseconds** |
+| Live race keystrokes | **no database**: realtime's memory. The run is stored once, at its end | 10–20 per second per player | **yes, milliseconds** |
 | Logs and analytics events | append-only | high | no |
 
 - By request count the database is **read-heavy**, likely 10 to 50 reads per write.
@@ -164,7 +167,7 @@ The client is never trusted. Everything it sends is checked again on the server.
 |---|---|---|
 | `identity` | `users`, `auth_sessions`, `email_tokens` (later `oauth_accounts`) | 2 |
 | `profile` | `preferences(user_id, key, value jsonb, updated_at)`; `profiles` once there is more to store than the names in `identity.users` | 3 |
-| `typing` | `sessions`, `session_raw`, `personal_bests`, `daily_progress`, `run_tickets` | 4–5 |
+| `typing` | `sessions`, `session_raw`, `personal_bests`, `daily_progress`, `run_tickets`, `settings` | 4–6 |
 | `leaderboard` | `entries` | 5 |
 | `platform` | River's tables: the jobs, which are also the outbox | 5 |
 | `competition` | `races`, `race_participants` | 6 |
@@ -197,7 +200,7 @@ Redis arrives with the features that need it, not only as a late optimisation. I
 | Rate limits. While Redis is away each process counts for itself | 2 → 5 |
 | Leaderboards: a sorted set per board and period holds the order, Postgres the entries (below) | 5 |
 | Single-use race tickets. Run tickets are in Postgres: using one and storing its run is one transaction, and a crash in between would cost the user the run | 6 |
-| Race room directory, pub/sub across realtime instances | 6 |
+| Race room directory, pub/sub | with a second realtime instance (§3) |
 | Cache-aside for hot reads (profile, catalog) | 9, only after measuring |
 
 **How a board stays right.** A ranked run is written to Postgres first (`leaderboard.entries`, one row per user, board and period) and then to Redis. Nothing has to be snapshotted, and a wiped Redis loses nothing: a sorted set without its `complete` mark is rebuilt by the next reader. Both writes only ever raise a user's speed (`WHERE excluded.wpm > entry.wpm`, `ZADD GT`), so they can be repeated, arrive late or cross a rebuild without undoing anything. Sets expire after a day, which also clears out deleted accounts.
@@ -356,11 +359,10 @@ A phase starts when the previous phase's *done when* holds. New infrastructure a
 **Phase 6: realtime races (the first real microservice)**
 
 - Build:
-  - Race tickets and the `competition` schema, in `internal/competition`.
-  - The room actor, in `internal/competition/room`. Its tests are its specification.
-  - `cmd/realtime`: the WebSockets, the rooms that are open, and saving the races.
-  - Client: the way into a room, its lobby, and the lanes of the others.
-  - Race texts: quotes from public-domain books and short stories of our own, 40–60 words each, in `internal/typing/text/passages.json`. They are only what a test is typed on, as random words are, and not a mode. Runs on them have no personal best and no leaderboard, because a text can be learned by heart. No user can choose one yet: meaningful texts are what the explore activity will bring.
+  - `cmd/realtime`, as described in §3: race tickets and the `competition` schema in `internal/competition`, the room actor in `room/` (its tests are its specification), the connections in `live/`.
+  - Client: `apps/myxtype/src/features/race/room/`, with the lanes of all players, their carets in the text, and the same results as after any run.
+  - Quotes from public-domain books and short stories of our own, in `internal/typing/text/passages.json`, grouped by length: short (up to 30 words), medium (60), long (120) and extra long. A quote is only what a test is typed on, as random words are, and not a mode: the test is as many words long as the quote. Runs on one have no personal best and no leaderboard, because a text can be learned by heart. In a test of one's own no quote can be chosen yet: that is what the explore activity will bring.
+  - Lengths of the user's own: 5 to 600 seconds or 5 to 500 words. They have a personal best but no leaderboard, where a user would be alone.
 - Done when:
   - two browsers race each other;
   - a modified client that claims progress it never typed gets no credit and is flagged;

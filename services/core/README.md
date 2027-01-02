@@ -1,6 +1,6 @@
 # MyX Core
 
-Go + PostgreSQL + Redis. Built so far: the typing-core port, accounts, synced preferences, verified typing runs, ranked runs and leaderboards (Phases 0–5); the rest is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
+Go + PostgreSQL + Redis. Built so far: the typing-core port, accounts, synced preferences, verified typing runs, ranked runs, leaderboards and live races (Phases 0–6); the rest is the agreed shape. The architecture, the database analysis and the phased roadmap are in [docs/BACKEND.md](../../docs/BACKEND.md). The client ↔ API flows are in [docs/DATA_FLOW.md](../../docs/DATA_FLOW.md).
 
 ## Run it
 
@@ -8,6 +8,7 @@ Go + PostgreSQL + Redis. Built so far: the typing-core port, accounts, synced pr
 docker compose -f ../../deploy/docker-compose.yml up -d
 goose -dir migrations postgres "postgres://myxtreme:1234@localhost:5432/myx" up
 go run ./cmd/api
+go run ./cmd/realtime   # in another terminal, for live races
 ```
 
 Then `pnpm dev` from the root: the app forwards `/v1` to port 8080. Emails go to the API's log, so verification and reset links are there. The API also runs the background jobs; to run them in a process of their own, start it with `RUN_WORKER=false` and add `go run ./cmd/worker`.
@@ -20,8 +21,8 @@ After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; afte
 
 | Variable | Development default | Meaning |
 |---|---|---|
-| `APP_ENV` | `development` | `production` refuses to start unless everything below except `PORT`, `RUN_WORKER` and `TRUST_PROXY` is set |
-| `PORT` | `8080` | |
+| `APP_ENV` | `development` | `production` refuses to start unless everything below except the ports, `RUN_WORKER` and `TRUST_PROXY` is set |
+| `PORT`, `REALTIME_PORT` | `8080`, `8081` | of `cmd/api` and `cmd/realtime` |
 | `DATABASE_URL` | the compose database | |
 | `REDIS_URL` | the compose Redis | while it is unreachable there are no leaderboards or live races, and each process counts rate limits for itself |
 | `RUN_WORKER` | on | `false` leaves the background jobs to `cmd/worker`. Without either, no email is sent |
@@ -35,7 +36,8 @@ After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; afte
 - Accounts and synced preferences. The server stores each app's document without looking inside; a new key goes in `openapi.yaml` and in `internal/profile/service.go`.
 - Typing runs: the client uploads the **raw `TypingSession`** (events), never computed metrics. The API validates it, replays it and recomputes the metrics itself, so a client cannot alter its numbers.
 - History, personal bests, daily progress, and leaderboards of ranked runs, whose passages the server issues.
-- Live races (the realtime binary) and the practice coach's skill profiles (the worker).
+- Live races (the realtime binary): private rooms and quick matches, over WebSockets.
+- Later the practice coach's skill profiles (the worker).
 
 ## One Go module, several binaries
 
@@ -43,9 +45,9 @@ After changing `api/openapi.yaml`, run `pnpm --filter @myx/shell generate`; afte
 |---|---|---|
 | `cmd/api` | the core HTTP API for every MyX app | 0 |
 | `cmd/worker` | the background jobs (DATA_FLOW §14), which `cmd/api` also runs unless told not to; later recompute and skill profiles | 5 |
-| `cmd/realtime` | the WebSocket race server | 6 |
+| `cmd/realtime` | the live races: a WebSocket for every player, and the rooms in its memory | 6 |
 
-The Docker image holds the API (its entrypoint), `/worker`, and the migrations with the tool that runs them (`/goose -dir /migrations up`). How it runs in production is in [deploy/production](../../deploy/production/README.md). Each binary deploys on its own. They share code through `internal/`, so the Go port of `@myx/typing-core` exists once.
+The Docker image holds the API (its entrypoint), `/worker`, `/realtime`, and the migrations with the tool that runs them (`/goose -dir /migrations up`). How it runs in production is in [deploy/production](../../deploy/production/README.md). Each binary deploys on its own. They share code through `internal/`, so the Go port of `@myx/typing-core` exists once.
 
 ## Planned layout
 
@@ -64,6 +66,7 @@ internal/typing/       Go port of @myx/typing-core: model/, text/, recording/ (w
 internal/leaderboard/  entries in Postgres, their order in Redis sorted sets
 internal/competition/  race tickets (Redis) and the races that are over
                        + room/, one live race room: an actor, so one goroutine owns it
+                       + live/, which rooms are open, and the players' WebSockets
 internal/coach/        skill profiles, drill generation
 internal/content/      library catalog (MyXread)
 migrations/            goose SQL migrations

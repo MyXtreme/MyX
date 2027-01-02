@@ -20,7 +20,7 @@ packages/input/        keyboard input manager
 packages/shell/        MyX frame (nav/footer), layout + preferences Redux state
 packages/utils/        pure helpers: math, search, stats, formatting
 tooling/               shared tsconfig and ESLint config
-services/core/         Go core API, worker and realtime + PostgreSQL + Redis (planned)
+services/core/         Go core API, worker and realtime + PostgreSQL + Redis
 ```
 
 Backend architecture, database and phased roadmap: `docs/BACKEND.md`.
@@ -87,6 +87,6 @@ before finishing a task.
 
 ## Current focus
 
-Finish the MyXtype V1 polish and release: Phases 0–4 of `docs/BACKEND.md` are
-built (accounts, synced preferences, verified history); next is the V1
+Finish the MyXtype V1 polish and release: Phases 0–6 of `docs/BACKEND.md` are
+built (accounts, verified history, leaderboards, live races); next is the V1
 release (deploy and observe).

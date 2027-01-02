@@ -30,7 +30,7 @@ MyX is a family of apps for training everyday skills: typing, reading and memory
 | **MyXread**  | Reading | Planned        |
 | **MyXevoke** | Memory  | Planned        |
 
-MyXtype is a typing test that shows where you lost speed and which mistakes you made, along with your final score. With an account, your runs are verified and saved, and your settings follow you between devices.
+MyXtype is a typing test that shows where you lost speed and which mistakes you made, along with your final score. You can also race up to four others live, by link or in a quick match. With an account, your runs are verified and saved, and your settings follow you between devices.
 
 **[Try MyXtype](https://myxtype.vercel.app)** (best on a computer with a real keyboard; phones and tablets work too).
 
@@ -47,20 +47,21 @@ pnpm dev
 
 Open http://localhost:5173 and start typing.
 
-1. Pick a length: 15, 30 or 60 seconds, or 25, 50 or 100 words. You can add punctuation, numbers and uppercase.
+1. Pick a length: 15, 30 or 60 seconds, 25, 50 or 100 words, or one of your own in the settings. You can add punctuation, numbers and uppercase.
 2. Type the text. The test starts on your first letter.
 3. Read the result. **WPM** opens the speed graph, and **ACC** opens the text with your mistakes marked and a replay.
 4. Retry the same text or go to the next one.
 
 ### Running the API
 
-The app runs without the API; accounts, synced settings and the run history need it. To run it, you also need [Go](https://go.dev) 1.27+, [Docker](https://www.docker.com) and [goose](https://github.com/pressly/goose).
+The app runs without the API; accounts, synced settings, the run history, and ranked or live races need it. To run it, you also need [Go](https://go.dev) 1.27+, [Docker](https://www.docker.com) and [goose](https://github.com/pressly/goose).
 
 ```sh
-docker compose -f deploy/docker-compose.yml up -d   # PostgreSQL
+docker compose -f deploy/docker-compose.yml up -d   # PostgreSQL and Redis
 cd services/core
 goose -dir migrations postgres "postgres://myxtreme:1234@localhost:5432/myx" up
 go run ./cmd/api                                    # http://localhost:8080/healthz
+go run ./cmd/realtime                               # live races, in another terminal
 ```
 
 Set `PORT` or `DATABASE_URL` to change the defaults.
@@ -91,7 +92,7 @@ packages/
   input/          keyboard input
   utils/          small pure helpers
 services/
-  core/           Go API
+  core/           Go API and live races
 deploy/           Docker Compose for local development, and the production server
 tooling/          shared TypeScript and ESLint configs
 brand/            logos, icons and Iks the cuttlefish

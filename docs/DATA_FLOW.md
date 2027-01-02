@@ -213,7 +213,7 @@ ConfigBar ─ useConfigBar ─ dispatch(durationChosen | wordRangeChosen |
 useSessionText ◄── selectSessionText ◄───────────────────────────┘ ─► TypingText re-tokenises
 ```
 
-- What the bar offers (durations, word ranges, difficulty toggles) comes from the activity definition in `myxtype/features/activities/activities.ts`. `measure` and `compete` ("Race") are defined so far. A race asks the server for its passage instead (§9.5), and again when its duration changes.
+- What the bar offers (durations, word ranges, difficulty toggles) comes from the activity definition in `myxtype/features/activities/activities.ts`. `measure` and `compete` ("Race") are defined so far. Beside its durations and word ranges stand the user's own, from the settings (`typingPrefs.customLengths`). A race asks the server for its passage instead (§9.5), and again when its duration changes.
 - `textFor(config)` (`myxtype/features/session/state/textThunks.ts`) asks `generateText` (`core/text/generateText.ts`) for an exact word count for word tests, or a chunk for timed tests.
 - `generateText` takes an injectable `random` function. It defaults to `Math.random`, which is why the server cannot check a casual run's text (§9.5).
 
@@ -410,7 +410,7 @@ request ─► 1 edge ─► 2 shape ─► 3 structure ─► 4 integrity ─�
 
 **What it doesn't stop.** A stored run uploaded again under a new id is a second, valid run, and a script that simulates believable gaps passes stage 6. That is acceptable for a private history. For the leaderboard, tickets stop the first (§9.5); the second is still open.
 
-**Adding a duration or word count:** add it to `ingest/integrity.go` and deploy before the client offers it. A refused run is not sent again.
+**Lengths:** a run can have 5 to 600 seconds or 5 to 500 words (`ingest/integrity.go`, and `TEST_LENGTHS` in typing-core). To allow more, deploy the server before the client offers it: a refused run is not sent again. Which lengths have a leaderboard is in `Mode.Ranked` (`ingest/ticket.go`) and `activities.ts`.
 
 ### 9.4 Client reconcile
 
@@ -442,6 +442,8 @@ server: deletes the ticket as it reads it, in the transaction that stores the ru
 | `too-soon` | it claims to be longer than the ticket has existed |
 
 - **Flagged, not refused.** The run stays in the history as "not ranked". An honest user who was offline keeps it.
+- **Live races** use the same tickets. There the realtime server makes one for every signed-in player as the race starts (BACKEND §3), for the text all of them share, and it reaches the client with the state of the room. From then on the run is like any other: recorded by the client, uploaded with its ticket, replayed. Its clock starts at the shared start and not with the first key.
+- **What ranks:** a race on random words of a length with a leaderboard. One on a quote, or of a length of the user's own, is verified and stored just the same.
 - **Only the server's clock counts.** The client's start and end times could say anything, so the checks compare when the ticket was issued with when the run arrived.
 - **The text is generated in Go** (`internal/typing/text/generate.go`) from the client's corpus; a test compares the two word lists. A timed passage has 600 words a minute, and the client shows it in parts, so a ranked run never needs `generateText`.
 - **No ticket, still a race.** Signed out, or when the server doesn't answer within 8 s, the passage is a local one and the bar under the test says that the run won't rank, and what to do about it.
@@ -624,7 +626,8 @@ The parity check is not a job but a CI test: Go table tests over `packages/typin
 | `GET /v1/me/preferences` | → `{ entries: { key: { value, updatedAt } } }`, only the saved keys | page load and sign-in (§12) |
 | `PUT /v1/me/preferences` | `{ key, value, updatedAt }` → 204, also when a newer copy stays; 422 `invalid-preference` | sync listener (§12) |
 | `POST /v1/typing/tickets` | `{ completeOn, amount, difficulty }` → 201 `{ id, text, startWithinSeconds }` | a race before its first key (§9.5) |
-| `POST /v1/typing/race-tickets` | `{ room? }` → 201 `{ room, ticket, url }`, also for guests; 422 `invalid-room` | a live race (BACKEND §3); no client yet |
+| `POST /v1/typing/race-tickets` | `{ room?, quick? }` → 201 `{ room, ticket, url }`, also for guests; 422 `invalid-room` | the way into a live race. What follows on its WebSocket is in `openapi.yaml` too |
+| `GET`, `PUT /v1/typing/settings` | `{ recordings }`: whether others may race the user's earlier runs | settings overlay, "Live races" |
 | `POST /v1/typing/sessions` | §9.2 → 201, the `TypingRun` (§9.3) | submission listener |
 | `GET /v1/typing/sessions?cursor=` | → `{ items: [TypingRun], next }`, newest first | history |
 | `GET /v1/typing/sessions/:id` | → `{ run, session }` | past-run card |
@@ -701,7 +704,10 @@ What the first upload needed is done; the open ones are for later phases.
 | Submission flow | `apps/myxtype/src/features/submission/` (`submissionListeners.ts`, `pendingSessions.ts`, `submission.ts`) |
 | History, past run | `apps/myxtype/src/features/history/` |
 | Runs (server) | `services/core/internal/typing/` (`handler.go`, `service.go`), `ingest/` (the checks), `metrics/`, `recording/`, `text/` (the port) |
-| HTTP contract | `services/core/api/openapi.yaml` |
+| HTTP contract, race messages | `services/core/api/openapi.yaml` |
+| Live races | `apps/myxtype/src/features/race/room/`: `raceConnection.ts` (the WebSocket), `roomThunks.ts` (the flow), `roomSlice.ts`, and the lanes, text and panel |
+| Live races (server) | `services/core/cmd/realtime/`, `internal/competition/` (`room/`, `live/`) |
+| Engine of a run | `apps/myxtype/src/features/session/engine/useRunEngine.ts`, used by `useTypingEngine.ts` and by the race's `useRaceEngine.ts` |
 | Result sync bus | `apps/myxtype/src/features/results/state/resultViewSlice.ts`, `hooks.ts` |
 | Retry / Next | `apps/myxtype/src/features/session/state/useTypingLifecycle.ts` |
 
@@ -709,6 +715,6 @@ What the first upload needed is done; the open ones are for later phases.
 
 | Concern | File |
 |---|---|
-| Server binaries | `services/core/cmd/worker/` (jobs, §14), `cmd/realtime/` (live races) |
+| Server binaries | `services/core/cmd/worker/` (jobs, §14) |
 | Leaderboards | `services/core/internal/leaderboard/` |
 | Architecture and roadmap | `docs/BACKEND.md` |
