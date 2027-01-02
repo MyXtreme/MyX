@@ -21,6 +21,7 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/competition/competitiondb"
 	"github.com/MyXtreme/MyX/services/core/internal/competition/room"
 	"github.com/MyXtreme/MyX/services/core/internal/identity"
+	"github.com/MyXtreme/MyX/services/core/internal/typing"
 )
 
 const (
@@ -40,16 +41,17 @@ var (
 	ErrInvalidTicket = errors.New("this ticket is unknown, used or too old")
 )
 
-// Ticket lets whoever holds it into a room, once.
+// Ticket lets whoever holds it into a room, once. That is all it is good for.
 type Ticket struct {
-	Room   string `json:"room"`   // its code, which friends need to join
+	Room   string `json:"room"`   // its code, which friends need to join; empty for a quick match
 	Ticket string `json:"ticket"` // a secret
 	URL    string `json:"url"`    // where to connect with it
 }
 
-// Entry is what a ticket is good for.
+// Entry is what a ticket says.
 type Entry struct {
-	Room   string      `json:"room"`
+	Quick  bool        `json:"quick"` // into a quick match, with whoever is there
+	Room   string      `json:"room"`  // or into the private room with this code
 	Player room.Player `json:"player"`
 }
 
@@ -83,17 +85,26 @@ func (s *Service) IssueTicket(ctx context.Context, user identity.User, code stri
 	} else if len(code) != codeLength || strings.Trim(code, codeLetters) != "" {
 		return Ticket{}, ErrInvalidRoom
 	}
-	entry, err := json.Marshal(Entry{Room: code, Player: playerOf(user, code)})
+	return s.issue(ctx, Entry{Room: code, Player: playerOf(user, code)})
+}
+
+// IssueQuickTicket lets the user into a quick match.
+func (s *Service) IssueQuickTicket(ctx context.Context, user identity.User) (Ticket, error) {
+	return s.issue(ctx, Entry{Quick: true, Player: playerOf(user, "")})
+}
+
+func (s *Service) issue(ctx context.Context, entry Entry) (Ticket, error) {
+	packed, err := json.Marshal(entry)
 	if err != nil {
 		return Ticket{}, err
 	}
 	// Not signed but looked up: a ticket counts once, and only a shared memory
 	// of the used ones can tell. So that memory may as well hold the ticket.
 	ticket := rand.Text()
-	if err := s.redis.Set(ctx, s.prefix+ticket, entry, ticketTTL).Err(); err != nil {
+	if err := s.redis.Set(ctx, s.prefix+ticket, packed, ticketTTL).Err(); err != nil {
 		return Ticket{}, err
 	}
-	return Ticket{Room: code, Ticket: ticket, URL: s.realtimeURL}, nil
+	return Ticket{Room: entry.Room, Ticket: ticket, URL: s.realtimeURL}, nil
 }
 
 // RedeemTicket uses up a ticket and returns what it was good for.
@@ -131,8 +142,8 @@ func pick(n int, letters string) string {
 	return string(picked)
 }
 
-// SaveRace stores a race for its signed-in players. Guests only count, and a
-// race among guests leaves nothing behind.
+// SaveRace stores a race for its signed-in players. Guests and recordings only
+// count, and a race without users leaves nothing behind.
 func (s *Service) SaveRace(ctx context.Context, race room.Result) error {
 	users := map[string]pgtype.UUID{}
 	for _, lane := range race.Lanes {
@@ -143,28 +154,35 @@ func (s *Service) SaveRace(ctx context.Context, race room.Result) error {
 	if len(users) == 0 {
 		return nil
 	}
+	var passageID pgtype.Text // null for random words
+	if passage := race.Script.Passage; passage != nil {
+		passageID = pgtype.Text{String: passage.ID, Valid: true}
+	}
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		db := s.db.WithTx(tx)
+		mode := race.Script.Mode
 		id, err := db.InsertRace(ctx, competitiondb.InsertRaceParams{
 			StartedAt:   pgtype.Timestamptz{Time: race.StartedAt, Valid: true},
-			CompleteOn:  string(race.Mode.CompleteOn),
-			Amount:      int32(race.Mode.Amount),
-			Punctuation: race.Mode.Difficulty.Punctuation,
-			Numbers:     race.Mode.Difficulty.Numbers,
-			Uppercase:   race.Mode.Difficulty.Uppercase,
+			CompleteOn:  string(mode.CompleteOn),
+			Amount:      int32(mode.Amount),
+			Punctuation: mode.Difficulty.Punctuation,
+			Numbers:     mode.Difficulty.Numbers,
+			Uppercase:   mode.Difficulty.Uppercase,
+			PassageID:   passageID,
 			Players:     int32(len(race.Lanes)),
 		})
 		if err != nil {
 			return err
 		}
 		for _, place := range race.Places {
-			userID, ok := users[place.Player]
+			userID, ok := users[place.ID]
 			if !ok {
 				continue
 			}
 			if err := db.InsertParticipant(ctx, competitiondb.InsertParticipantParams{
 				RaceID:   id,
 				UserID:   userID,
+				TicketID: race.Tickets[place.ID],
 				Place:    pgtype.Int4{Int32: int32(place.Place), Valid: place.Place > 0},
 				Wpm:      place.WPM,
 				Accuracy: place.Accuracy,
@@ -174,4 +192,18 @@ func (s *Service) SaveRace(ctx context.Context, race room.Result) error {
 		}
 		return nil
 	})
+}
+
+// Placings tells how the races ended that these tickets were for. It leaves out
+// the players who didn't finish.
+func (s *Service) Placings(ctx context.Context, tickets []pgtype.UUID) (map[pgtype.UUID]typing.Placing, error) {
+	rows, err := s.db.ListPlacings(ctx, tickets)
+	if err != nil {
+		return nil, err
+	}
+	placings := make(map[pgtype.UUID]typing.Placing, len(rows))
+	for _, row := range rows {
+		placings[row.TicketID] = typing.Placing{Place: int(row.Place), Players: int(row.Players)}
+	}
+	return placings, nil
 }

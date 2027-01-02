@@ -51,10 +51,10 @@ const (
 	maxSnapshotGapMs = 3 * model.LoopTickMs
 	timedToleranceMs = 1500
 
-	// Far above any honest run. Replaying reads the text once per key, so
-	// without limits a small upload could keep the server busy for minutes.
-	maxTextBytes = 10_000
-	maxKeys      = 10_000
+	// Above any honest run: ten minutes at 300 WPM are 18,000 characters.
+	maxTextBytes = 20_000
+	// MaxKeys is the most keys a run can have.
+	MaxKeys = 20_000
 )
 
 // InvalidSessionError is why an upload was refused (422 invalid-session).
@@ -122,7 +122,7 @@ func findProblem(s model.TypingSession) SessionProblem {
 		b.MistakeEvent == nil || b.PauseEvent == nil {
 		return IncompleteData
 	}
-	if len(*b.Text) > maxTextBytes || len(b.KeyEvent) > maxKeys {
+	if len(*b.Text) > maxTextBytes || len(b.KeyEvent) > MaxKeys {
 		return TooLarge
 	}
 	if len(b.TimeLine) == 0 {

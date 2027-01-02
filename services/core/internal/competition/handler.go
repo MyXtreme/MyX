@@ -48,11 +48,20 @@ func (h *Handler) limited(next http.HandlerFunc) http.HandlerFunc {
 }
 
 func (h *Handler) ticket(w http.ResponseWriter, r *http.Request, user identity.User) {
-	var body struct{ Room string }
+	var body struct {
+		Room  string
+		Quick bool
+	}
 	if !httpx.ReadJSON(w, r, &body) {
 		return
 	}
-	ticket, err := h.service.IssueTicket(r.Context(), user, body.Room)
+	var ticket Ticket
+	var err error
+	if body.Quick {
+		ticket, err = h.service.IssueQuickTicket(r.Context(), user)
+	} else {
+		ticket, err = h.service.IssueTicket(r.Context(), user, body.Room)
+	}
 	switch {
 	case errors.Is(err, ErrInvalidRoom):
 		httpx.WriteError(w, http.StatusUnprocessableEntity, "invalid-room", err.Error())

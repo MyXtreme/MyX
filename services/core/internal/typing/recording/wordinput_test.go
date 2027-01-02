@@ -55,6 +55,42 @@ func TestResolveWordKey(t *testing.T) {
 	}
 }
 
+// The client splits the input with typed.split(" ") at every key. Here it grows
+// and shrinks instead, and has to come to the same words.
+func TestRawInputSplitsLikeJS(t *testing.T) {
+	tests := []struct {
+		typed string
+		want  []string
+	}{
+		{"", []string{""}},
+		{"a", []string{"a"}},
+		{"a ", []string{"a", ""}},
+		{"a  b", []string{"a", "", "b"}},
+		{"a\tb", []string{"a\tb"}}, // only U+0020 splits
+		{"ab \U0001F600 c", []string{"ab", "\U0001F600", "c"}},
+	}
+	words := func(input *rawInput) (words []string) {
+		for i := range input.starts {
+			words = append(words, input.word(i).Go())
+		}
+		return words
+	}
+	for _, tt := range tests {
+		typed := jsstr.From(tt.typed)
+		if diff := cmp.Diff(tt.want, words(newRawInput(typed))); diff != "" {
+			t.Errorf("%q (-want +got):\n%s", tt.typed, diff)
+		}
+		// Every key back gives what was there before it.
+		input := newRawInput(typed)
+		for end := len(typed); end >= 0; end-- {
+			if diff := cmp.Diff(words(newRawInput(typed[:end])), words(input)); diff != "" {
+				t.Errorf("%q back to %d units (-want +got):\n%s", tt.typed, end, diff)
+			}
+			input.removeLast()
+		}
+	}
+}
+
 func TestCompletesText(t *testing.T) {
 	for typed, want := range map[string]bool{
 		"the quick":      false,

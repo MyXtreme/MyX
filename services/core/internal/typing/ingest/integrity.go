@@ -1,22 +1,11 @@
 package ingest
 
 import (
-	"slices"
-
 	"github.com/MyXtreme/MyX/services/core/internal/typing/jsstr"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/recording"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
-)
-
-// What the apps offer: durations and wordRanges in
-// apps/myxtype/src/features/activities/activities.ts. Every activity offers
-// the same until one gets its own. Add a value here, and deploy, before the
-// client offers it: a refused run is not sent again.
-var (
-	durations  = []int{15, 30, 60}
-	wordRanges = []int{25, 50, 100}
 )
 
 const (
@@ -44,19 +33,33 @@ func modeOf(h model.TypingSessionHeader) Mode {
 	return Mode{Activity: h.Activity, CompleteOn: c.CompleteOn, Amount: amount, Difficulty: c.Difficulty}
 }
 
+// How long a test can be. The client keeps to the same: TEST_LENGTHS in
+// packages/typing-core/src/defaults.ts. To allow more, deploy it here first: a
+// refused run is not sent again.
+const (
+	minSeconds, maxSeconds = 5, 600
+	minWords, maxWords     = 5, 500
+)
+
+// Valid reports whether a test can have the mode's length.
+func (m Mode) Valid() bool {
+	switch m.CompleteOn {
+	case model.TimeEnd:
+		return minSeconds <= m.Amount && m.Amount <= maxSeconds
+	case model.TextEnd:
+		return minWords <= m.Amount && m.Amount <= maxWords
+	}
+	return false
+}
+
 // findIntegrityProblem checks that the parts of a well-formed session fit
 // together, or returns "". Whether the key log explains them is Verify's job.
 func findIntegrityProblem(s metrics.FinishedSession) metrics.SessionProblem {
 	config := s.Header.Configuration
-
-	if config.CompleteOn == model.TimeEnd {
-		if !slices.Contains(durations, config.Duration) {
-			return UnknownMode
-		}
-	} else {
-		if !slices.Contains(wordRanges, config.WordRange) {
-			return UnknownMode
-		}
+	if !modeOf(s.Header).Valid() {
+		return UnknownMode
+	}
+	if config.CompleteOn == model.TextEnd {
 		passage := jsstr.From(s.Text)
 		if len(text.TextWords(passage)) != config.WordRange {
 			return WrongText

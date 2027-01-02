@@ -12,13 +12,14 @@ import (
 )
 
 const insertParticipant = `-- name: InsertParticipant :exec
-INSERT INTO competition.race_participants (race_id, user_id, place, wpm, accuracy)
-VALUES ($1, $2, $3, $4, $5)
+INSERT INTO competition.race_participants (race_id, user_id, ticket_id, place, wpm, accuracy)
+VALUES ($1, $2, $3, $4, $5, $6)
 `
 
 type InsertParticipantParams struct {
 	RaceID   pgtype.UUID
 	UserID   pgtype.UUID
+	TicketID pgtype.UUID
 	Place    pgtype.Int4
 	Wpm      float64
 	Accuracy float64
@@ -28,6 +29,7 @@ func (q *Queries) InsertParticipant(ctx context.Context, arg InsertParticipantPa
 	_, err := q.db.Exec(ctx, insertParticipant,
 		arg.RaceID,
 		arg.UserID,
+		arg.TicketID,
 		arg.Place,
 		arg.Wpm,
 		arg.Accuracy,
@@ -36,8 +38,11 @@ func (q *Queries) InsertParticipant(ctx context.Context, arg InsertParticipantPa
 }
 
 const insertRace = `-- name: InsertRace :one
-INSERT INTO competition.races (started_at, complete_on, amount, punctuation, numbers, uppercase, players)
-VALUES ($1, $2, $3, $4, $5, $6, $7)
+INSERT INTO competition.races (
+    started_at, complete_on, amount, punctuation, numbers, uppercase, passage_id, players
+) VALUES (
+    $1, $2, $3, $4, $5, $6, $7, $8
+)
 RETURNING id
 `
 
@@ -48,6 +53,7 @@ type InsertRaceParams struct {
 	Punctuation bool
 	Numbers     bool
 	Uppercase   bool
+	PassageID   pgtype.Text
 	Players     int32
 }
 
@@ -59,9 +65,44 @@ func (q *Queries) InsertRace(ctx context.Context, arg InsertRaceParams) (pgtype.
 		arg.Punctuation,
 		arg.Numbers,
 		arg.Uppercase,
+		arg.PassageID,
 		arg.Players,
 	)
 	var id pgtype.UUID
 	err := row.Scan(&id)
 	return id, err
+}
+
+const listPlacings = `-- name: ListPlacings :many
+SELECT p.ticket_id, p.place::integer AS place, r.players
+FROM competition.race_participants p
+JOIN competition.races r ON r.id = p.race_id
+WHERE p.ticket_id = ANY($1::uuid[]) AND p.place IS NOT NULL
+`
+
+type ListPlacingsRow struct {
+	TicketID pgtype.UUID
+	Place    int32
+	Players  int32
+}
+
+// Without the players who didn't finish: they have no place.
+func (q *Queries) ListPlacings(ctx context.Context, ticketIds []pgtype.UUID) ([]ListPlacingsRow, error) {
+	rows, err := q.db.Query(ctx, listPlacings, ticketIds)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListPlacingsRow
+	for rows.Next() {
+		var i ListPlacingsRow
+		if err := rows.Scan(&i.TicketID, &i.Place, &i.Players); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
 }

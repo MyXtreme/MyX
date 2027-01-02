@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
@@ -27,7 +28,9 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/platform/mail"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/ratelimit"
 	"github.com/MyXtreme/MyX/services/core/internal/platform/redistest"
+	"github.com/MyXtreme/MyX/services/core/internal/typing"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
 )
 
 const realtimeURL = "wss://realtime.example/rt"
@@ -230,6 +233,26 @@ func TestRoomsNobodyCanHave(t *testing.T) {
 	}
 }
 
+func TestAQuickMatchNeedsNoCode(t *testing.T) {
+	f := newFixture(t)
+	ada := f.browser(t, "ada")
+	res, answer := ada.post(ticketsPath, `{"quick": true}`)
+	var ticket Ticket
+	if err := json.Unmarshal(answer, &ticket); res.StatusCode != 201 || err != nil || ticket.Room != "" {
+		t.Fatalf("ticket = %d %s, want one without a room", res.StatusCode, answer)
+	}
+	entry, err := f.races.RedeemTicket(t.Context(), ticket.Ticket)
+	if err != nil || !entry.Quick || entry.Room != "" || entry.Player.Name != "ada" {
+		t.Errorf("entry = %+v, %v", entry, err)
+	}
+	// Two tabs are one player, or ada would race herself.
+	_, answer = ada.post(ticketsPath, `{"quick": true}`)
+	_ = json.Unmarshal(answer, &ticket)
+	if again, _ := f.races.RedeemTicket(t.Context(), ticket.Ticket); again != entry {
+		t.Errorf("entry = %+v, want %+v", again, entry)
+	}
+}
+
 func TestTicketsAreLimited(t *testing.T) {
 	guest := newFixture(t).browser(t, "")
 	for range 40 { // a class that joins at once
@@ -249,11 +272,18 @@ var threeWords = room.Mode{
 }
 
 // race is one that took until the end: every player types a share of the text.
+// Users have a ticket for their run.
 func race(typed map[room.Player]string, order ...room.Player) room.Result {
-	const text, end = "a b c", 30 * time.Second
-	result := room.Result{Mode: threeWords, Text: text, StartedAt: time.Date(2027, 1, 2, 15, 0, 0, 0, time.UTC)}
+	const words, end = "a b c", 30 * time.Second
+	result := room.Result{
+		Script:    room.Script{Mode: threeWords, Text: words},
+		StartedAt: time.Date(2027, 1, 2, 15, 0, 0, 0, time.UTC), Tickets: map[string]pgtype.UUID{},
+	}
 	for i, player := range order {
-		lane := room.NewLane(player, text, threeWords)
+		if player.UserID.Valid {
+			result.Tickets[player.ID] = typing.NewTicketID()
+		}
+		lane := room.NewLane(player, words, threeWords)
 		now := time.Duration(i+1) * time.Second
 		batch := room.Batch{Seq: 1}
 		for _, char := range typed[player] {
@@ -304,9 +334,10 @@ func TestSaveRace(t *testing.T) {
 		Amount     int32
 		Numbers    bool
 		Uppercase  bool
+		PassageID  pgtype.Text
 		Players    int32
 	}
-	rows, err := f.pool.Query(t.Context(), "SELECT started_at, complete_on, amount, numbers, uppercase, players FROM competition.races")
+	rows, err := f.pool.Query(t.Context(), "SELECT started_at, complete_on, amount, numbers, uppercase, passage_id, players FROM competition.races")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -331,12 +362,36 @@ func TestSaveRace(t *testing.T) {
 		t.Errorf("participants (-want +got):\n%s", diff)
 	}
 
+	// The ticket leads to the place. Bob has none.
+	adas, bobs := result.Tickets[ada.ID], result.Tickets[bob.ID]
+	placings, err := f.races.Placings(t.Context(), []pgtype.UUID{adas, bobs, typing.NewTicketID()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := map[pgtype.UUID]typing.Placing{adas: {Place: 1, Players: 3}}; !maps.Equal(placings, want) {
+		t.Errorf("placings = %v, want %v", placings, want)
+	}
+
 	// An account that goes takes its results along.
 	if _, err := f.pool.Exec(t.Context(), "DELETE FROM identity.users WHERE username = 'ada'"); err != nil {
 		t.Fatal(err)
 	}
 	if left := f.participants(t); len(left) != 1 || left[0].User != "bob" {
 		t.Errorf("left = %+v, want only bob", left)
+	}
+}
+
+func TestARaceOnAQuoteNamesIt(t *testing.T) {
+	f := newFixture(t)
+	ada := f.browser(t, "ada").enter("").Player
+	result := race(map[room.Player]string{ada: "a b c"}, ada)
+	result.Script.Passage = &text.Passage{ID: "moby-dick-sea"}
+	if err := f.races.SaveRace(t.Context(), result); err != nil {
+		t.Fatal(err)
+	}
+	var id string
+	if err := f.pool.QueryRow(t.Context(), "SELECT passage_id FROM competition.races").Scan(&id); err != nil || id != "moby-dick-sea" {
+		t.Errorf("passage = %q, %v", id, err)
 	}
 }
 

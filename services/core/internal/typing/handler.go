@@ -23,9 +23,9 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/typing/recording"
 )
 
-// maxUploadBytes fits any honest run: a minute of fast typing is about
-// 150 KB of JSON, and a very slow word test grows by 12 KB a minute.
-const maxUploadBytes = 1 << 20
+// maxUploadBytes fits any honest run: a minute of fast typing is about 150 KB
+// of JSON, and a test lasts up to ten.
+const maxUploadBytes = 4 << 20
 
 // Handler serves /v1/typing/*.
 type Handler struct {
@@ -55,6 +55,8 @@ func (h *Handler) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /v1/typing/sessions/{id}", h.requireUser(h.session))
 	mux.HandleFunc("POST /v1/typing/tickets", h.requireUser(h.ticket))
 	mux.HandleFunc("GET /v1/typing/leaderboard", h.requireUser(h.leaderboard))
+	mux.HandleFunc("GET /v1/typing/settings", h.requireUser(h.settings))
+	mux.HandleFunc("PUT /v1/typing/settings", h.requireUser(h.saveSettings))
 }
 
 func (h *Handler) submit(w http.ResponseWriter, r *http.Request, user identity.User) {
@@ -228,8 +230,33 @@ func (h *Handler) leaderboard(w http.ResponseWriter, r *http.Request, user ident
 	httpx.WriteJSON(w, http.StatusOK, standings)
 }
 
+func (h *Handler) settings(w http.ResponseWriter, r *http.Request, user identity.User) {
+	settings, err := h.service.Settings(r.Context(), user.ID)
+	if err != nil {
+		httpx.WriteInternalError(w, r, err)
+		return
+	}
+	httpx.WriteJSON(w, http.StatusOK, settings)
+}
+
+func (h *Handler) saveSettings(w http.ResponseWriter, r *http.Request, user identity.User) {
+	var body struct{ Recordings *bool }
+	if !httpx.ReadJSON(w, r, &body) {
+		return
+	}
+	if body.Recordings == nil {
+		httpx.WriteError(w, http.StatusBadRequest, "invalid-request", "recordings is missing")
+		return
+	}
+	if err := h.service.SaveSettings(r.Context(), user.ID, Settings{Recordings: *body.Recordings}); err != nil {
+		httpx.WriteInternalError(w, r, err)
+		return
+	}
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func writeModeError(w http.ResponseWriter, r *http.Request, err error) {
-	if errors.Is(err, ErrUnknownMode) {
+	if errors.Is(err, ErrInvalidMode) || errors.Is(err, ErrNoBoard) {
 		httpx.WriteError(w, http.StatusBadRequest, "invalid-request", err.Error())
 		return
 	}

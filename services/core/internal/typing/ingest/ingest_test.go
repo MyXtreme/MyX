@@ -5,11 +5,13 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest/ingesttest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/recording"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
 )
 
 func TestHonestRunsAreAccepted(t *testing.T) {
@@ -24,6 +26,8 @@ func TestHonestRunsAreAccepted(t *testing.T) {
 		{"with a typo fixed", ingesttest.Run{Typed: "tha\b" + ingesttest.Words(25)[2:]}, Mode{model.Measure, model.TextEnd, 25, model.Difficulty{}}},
 		{"a last word cut short", ingesttest.Run{Typed: strings.TrimSuffix(ingesttest.Words(25), "ps") + " "}, Mode{model.Measure, model.TextEnd, 25, model.Difficulty{}}},
 		{"as fast as people get", ingesttest.Run{Text: words, GapMs: 40, Duration: 15}, Mode{model.Measure, model.TimeEnd, 15, model.Difficulty{}}},
+		{"words of their own number", ingesttest.Run{Text: ingesttest.Words(40)}, Mode{model.Measure, model.TextEnd, 40, model.Difficulty{}}},
+		{"ten minutes", ingesttest.Run{Text: ingesttest.Words(1500), Duration: 600}, Mode{model.Measure, model.TimeEnd, 600, model.Difficulty{}}},
 		{"very slow", ingesttest.Run{GapMs: 2500}, Mode{model.Measure, model.TextEnd, 25, model.Difficulty{}}},
 	}
 	for _, tt := range tests {
@@ -53,8 +57,10 @@ func TestInvalidSessions(t *testing.T) {
 		breaks func(s *model.TypingSession)
 		want   metrics.SessionProblem
 	}{
-		{"a duration nobody offers", timed, func(s *model.TypingSession) { s.Header.Configuration.Duration = 16 }, UnknownMode},
-		{"a length nobody offers", ingesttest.Run{Text: ingesttest.Words(10)}, nil, UnknownMode},
+		{"too long a time", ingesttest.Run{Text: ingesttest.Words(1500), Duration: 601}, nil, UnknownMode},
+		{"too short a time", ingesttest.Run{Text: ingesttest.Words(100), Duration: 4}, nil, UnknownMode},
+		{"too many words", ingesttest.Run{Text: ingesttest.Words(505)}, nil, UnknownMode},
+		{"too few words", ingesttest.Run{Text: "the quick brown fox"}, nil, UnknownMode},
 		{"fewer words than the mode says", ingesttest.Run{}, func(s *model.TypingSession) { s.Header.Configuration.WordRange = 50 }, WrongText},
 		{"stopped halfway", ingesttest.Run{Typed: ingesttest.Words(15)}, nil, NotCompleted},
 		{"a key after the end", ingesttest.Run{}, func(s *model.TypingSession) {
@@ -134,6 +140,28 @@ func TestAPauseDoesNotHideAScript(t *testing.T) {
 	}
 }
 
+func TestWhatRanks(t *testing.T) {
+	quotes := text.Passages()
+	quote := quotes[slices.IndexFunc(quotes, func(p *text.Passage) bool { return p.Words == 50 })]
+	for name, tt := range map[string]struct {
+		passage string
+		want    bool
+	}{
+		"random words":             {ingesttest.Words(50), true},
+		"a length without a board": {ingesttest.Words(45), false},
+		"a quote":                  {quote.Text, false},
+	} {
+		run, err := Check(ingesttest.Record(ingesttest.Run{Text: tt.passage, Activity: model.Compete}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		run.CheckTicket(&Ticket{Mode: run.Mode, Text: tt.passage, Age: time.Hour})
+		if got := run.Ranks(); got != tt.want {
+			t.Errorf("%s: ranks = %t, want %t; flags %v", name, got, tt.want, run.Flags)
+		}
+	}
+}
+
 func TestRunCutShortIsNotCompleted(t *testing.T) {
 	s := ingesttest.Record(ingesttest.Run{Typed: ingesttest.Words(15)})
 	s.Header.Reason = model.EndExit
@@ -149,13 +177,13 @@ func TestRunCutShortIsNotCompleted(t *testing.T) {
 // The most work one upload can ask for: as much text and as many keys as
 // allowed. It has to stay cheap, since a user may send many.
 func BenchmarkLargestUpload(b *testing.B) {
-	passage := strings.Repeat("aa ", 3333)
+	passage := strings.Repeat("aa ", 6666)
 	for name, typed := range map[string]string{
 		"typed to the end": passage,
-		"one long word":    strings.Repeat("x\b", 4999),
+		"one long word":    strings.Repeat("x\b", 9999),
 	} {
 		b.Run(name, func(b *testing.B) {
-			s := ingesttest.Record(ingesttest.Run{Text: passage, Typed: typed, Duration: 60, GapMs: 5})
+			s := ingesttest.Record(ingesttest.Run{Text: passage, Typed: typed, Duration: 600, GapMs: 20})
 			for b.Loop() {
 				if err := recording.Verify(s); err != nil {
 					b.Fatal(err)

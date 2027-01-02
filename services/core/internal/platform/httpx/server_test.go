@@ -1,4 +1,4 @@
-package main
+package httpx
 
 import (
 	"context"
@@ -16,7 +16,7 @@ func TestHealthz(t *testing.T) {
 	recorder := httptest.NewRecorder()
 	request := httptest.NewRequest("GET", "/healthz", nil)
 
-	newMux(fakePinger{}).ServeHTTP(recorder, request)
+	NewMux(fakePinger{}).ServeHTTP(recorder, request)
 
 	if recorder.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", recorder.Code, http.StatusOK)
@@ -30,7 +30,7 @@ func TestReadyzUp(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/readyz", nil)
 
-	newMux(fakePinger{}).ServeHTTP(rec, req)
+	NewMux(fakePinger{}).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusOK {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusOK)
@@ -40,7 +40,7 @@ func TestReadyzDown(t *testing.T) {
 	rec := httptest.NewRecorder()
 	req := httptest.NewRequest("GET", "/readyz", nil)
 
-	newMux(fakePinger{err: errors.New("boom")}).ServeHTTP(rec, req)
+	NewMux(fakePinger{err: errors.New("boom")}).ServeHTTP(rec, req)
 
 	if rec.Code != http.StatusServiceUnavailable {
 		t.Errorf("status = %d, want %d", rec.Code, http.StatusServiceUnavailable)

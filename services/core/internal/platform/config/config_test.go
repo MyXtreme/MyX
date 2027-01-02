@@ -14,7 +14,7 @@ func TestLoadDevelopmentDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if cfg.Port != "8080" || cfg.SMTP != nil || cfg.SecureCookies() || cfg.TrustProxy || !cfg.RunWorker {
+	if cfg.Port != "8080" || cfg.RealtimePort != "8081" || cfg.AppOrigin() != "localhost:*" || cfg.SMTP != nil || cfg.SecureCookies() || cfg.TrustProxy || !cfg.RunWorker {
 		t.Errorf("unexpected defaults: %+v", cfg)
 	}
 }
@@ -40,7 +40,7 @@ func TestLoadProduction(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !cfg.SecureCookies() || cfg.AppURL != "https://myx.example" || cfg.SMTP == nil || cfg.RunWorker {
+	if cfg.AppOrigin() != "myx.example" || !cfg.SecureCookies() || cfg.AppURL != "https://myx.example" || cfg.SMTP == nil || cfg.RunWorker {
 		t.Errorf("unexpected config: %+v", cfg)
 	}
 }

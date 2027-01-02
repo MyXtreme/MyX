@@ -65,25 +65,72 @@ type WordKey struct {
 	Removed   RemovedKind     // delete
 }
 
+// rawInput is what the user typed so far: letters and the spaces that ended
+// words. It remembers where its words start, so a key costs the same however
+// much was typed before it.
+type rawInput struct {
+	typed  jsstr.String
+	starts []int // of every word; the last one is in progress
+}
+
+func newRawInput(typed jsstr.String) *rawInput {
+	input := &rawInput{starts: []int{0}}
+	input.add(typed)
+	return input
+}
+
+func (r *rawInput) add(key jsstr.String) {
+	for _, unit := range key {
+		r.typed = append(r.typed, unit)
+		if unit == ' ' { // only U+0020, as the client splits it
+			r.starts = append(r.starts, len(r.typed))
+		}
+	}
+}
+
+// removeLast is typed.slice(0, -1) in JS: one UTF-16 unit, not one character.
+func (r *rawInput) removeLast() {
+	last := len(r.typed) - 1
+	if last < 0 {
+		return
+	}
+	if r.typed[last] == ' ' {
+		r.starts = r.starts[:len(r.starts)-1]
+	}
+	r.typed = r.typed[:last]
+}
+
+// word is the i-th word, without the space that ended it.
+func (r *rawInput) word(i int) jsstr.String {
+	if i == len(r.starts)-1 {
+		return r.typed[r.starts[i]:]
+	}
+	return r.typed[r.starts[i] : r.starts[i+1]-1]
+}
+
+// current is the word in progress and its index.
+func (r *rawInput) current() (index int, word jsstr.String) {
+	index = len(r.starts) - 1
+	return index, r.word(index)
+}
+
 // ResolveWordKey ports resolveWordKey: what `key` does, given the text and
 // the raw input typed so far.
 //
 // There may be more typed words than text words. JS reads undefined for a
 // word past the end; Go would panic, so every index into words is checked.
 func ResolveWordKey(passage, typed jsstr.String, key string) WordKey {
-	return resolveWordKey(passage, text.TextWords(passage), typed, key)
+	return resolveWordKey(passage, text.TextWords(passage), newRawInput(typed), key)
 }
 
-// resolveWordKey takes the passage's words too, so that replaying a whole run
-// splits the passage only once. For the same reason it finds the word in
-// progress with CurrentWord instead of splitting all of typed.
-func resolveWordKey(passage jsstr.String, words []text.TextWord, typed jsstr.String, key string) WordKey {
-	wordIndex, input := text.CurrentWord(typed)
-
+// resolveWordKey takes both already split into words, so that replaying a run
+// splits them only once.
+func resolveWordKey(passage jsstr.String, words []text.TextWord, typed *rawInput, key string) WordKey {
 	if key == "Backspace" {
-		return resolveBackspace(passage, typed, words)
+		return resolveBackspace(passage, words, typed)
 	}
 
+	wordIndex, input := typed.current()
 	if wordIndex >= len(words) {
 		return WordKey{Kind: KindIgnore, Reason: PastText}
 	}
@@ -119,11 +166,11 @@ func resolveWordKey(passage jsstr.String, words []text.TextWord, typed jsstr.Str
 }
 
 // resolveBackspace is the Backspace branch of resolveWordKey.
-func resolveBackspace(passage, typed jsstr.String, words []text.TextWord) WordKey {
-	if len(typed) == 0 {
+func resolveBackspace(passage jsstr.String, words []text.TextWord, typed *rawInput) WordKey {
+	if len(typed.typed) == 0 {
 		return WordKey{Kind: KindIgnore, Reason: NothingToDelete}
 	}
-	wordIndex, input := text.CurrentWord(typed)
+	wordIndex, input := typed.current()
 
 	if len(input) > 0 {
 		word := text.TextWord{Start: len(passage), End: len(passage)}
@@ -142,8 +189,7 @@ func resolveBackspace(passage, typed jsstr.String, words []text.TextWord) WordKe
 	at := 0
 	if previous := wordIndex - 1; previous < len(words) {
 		word := words[previous]
-		_, before := text.CurrentWord(typed[:len(typed)-1]) // without its space
-		if slices.Equal(before, passage[word.Start:word.End]) {
+		if slices.Equal(typed.word(previous), passage[word.Start:word.End]) {
 			return WordKey{Kind: KindIgnore, Reason: LockedWord}
 		}
 		at = word.End
@@ -154,14 +200,17 @@ func resolveBackspace(passage, typed jsstr.String, words []text.TextWord) WordKe
 // CompletesText ports completesText: a words test is over once its last word
 // is typed to full length.
 func CompletesText(passage, typed jsstr.String) bool {
-	words := text.TextWords(passage)
-	inputs := text.TypedWords(typed)
-	switch {
-	case len(words) == 0:
-		return len(typed) > 0
-	case len(inputs) != len(words):
-		return len(inputs) > len(words)
+	return completesText(text.TextWords(passage), newRawInput(typed))
+}
+
+func completesText(words []text.TextWord, typed *rawInput) bool {
+	index, input := typed.current()
+	switch last := len(words) - 1; {
+	case last < 0:
+		return len(typed.typed) > 0
+	case index != last:
+		return index > last
+	default:
+		return len(input) >= words[last].End-words[last].Start
 	}
-	last := words[len(words)-1]
-	return len(inputs[len(inputs)-1]) >= last.End-last.Start
 }

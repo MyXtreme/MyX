@@ -8,11 +8,12 @@ import (
 	"strings"
 )
 
-// Config is everything cmd/api and cmd/worker need to start.
+// Config is everything the binaries need to start.
 type Config struct {
-	Port        string
-	DatabaseURL string
-	RedisURL    string
+	Port         string // of cmd/api
+	RealtimePort string // of cmd/realtime
+	DatabaseURL  string
+	RedisURL     string
 	// RunWorker makes cmd/api run the background jobs too, so a small
 	// deployment needs no second process. cmd/worker ignores it.
 	RunWorker bool
@@ -30,6 +31,17 @@ type Config struct {
 // SMTP is the transactional email provider.
 type SMTP struct {
 	Addr, Username, Password, From string
+}
+
+// AppOrigin is the host that the client's pages come from, as a pattern for the
+// Origin header. On a developer's machine any port will do: Vite takes the next
+// one when its own is busy.
+func (c Config) AppOrigin() string {
+	u, _ := url.Parse(c.AppURL) // Load has checked it
+	if u.Hostname() == "localhost" {
+		return "localhost:*"
+	}
+	return u.Host
 }
 
 // SecureCookies says whether the client is served over HTTPS.
@@ -59,16 +71,20 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 
 	cfg := Config{
-		Port:        getenv("PORT"),
-		DatabaseURL: get("DATABASE_URL", "postgres://myxtreme:1234@localhost:5432/myx"),
-		RedisURL:    get("REDIS_URL", "redis://localhost:6379"),
-		RunWorker:   getenv("RUN_WORKER") != "false",
-		AppURL:      strings.TrimRight(get("APP_URL", "http://localhost:5173"), "/"),
-		RealtimeURL: get("REALTIME_URL", "ws://localhost:8081/rt"),
-		TrustProxy:  getenv("TRUST_PROXY") == "true",
+		Port:         getenv("PORT"),
+		RealtimePort: getenv("REALTIME_PORT"),
+		DatabaseURL:  get("DATABASE_URL", "postgres://myxtreme:1234@localhost:5432/myx"),
+		RedisURL:     get("REDIS_URL", "redis://localhost:6379"),
+		RunWorker:    getenv("RUN_WORKER") != "false",
+		AppURL:       strings.TrimRight(get("APP_URL", "http://localhost:5173"), "/"),
+		RealtimeURL:  get("REALTIME_URL", "ws://localhost:8081/rt"),
+		TrustProxy:   getenv("TRUST_PROXY") == "true",
 	}
 	if cfg.Port == "" {
 		cfg.Port = "8080"
+	}
+	if cfg.RealtimePort == "" {
+		cfg.RealtimePort = "8081"
 	}
 	// On by default: without any worker, emails would silently stay unsent.
 	if value := getenv("RUN_WORKER"); value != "" && value != "true" && value != "false" {

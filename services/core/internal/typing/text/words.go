@@ -30,31 +30,3 @@ func TextWords(text jsstr.String) []TextWord {
 	}
 	return words
 }
-
-// TypedWords ports typedWords: the raw input split on " " (only U+0020,
-// unlike \s). The last word is the one in progress. Like JS split, an empty
-// input gives one empty word, and "a " gives ["a", ""].
-func TypedWords(typed jsstr.String) []jsstr.String {
-	var words []jsstr.String
-	start := 0
-	for i, unit := range typed {
-		if unit == ' ' {
-			words = append(words, typed[start:i])
-			start = i + 1
-		}
-	}
-	return append(words, typed[start:])
-}
-
-// CurrentWord is the last of TypedWords and its index, found without building
-// the others.
-func CurrentWord(typed jsstr.String) (index int, word jsstr.String) {
-	start := 0
-	for i, unit := range typed {
-		if unit == ' ' {
-			index++
-			start = i + 1
-		}
-	}
-	return index, typed[start:]
-}

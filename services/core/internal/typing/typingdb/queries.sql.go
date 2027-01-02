@@ -11,6 +11,44 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const createRaceTickets = `-- name: CreateRaceTickets :exec
+INSERT INTO typing.run_tickets (
+    id, user_id, complete_on, amount, punctuation, numbers, uppercase, text, expires_at
+)
+SELECT unnest($1::uuid[]), unnest($2::uuid[]),
+    $3, $4, $5, $6, $7, $8,
+    now() + $9::integer * interval '1 second'
+ON CONFLICT (id) DO NOTHING
+`
+
+type CreateRaceTicketsParams struct {
+	Ids          []pgtype.UUID
+	UserIds      []pgtype.UUID
+	CompleteOn   string
+	Amount       int32
+	Punctuation  bool
+	Numbers      bool
+	Uppercase    bool
+	Text         string
+	ValidSeconds int32
+}
+
+// The same passage for everybody in a live race; the ids are made there.
+func (q *Queries) CreateRaceTickets(ctx context.Context, arg CreateRaceTicketsParams) error {
+	_, err := q.db.Exec(ctx, createRaceTickets,
+		arg.Ids,
+		arg.UserIds,
+		arg.CompleteOn,
+		arg.Amount,
+		arg.Punctuation,
+		arg.Numbers,
+		arg.Uppercase,
+		arg.Text,
+		arg.ValidSeconds,
+	)
+	return err
+}
+
 const createTicket = `-- name: CreateTicket :one
 INSERT INTO typing.run_tickets (
     user_id, complete_on, amount, punctuation, numbers, uppercase, text, expires_at
@@ -80,7 +118,7 @@ func (q *Queries) GetRecord(ctx context.Context, arg GetRecordParams) ([]byte, e
 }
 
 const getSession = `-- name: GetSession :one
-SELECT s.id, s.user_id, s.finished_at, s.created_at, s.activity, s.complete_on, s.amount, s.punctuation, s.numbers, s.uppercase, s.verdict, s.flags, s.metrics, (best.session_id IS NOT NULL)::boolean AS personal_best
+SELECT s.id, s.user_id, s.finished_at, s.created_at, s.activity, s.complete_on, s.amount, s.punctuation, s.numbers, s.uppercase, s.verdict, s.flags, s.metrics, s.passage_id, s.ticket_id, (best.session_id IS NOT NULL)::boolean AS personal_best
 FROM typing.sessions s
 LEFT JOIN typing.personal_bests best ON best.session_id = s.id
 WHERE s.id = $1 AND s.user_id = $2
@@ -113,6 +151,8 @@ func (q *Queries) GetSession(ctx context.Context, arg GetSessionParams) (GetSess
 		&i.TypingSession.Verdict,
 		&i.TypingSession.Flags,
 		&i.TypingSession.Metrics,
+		&i.TypingSession.PassageID,
+		&i.TypingSession.TicketID,
 		&i.PersonalBest,
 	)
 	return i, err
@@ -135,10 +175,10 @@ func (q *Queries) InsertRecord(ctx context.Context, arg InsertRecordParams) erro
 const insertSession = `-- name: InsertSession :execrows
 INSERT INTO typing.sessions (
     id, user_id, finished_at, activity, complete_on, amount,
-    punctuation, numbers, uppercase, verdict, flags, metrics
+    punctuation, numbers, uppercase, verdict, flags, metrics, passage_id, ticket_id
 ) VALUES (
     $1, $2, $3, $4, $5, $6,
-    $7, $8, $9, $10, $11, $12
+    $7, $8, $9, $10, $11, $12, $13, $14
 )
 ON CONFLICT (id) DO NOTHING
 `
@@ -156,6 +196,8 @@ type InsertSessionParams struct {
 	Verdict     string
 	Flags       []string
 	Metrics     []byte
+	PassageID   pgtype.Text
+	TicketID    pgtype.UUID
 }
 
 // Inserts nothing when the id is already stored, by this user or another.
@@ -173,6 +215,8 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (i
 		arg.Verdict,
 		arg.Flags,
 		arg.Metrics,
+		arg.PassageID,
+		arg.TicketID,
 	)
 	if err != nil {
 		return 0, err
@@ -180,8 +224,65 @@ func (q *Queries) InsertSession(ctx context.Context, arg InsertSessionParams) (i
 	return result.RowsAffected(), nil
 }
 
+const listRecordings = `-- name: ListRecordings :many
+SELECT nearest.user_id, raw.record
+FROM (
+    SELECT id, user_id, distance FROM (
+        SELECT DISTINCT ON (s.user_id) s.id, s.user_id,
+            abs((s.metrics -> 'summary' ->> 'wpm')::double precision - $1::double precision) AS distance
+        FROM typing.sessions s
+        WHERE s.passage_id = $2 AND s.verdict = 'accepted'
+            AND s.user_id IS DISTINCT FROM $3::uuid
+            AND NOT EXISTS (SELECT 1 FROM typing.settings WHERE settings.user_id = s.user_id AND NOT recordings)
+        ORDER BY s.user_id, distance
+    ) AS of_each
+    ORDER BY distance
+    LIMIT $4
+) AS nearest
+JOIN typing.session_raw raw ON raw.session_id = nearest.id
+ORDER BY nearest.distance
+`
+
+type ListRecordingsParams struct {
+	Speed     float64
+	PassageID pgtype.Text
+	UserID    pgtype.UUID
+	MaxRows   int32
+}
+
+type ListRecordingsRow struct {
+	UserID pgtype.UUID
+	Record []byte
+}
+
+// The runs of others on a quote or story, one of each, nearest to the speed.
+func (q *Queries) ListRecordings(ctx context.Context, arg ListRecordingsParams) ([]ListRecordingsRow, error) {
+	rows, err := q.db.Query(ctx, listRecordings,
+		arg.Speed,
+		arg.PassageID,
+		arg.UserID,
+		arg.MaxRows,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []ListRecordingsRow
+	for rows.Next() {
+		var i ListRecordingsRow
+		if err := rows.Scan(&i.UserID, &i.Record); err != nil {
+			return nil, err
+		}
+		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
 const listSessions = `-- name: ListSessions :many
-SELECT s.id, s.user_id, s.finished_at, s.created_at, s.activity, s.complete_on, s.amount, s.punctuation, s.numbers, s.uppercase, s.verdict, s.flags, s.metrics, (best.session_id IS NOT NULL)::boolean AS personal_best
+SELECT s.id, s.user_id, s.finished_at, s.created_at, s.activity, s.complete_on, s.amount, s.punctuation, s.numbers, s.uppercase, s.verdict, s.flags, s.metrics, s.passage_id, s.ticket_id, (best.session_id IS NOT NULL)::boolean AS personal_best
 FROM typing.sessions s
 LEFT JOIN typing.personal_bests best ON best.session_id = s.id
 WHERE s.user_id = $1 AND (s.finished_at, s.id) < ($2::timestamptz, $3::uuid)
@@ -230,11 +331,48 @@ func (q *Queries) ListSessions(ctx context.Context, arg ListSessionsParams) ([]L
 			&i.TypingSession.Verdict,
 			&i.TypingSession.Flags,
 			&i.TypingSession.Metrics,
+			&i.TypingSession.PassageID,
+			&i.TypingSession.TicketID,
 			&i.PersonalBest,
 		); err != nil {
 			return nil, err
 		}
 		items = append(items, i)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	return items, nil
+}
+
+const listTypedPassages = `-- name: ListTypedPassages :many
+SELECT s.passage_id::text AS passage_id
+FROM typing.sessions s
+WHERE s.passage_id IS NOT NULL AND s.verdict = 'accepted'
+    AND s.user_id IS DISTINCT FROM $1::uuid
+    AND NOT EXISTS (SELECT 1 FROM typing.settings WHERE settings.user_id = s.user_id AND NOT recordings)
+GROUP BY s.passage_id
+ORDER BY EXISTS (
+    SELECT 1 FROM typing.sessions own
+    WHERE own.passage_id = s.passage_id AND own.user_id = $1::uuid
+), random()
+`
+
+// The quotes and stories that others typed and share, in a random order, those
+// the user hasn't typed yet first. Without a user every run is another's.
+func (q *Queries) ListTypedPassages(ctx context.Context, userID pgtype.UUID) ([]string, error) {
+	rows, err := q.db.Query(ctx, listTypedPassages, userID)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var items []string
+	for rows.Next() {
+		var passage_id string
+		if err := rows.Scan(&passage_id); err != nil {
+			return nil, err
+		}
+		items = append(items, passage_id)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err
@@ -325,6 +463,7 @@ func (q *Queries) RecountDailyProgress(ctx context.Context, arg RecountDailyProg
 }
 
 const redeemTicket = `-- name: RedeemTicket :one
+
 DELETE FROM typing.run_tickets
 WHERE id = $1 AND user_id = $2
 RETURNING complete_on, amount, punctuation, numbers, uppercase, text,
@@ -348,6 +487,7 @@ type RedeemTicketRow struct {
 	AgeMs       int64
 }
 
+// stored by an earlier try
 // Deletes the ticket as it reads it, so it counts once even when two uploads
 // race. Ages are by the database's clock, which also issued it.
 func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (RedeemTicketRow, error) {
@@ -364,4 +504,48 @@ func (q *Queries) RedeemTicket(ctx context.Context, arg RedeemTicketParams) (Red
 		&i.AgeMs,
 	)
 	return i, err
+}
+
+const shareRecordings = `-- name: ShareRecordings :exec
+INSERT INTO typing.settings (user_id, recordings) VALUES ($1, $2)
+ON CONFLICT (user_id) DO UPDATE SET recordings = excluded.recordings
+`
+
+type ShareRecordingsParams struct {
+	UserID     pgtype.UUID
+	Recordings bool
+}
+
+func (q *Queries) ShareRecordings(ctx context.Context, arg ShareRecordingsParams) error {
+	_, err := q.db.Exec(ctx, shareRecordings, arg.UserID, arg.Recordings)
+	return err
+}
+
+const sharesRecordings = `-- name: SharesRecordings :one
+SELECT recordings FROM typing.settings WHERE user_id = $1
+`
+
+func (q *Queries) SharesRecordings(ctx context.Context, userID pgtype.UUID) (bool, error) {
+	row := q.db.QueryRow(ctx, sharesRecordings, userID)
+	var recordings bool
+	err := row.Scan(&recordings)
+	return recordings, err
+}
+
+const usualSpeed = `-- name: UsualSpeed :one
+SELECT coalesce(avg(wpm), 0)::double precision FROM (
+    SELECT (metrics -> 'summary' ->> 'wpm')::double precision AS wpm
+    FROM typing.sessions
+    WHERE user_id = $1 AND verdict = 'accepted'
+    ORDER BY finished_at DESC
+    LIMIT 10
+) AS latest
+`
+
+// The mean of the user's last runs; 0 when there are none.
+func (q *Queries) UsualSpeed(ctx context.Context, userID pgtype.UUID) (float64, error) {
+	row := q.db.QueryRow(ctx, usualSpeed, userID)
+	var column_1 float64
+	err := row.Scan(&column_1)
+	return column_1, err
 }

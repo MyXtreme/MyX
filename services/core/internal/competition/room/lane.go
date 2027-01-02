@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/recording"
@@ -44,7 +45,7 @@ type Status string
 const (
 	Typing   Status = "typing"
 	Finished Status = "finished"
-	Out      Status = "out" // left, stayed away, stopped typing or ran out of time
+	Out      Status = "out" // left, stayed away, stopped typing, ran out of time, or cheated
 )
 
 // Lane is one player's run in a race. It types their keys again and times them
@@ -52,12 +53,14 @@ const (
 // the time since the start of the race. Like all of the room, a lane belongs
 // to one goroutine.
 type Lane struct {
-	Player Player
+	Player   Player
+	Recorded bool // types itself again, from a recording
 
 	mode    Mode
 	typist  *recording.Typist
 	status  Status
 	seq     int
+	keys    int           // how many came
 	lastKey time.Duration // when the last key was typed
 	heard   time.Duration // when the last batch came
 	back    time.Duration // when the player came back; 0 if they were never away
@@ -80,10 +83,13 @@ func (l *Lane) Type(batch Batch, now time.Duration) error {
 	l.seq, l.heard = batch.Seq, now
 
 	lag := maxLag
-	if l.Returned() && now <= l.back+maxLag {
+	if l.back > 0 && now <= l.back+maxLag {
 		lag += AwayLimit // typed while the connection was gone
 	}
 	for _, key := range batch.Keys {
+		if l.keys++; l.keys > metrics.MaxKeys {
+			l.Stop() // nobody types this much, and every key takes memory
+		}
 		if l.Done(now) {
 			break
 		}
@@ -98,15 +104,15 @@ func (l *Lane) Type(batch Batch, now time.Duration) error {
 		l.lastKey = at
 		l.typist.Press(key.Key, recording.KeyTime{ElapsedMs: at.Milliseconds()})
 		if !l.timed() && l.typist.Completed() {
-			l.status = Finished
+			l.finish(now)
 		}
 	}
 	return nil
 }
 
-// Return notes that the player was away and came back. What they typed meanwhile
-// comes now, later than keys may be otherwise, so nobody can tell how fast they
-// really were. Before the start there was nothing to miss.
+// Return notes that the player was away and came back: what they typed meanwhile
+// comes now, and may be older than keys are otherwise. Before the start there
+// was nothing to miss.
 func (l *Lane) Return(now time.Duration) { l.back = max(l.back, now) }
 
 // Stop takes a player who is still typing out of the race.
@@ -123,15 +129,24 @@ func (l *Lane) Done(now time.Duration) bool {
 	return l.status != Typing
 }
 
+// finish ends the run with a place, unless nobody can have typed that fast.
+func (l *Lane) finish(now time.Duration) {
+	l.status = Finished
+	if l.summary(now).WPM > ingest.MaxWPM {
+		l.status = Out
+	}
+}
+
 // checkTime ends the run when its time is up and the last keys have had time to
 // arrive. That is how a timed race finishes, and how a slow one runs out.
 func (l *Lane) checkTime(now time.Duration) {
 	if l.status != Typing || now < l.timeLimit()+maxLag {
 		return
 	}
-	l.status = Out
 	if l.timed() {
-		l.status = Finished
+		l.finish(now)
+	} else {
+		l.status = Out
 	}
 }
 
@@ -141,9 +156,9 @@ func (l *Lane) Quiet(now time.Duration) time.Duration { return now - l.heard }
 // Seq is the last batch that came.
 func (l *Lane) Seq() int { return l.seq }
 
-// Returned reports whether the player came back during the race. Such a run
-// can't go on a leaderboard.
-func (l *Lane) Returned() bool { return l.back > 0 }
+func (l *Lane) racer() Racer {
+	return Racer{ID: l.Player.ID, Name: l.Player.Name, Recorded: l.Recorded}
+}
 
 func (l *Lane) timed() bool { return l.mode.CompleteOn == model.TimeEnd }
 
@@ -156,7 +171,7 @@ func (l *Lane) timeLimit() time.Duration {
 
 // LaneState is a racer's progress.
 type LaneState struct {
-	Player   string  `json:"player"`
+	ID       string  `json:"id"` // the racer's
 	Status   Status  `json:"status"`
 	Position int     `json:"position"` // the text index of their caret
 	WPM      float64 `json:"wpm"`      // since the start
@@ -165,7 +180,7 @@ type LaneState struct {
 // State is what the others see of the run.
 func (l *Lane) State(now time.Duration) LaneState {
 	l.checkTime(now)
-	return LaneState{Player: l.Player.ID, Status: l.status, Position: l.typist.Position(), WPM: l.summary(now).WPM}
+	return LaneState{ID: l.Player.ID, Status: l.status, Position: l.typist.Position(), WPM: l.summary(now).WPM}
 }
 
 // summary computes the same numbers as for any run, up to now or its end.
@@ -182,10 +197,9 @@ func (l *Lane) summary(now time.Duration) metrics.Summary {
 	}, nil)
 }
 
-// Place is how a player did in a race that is over.
+// Place is how somebody did in a race that is over.
 type Place struct {
-	Player   string  `json:"player"`
-	Name     string  `json:"name"`  // they may have left the room
+	Racer
 	Place    int     `json:"place"` // from 1; 0 for one who didn't finish
 	WPM      float64 `json:"wpm"`
 	Accuracy float64 `json:"accuracy"`
@@ -210,7 +224,7 @@ func Standings(lanes []*Lane, now time.Duration) []Place {
 	places := make([]Place, len(ranked))
 	for i, lane := range ranked {
 		summary := lane.summary(now)
-		places[i] = Place{Player: lane.Player.ID, Name: lane.Player.Name, WPM: summary.WPM, Accuracy: summary.Accuracy}
+		places[i] = Place{Racer: lane.racer(), WPM: summary.WPM, Accuracy: summary.Accuracy}
 		if lane.status == Finished {
 			places[i].Place = i + 1
 		}

@@ -22,4 +22,6 @@ type TypingSession struct {
 	Verdict     string
 	Flags       []string
 	Metrics     []byte
+	PassageID   pgtype.Text
+	TicketID    pgtype.UUID
 }

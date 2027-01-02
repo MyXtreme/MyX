@@ -58,16 +58,25 @@ func (c *Checked) CheckTicket(ticket *Ticket) {
 
 // Ranks reports whether the run belongs on a board. Call it after CheckTicket.
 func (c *Checked) Ranks() bool {
-	return c.Mode.Activity == model.Compete && c.Completed() && len(c.Flags) == 0
+	return c.Mode.Activity == model.Compete && c.Completed() && len(c.Flags) == 0 &&
+		c.Mode.Ranked() && c.Passage == nil
 }
 
-// Offered reports whether the apps offer the mode's duration or word count.
-func (m Mode) Offered() bool {
+// The lengths with a leaderboard: those the apps offer as buttons, durations and
+// wordRanges in apps/myxtype/src/features/activities/activities.ts.
+var (
+	rankedSeconds = []int{15, 30, 60}
+	rankedWords   = []int{25, 50, 100}
+)
+
+// Ranked reports whether the mode has a leaderboard. A length that a user made
+// up has none: they would be alone on it.
+func (m Mode) Ranked() bool {
 	switch m.CompleteOn {
 	case model.TimeEnd:
-		return slices.Contains(durations, m.Amount)
+		return slices.Contains(rankedSeconds, m.Amount)
 	case model.TextEnd:
-		return slices.Contains(wordRanges, m.Amount)
+		return slices.Contains(rankedWords, m.Amount)
 	}
 	return false
 }

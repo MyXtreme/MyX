@@ -21,8 +21,9 @@ const (
 
 // The limits leave room: an honest run flagged by mistake loses its best.
 const (
-	// The fastest 15 s runs on record are a little over 300.
-	maxWPM = 350
+	// MaxWPM is more than anyone types: the fastest 15 s runs on record are a
+	// little over 300.
+	MaxWPM = 350
 
 	// Key gaps vary by 25% or more even for steady typists; a script that
 	// sleeps between keys stays within a few percent.
@@ -67,7 +68,7 @@ func findFlags(s metrics.FinishedSession) []Flag {
 
 func isTooFast(characters int, elapsedMs int64) bool {
 	words := float64(characters) / model.CharsPerWord
-	return words*60_000 > maxWPM*float64(elapsedMs)
+	return words*60_000 > MaxWPM*float64(elapsedMs)
 }
 
 // isTooEven compares the spread of the key gaps with their mean. Pauses are

@@ -23,6 +23,7 @@ import (
 	"github.com/MyXtreme/MyX/services/core/internal/typing/ingest"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/typingdb"
 )
 
@@ -48,9 +49,23 @@ type Run struct {
 	ID           string                 `json:"id"`
 	FinishedAt   time.Time              `json:"finishedAt"`
 	Mode         ingest.Mode            `json:"mode"`
+	Source       *text.Source           `json:"source"` // of the quote or story; null for random words
+	Race         *Placing               `json:"race"`   // for a live race that is over and that the user finished
 	Verdict      Verdict                `json:"verdict"`
 	PersonalBest bool                   `json:"personalBest"` // the user's fastest in this mode now
 	Metrics      metrics.SessionMetrics `json:"metrics"`
+}
+
+// Placing is how a run did in a live race.
+type Placing struct {
+	Place   int `json:"place"` // from 1
+	Players int `json:"players"`
+}
+
+// Races knows how live races ended, by the tickets of their players;
+// competition does.
+type Races interface {
+	Placings(ctx context.Context, tickets []pgtype.UUID) (map[pgtype.UUID]Placing, error)
 }
 
 // Service stores and reads runs. HTTP lives in Handler.
@@ -59,11 +74,12 @@ type Service struct {
 	db     *typingdb.Queries
 	queue  jobs.Queue
 	boards *leaderboard.Service
+	races  Races
 }
 
 // NewService builds the service.
-func NewService(pool *pgxpool.Pool, queue jobs.Queue, boards *leaderboard.Service) *Service {
-	return &Service{pool: pool, db: typingdb.New(pool), queue: queue, boards: boards}
+func NewService(pool *pgxpool.Pool, queue jobs.Queue, boards *leaderboard.Service, races Races) *Service {
+	return &Service{pool: pool, db: typingdb.New(pool), queue: queue, boards: boards, races: races}
 }
 
 // Submit checks a run and stores it. Submitting a stored run again returns it
@@ -105,12 +121,15 @@ func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.
 
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		db := s.db.WithTx(tx)
+		var usedTicket pgtype.UUID // null without one
 		if mode.Activity == model.Compete {
 			ticket, err := redeem(ctx, db, userID, ticketID)
 			if err != nil {
 				return err
 			}
-			run.CheckTicket(ticket)
+			if run.CheckTicket(ticket); ticket != nil {
+				_ = usedTicket.Scan(ticketID) // redeem has read it already
+			}
 		}
 		verdict := Accepted
 		flags := make([]string, len(run.Flags))
@@ -132,6 +151,8 @@ func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.
 			Verdict:     string(verdict),
 			Flags:       flags,
 			Metrics:     computed,
+			PassageID:   passageID(run.Passage),
+			TicketID:    usedTicket,
 		})
 		if err != nil || inserted == 0 {
 			return err
@@ -146,7 +167,7 @@ func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.
 		if _, err := s.queue.InsertTx(ctx, tx, recountDay{UserID: userID, Day: day}, nil); err != nil {
 			return err
 		}
-		if !run.Completed() {
+		if !run.Completed() || run.Passage != nil {
 			return nil
 		}
 		// Not a job: the answer says whether the run is a best.
@@ -177,6 +198,13 @@ func (s *Service) store(ctx context.Context, userID, id pgtype.UUID, run ingest.
 	})
 }
 
+func passageID(passage *text.Passage) pgtype.Text {
+	if passage == nil {
+		return pgtype.Text{}
+	}
+	return pgtype.Text{String: passage.ID, Valid: true}
+}
+
 // finishedAt places the run in the history by the client's clock, so runs
 // typed offline keep their times. A clock that runs ahead counts as now.
 func finishedAt(endTimestamp int64) pgtype.Timestamptz {
@@ -196,7 +224,11 @@ func (s *Service) Run(ctx context.Context, userID, id pgtype.UUID) (Run, error) 
 	if err != nil {
 		return Run{}, err
 	}
-	return toRun(row.TypingSession, row.PersonalBest)
+	runs, err := s.describe(ctx, []storedRun{{row.TypingSession, row.PersonalBest}})
+	if err != nil {
+		return Run{}, err
+	}
+	return runs[0], nil
 }
 
 // Record returns the uploaded session of one of the user's runs, as JSON.
@@ -232,11 +264,12 @@ func (s *Service) History(ctx context.Context, userID pgtype.UUID, cursor string
 		last := rows[historyPageSize-1].TypingSession
 		next = position{finishedAt: last.FinishedAt, id: last.ID}.cursor()
 	}
-	runs = make([]Run, len(rows))
+	stored := make([]storedRun, len(rows))
 	for i, row := range rows {
-		if runs[i], err = toRun(row.TypingSession, row.PersonalBest); err != nil {
-			return nil, "", err
-		}
+		stored[i] = storedRun{row.TypingSession, row.PersonalBest}
+	}
+	if runs, err = s.describe(ctx, stored); err != nil {
+		return nil, "", err
 	}
 	return runs, next, nil
 }
@@ -269,7 +302,43 @@ func parseCursor(cursor string) (position, error) {
 	return p, nil
 }
 
-func toRun(row typingdb.TypingSession, personalBest bool) (Run, error) {
+// storedRun is a run as Postgres returns it.
+type storedRun struct {
+	typingdb.TypingSession
+	personalBest bool
+}
+
+// describe makes the rows what the API sends, and asks how the live races among
+// them ended.
+func (s *Service) describe(ctx context.Context, rows []storedRun) ([]Run, error) {
+	var tickets []pgtype.UUID
+	for _, row := range rows {
+		if row.TicketID.Valid {
+			tickets = append(tickets, row.TicketID)
+		}
+	}
+	placings := map[pgtype.UUID]Placing{}
+	if len(tickets) > 0 {
+		var err error
+		if placings, err = s.races.Placings(ctx, tickets); err != nil {
+			return nil, err
+		}
+	}
+	runs := make([]Run, len(rows))
+	for i, row := range rows {
+		run, err := row.run()
+		if err != nil {
+			return nil, err
+		}
+		if placing, ok := placings[row.TicketID]; ok {
+			run.Race = &placing
+		}
+		runs[i] = run
+	}
+	return runs, nil
+}
+
+func (row storedRun) run() (Run, error) {
 	run := Run{
 		ID:         row.ID.String(),
 		FinishedAt: row.FinishedAt.Time.UTC(),
@@ -279,8 +348,9 @@ func toRun(row typingdb.TypingSession, personalBest bool) (Run, error) {
 			Amount:     int(row.Amount),
 			Difficulty: model.Difficulty{Punctuation: row.Punctuation, Numbers: row.Numbers, Uppercase: row.Uppercase},
 		},
+		Source:       text.PassageByID(row.PassageID.String).Source(),
 		Verdict:      Verdict(row.Verdict),
-		PersonalBest: personalBest,
+		PersonalBest: row.personalBest,
 	}
 	if err := json.Unmarshal(row.Metrics, &run.Metrics); err != nil {
 		return Run{}, fmt.Errorf("metrics of session %s: %w", run.ID, err)

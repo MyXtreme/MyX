@@ -40,8 +40,8 @@ type App struct {
 	Accounts *identity.Service
 	Profiles *profile.Service
 	Boards   *leaderboard.Service
-	Typing   *typing.Service
 	Races    *competition.Service
+	Typing   *typing.Service
 }
 
 // New connects and builds the modules. Without Postgres nothing works, so it
@@ -85,8 +85,8 @@ func New(ctx context.Context, cfg config.Config) (*App, error) {
 	a.Accounts = identity.NewService(pool, queue, sender, cfg.AppURL)
 	a.Profiles = profile.NewService(pool)
 	a.Boards = leaderboard.NewService(pool, queue, client, redisPrefix, a.Accounts)
-	a.Typing = typing.NewService(pool, queue, a.Boards)
 	a.Races = competition.NewService(pool, client, redisPrefix, cfg.RealtimeURL)
+	a.Typing = typing.NewService(pool, queue, a.Boards, a.Races)
 	return a, nil
 }
 

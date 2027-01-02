@@ -4,13 +4,16 @@ import (
 	"context"
 	"fmt"
 	"slices"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/jackc/pgx/v5/pgtype"
 
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
+	"github.com/MyXtreme/MyX/services/core/internal/typing/text"
 )
 
 // These tests are the specification of Run, easiest first. Each runs in a
@@ -22,28 +25,80 @@ import (
 // goroutine has exited but blocked goroutines remain". Look for room.go in the
 // trace below it: that is the line where Run waits.
 
-// bench is a running room and what it asked for.
+// bench is a running room, and its backend, which only takes notes.
 type bench struct {
-	t     *testing.T
-	room  *Room
-	modes []Mode      // a text was made for each
-	saved chan Result // the races that are over
+	t    *testing.T
+	room *Room
+
+	mu     sync.Mutex // the room calls the backend from its own goroutine
+	asked  []Setup    // a script was made for each
+	script Script     // what to answer; without a text it's the next of texts
+	saved  []Result   // the races that are over
 }
 
-// inRoom runs a test on a new room. When the test ends, so does the room's
-// context.
-func inRoom(t *testing.T, test func(b *bench)) {
+var texts = []string{"the fox", "a dog", "one cat"}
+
+func (b *bench) Script(setup Setup) Script {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.asked = append(b.asked, setup)
+	if b.script.Text != "" {
+		return b.script
+	}
+	return Script{Mode: setup.Mode, Text: texts[len(b.asked)-1]}
+}
+
+// ticketOf is the ticket that a user gets here.
+func ticketOf(id string) pgtype.UUID { return pgtype.UUID{Bytes: [16]byte{id[0]}, Valid: true} }
+
+func (b *bench) Issue(_ Script, players []Player) map[string]pgtype.UUID {
+	tickets := map[string]pgtype.UUID{}
+	for _, p := range players {
+		if p.UserID.Valid {
+			tickets[p.ID] = ticketOf(p.ID)
+		}
+	}
+	return tickets
+}
+
+func (b *bench) Save(result Result) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.saved = append(b.saved, result)
+}
+
+// setups are those that a script was made for.
+func (b *bench) setups() []Setup {
+	synctest.Wait()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return slices.Clone(b.asked)
+}
+
+// result is the race that was saved last.
+func (b *bench) result() Result {
+	b.t.Helper()
+	synctest.Wait()
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	if len(b.saved) == 0 {
+		b.t.Fatal("the race was not saved")
+	}
+	return b.saved[len(b.saved)-1]
+}
+
+// inRoom runs a test on a new private room. When the test ends, so does the
+// room's context.
+func inRoom(t *testing.T, test func(b *bench)) { t.Helper(); onBench(t, New, test) }
+
+// inQuickMatch does the same with a quick match.
+func inQuickMatch(t *testing.T, test func(b *bench)) { t.Helper(); onBench(t, NewQuick, test) }
+
+func onBench(t *testing.T, build func(Backend) *Room, test func(b *bench)) {
 	t.Helper()
 	synctest.Test(t, func(t *testing.T) {
-		b := &bench{t: t, saved: make(chan Result, 10)}
-		texts := []string{"the fox", "a dog", "one cat"}
-		b.room = New(
-			func(mode Mode) string {
-				b.modes = append(b.modes, mode)
-				return texts[len(b.modes)-1]
-			},
-			func(result Result) { b.saved <- result },
-		)
+		b := &bench{t: t}
+		b.room = build(b)
 		go b.room.Run(t.Context())
 		test(b)
 	})
@@ -67,8 +122,9 @@ func (b *bench) post(event Event) {
 
 // guest is a player in a test.
 type guest struct {
-	b  *bench
-	id string
+	b      *bench
+	id     string
+	userID pgtype.UUID // for the one who isn't a guest
 	*line
 }
 
@@ -93,7 +149,7 @@ func (g *guest) connect() {
 	g.b.post(Join{Player: g.player(), Out: g.out})
 }
 
-func (g *guest) player() Player { return Player{ID: g.id, Name: "the " + g.id} }
+func (g *guest) player() Player { return Player{ID: g.id, Name: "the " + g.id, UserID: g.userID} }
 
 // read returns everything that came over the line so far.
 func (l *line) read() []Message {
@@ -198,33 +254,20 @@ func (b *bench) race(host *guest) (startedAt time.Time) {
 func (g *guest) places() []Place {
 	g.b.t.Helper()
 	state, _ := last[State](g)
-	if state.Phase != Lobby || len(state.Places) == 0 {
+	if state.Race != nil || len(state.Places) == 0 {
 		g.b.t.Fatalf("%s sees no results: the phase is %s, the places are %+v", g.id, state.Phase, state.Places)
 	}
 	return state.Places
 }
 
-// result is the race that was just saved.
-func (b *bench) result() Result {
-	b.t.Helper()
-	synctest.Wait()
-	select {
-	case result := <-b.saved:
-		return result
-	default:
-		b.t.Fatal("the race was not saved")
-		return Result{}
-	}
-}
-
-var words25 = Mode{Activity: model.Compete, CompleteOn: model.TextEnd, Amount: 25}
+var words25 = Setup{Mode: Mode{Activity: model.Compete, CompleteOn: model.TextEnd, Amount: 25}}
 
 // --- 1. People come and go.
 
 func TestPlayersSeeEachOther(t *testing.T) {
 	inRoom(t, func(b *bench) {
 		ada := b.join("ada")
-		want := State{You: "ada", Host: "ada", Phase: Lobby, Mode: DefaultMode, Players: []Seat{{ID: "ada", Name: "the ada"}}}
+		want := State{You: "ada", Host: "ada", Phase: Lobby, Setup: defaultSetup, Players: []Seat{{ID: "ada", Name: "the ada"}}}
 		ada.wantState(want)
 
 		bob := b.join("bob")
@@ -275,23 +318,28 @@ func TestAFullRoomTurnsPeopleAway(t *testing.T) {
 func TestTheHostChooses(t *testing.T) {
 	inRoom(t, func(b *bench) {
 		ada, bob := b.join("ada"), b.join("bob")
-		mode := func() Mode { state, _ := last[State](bob); return state.Mode }
+		setup := func() Setup { state, _ := last[State](bob); return state.Setup }
 
-		b.post(Choose{Player: "bob", Mode: words25})
-		if mode() != DefaultMode {
-			t.Error("bob isn't the host, but changed the mode")
+		b.post(Choose{Player: "bob", Setup: words25})
+		if setup() != defaultSetup {
+			t.Error("bob isn't the host, but changed the setup")
 		}
-		b.post(Choose{Player: "ada", Mode: Mode{Activity: model.Compete, CompleteOn: model.TextEnd, Amount: 7}})
-		if mode() != DefaultMode {
-			t.Error("no app offers 7 words (Mode.Offered)")
+		for _, bad := range []Setup{
+			{},
+			{Mode: Mode{Activity: model.Compete, CompleteOn: model.TextEnd, Amount: 1}}, // one word is no test
+			{Mode: words25.Mode, Quote: "endless"},
+		} {
+			if b.post(Choose{Player: "ada", Setup: bad}); setup() != defaultSetup {
+				t.Errorf("took %+v", bad)
+			}
 		}
-		b.post(Choose{Player: "ada", Mode: words25})
-		if mode() != words25 {
-			t.Errorf("mode = %+v, want ada's choice", mode())
+		b.post(Choose{Player: "ada", Setup: words25})
+		if setup() != words25 {
+			t.Errorf("setup = %+v, want ada's choice", setup())
 		}
 		ada.leave()
-		b.post(Choose{Player: "bob", Mode: DefaultMode})
-		if mode() != DefaultMode {
+		b.post(Choose{Player: "bob", Setup: defaultSetup})
+		if setup() != defaultSetup {
 			t.Error("bob is the host now")
 		}
 	})
@@ -300,32 +348,66 @@ func TestTheHostChooses(t *testing.T) {
 func TestTheCountdown(t *testing.T) {
 	inRoom(t, func(b *bench) {
 		ada, bob := b.join("ada"), b.join("bob")
-		b.post(Choose{Player: "ada", Mode: words25})
+		b.post(Choose{Player: "ada", Setup: words25})
 		b.post(Start{Player: "bob"})
-		if len(b.modes) > 0 {
+		if len(b.setups()) > 0 {
 			t.Fatal("bob isn't the host, but started a race")
 		}
 
 		want := State{
-			Host: "ada", Phase: Countdown, Mode: words25,
+			Host: "ada", Phase: Countdown, Setup: words25,
 			Players: []Seat{{ID: "ada", Name: "the ada"}, {ID: "bob", Name: "the bob"}},
-			Race:    &Race{Text: "the fox", StartAt: time.Now().Add(CountdownTime)},
+			Race: &Race{
+				Mode: words25.Mode, Text: "the fox", StartAt: time.Now().Add(CountdownTime),
+				Racers: []Racer{{ID: "ada", Name: "the ada"}, {ID: "bob", Name: "the bob"}},
+			},
 		}
 		b.post(Start{Player: "ada"})
 		for _, g := range []*guest{ada, bob} {
 			want.You = g.id
 			g.wantState(want)
 		}
-		if !slices.Equal(b.modes, []Mode{words25}) {
-			t.Errorf("made texts for %+v, want the chosen mode once", b.modes)
+		if got := b.setups(); !slices.Equal(got, []Setup{words25}) {
+			t.Errorf("made texts for %+v, want the chosen setup once", got)
 		}
 
 		// A race that is on its way can't be changed.
 		b.post(Start{Player: "ada"})
-		b.post(Choose{Player: "ada", Mode: DefaultMode})
+		b.post(Choose{Player: "ada", Setup: defaultSetup})
 		time.Sleep(CountdownTime + ProgressEvery)
 		want.Phase = Racing
 		bob.wantState(want)
+	})
+}
+
+func TestARaceOnAQuote(t *testing.T) {
+	inRoom(t, func(b *bench) {
+		ada := b.join("ada")
+		quote := Setup{Mode: words25.Mode, Quote: text.Short}
+		b.post(Choose{Player: "ada", Setup: quote})
+
+		// The quote says how long the race is.
+		b.script = Script{
+			Mode: Mode{Activity: model.Compete, CompleteOn: model.TextEnd, Amount: 2}, Text: "the fox",
+			Passage: &text.Passage{ID: "fox", Title: "The Fox", Author: "Iks"},
+		}
+		startedAt := b.race(ada)
+		if got := b.setups(); !slices.Equal(got, []Setup{quote}) {
+			t.Errorf("made a text for %+v, want %+v", got, quote)
+		}
+		state, _ := last[State](ada)
+		if state.Race.Mode != b.script.Mode || *state.Race.Source != (text.Source{Title: "The Fox", Author: "Iks"}) {
+			t.Errorf("race = %+v, want the quote's mode and source", state.Race)
+		}
+		time.Sleep(time.Second)
+		ada.types(1, "the fox", startedAt)
+		time.Sleep(ProgressEvery)
+		if got := b.result().Script; got != b.script {
+			t.Errorf("saved %+v", got)
+		}
+		if state, _ := last[State](ada); state.Setup != quote {
+			t.Errorf("setup = %+v, want still what the host chose", state.Setup)
+		}
 	})
 }
 
@@ -344,7 +426,7 @@ func TestProgressGoesToEverybody(t *testing.T) {
 		if count < 19 || count > 21 {
 			t.Errorf("%d reports in 2 seconds, want one every %v", count, ProgressEvery)
 		}
-		if len(progress.Lanes) != 2 || progress.Lanes[0].Player != "ada" || progress.Lanes[0].Position != 3 || progress.Lanes[1].Position != 0 {
+		if len(progress.Lanes) != 2 || progress.Lanes[0].ID != "ada" || progress.Lanes[0].Position != 3 || progress.Lanes[1].Position != 0 {
 			t.Errorf("lanes = %+v, want ada at 3 and bob at 0", progress.Lanes)
 		}
 	})
@@ -363,17 +445,17 @@ func TestTheFastestWins(t *testing.T) {
 
 		for _, g := range []*guest{ada, bob} {
 			places := g.places()
-			if len(places) != 2 || places[0].Player != "bob" || places[0].Place != 1 || places[0].WPM != 42 || places[1].Player != "ada" || places[1].Place != 2 {
+			if len(places) != 2 || places[0].ID != "bob" || places[0].Place != 1 || places[0].WPM != 42 || places[1].ID != "ada" || places[1].Place != 2 {
 				t.Errorf("%s sees %+v, want bob first with 42 WPM and ada second", g.id, places)
 			}
-			if state, _ := last[State](g); state.Race != nil {
-				t.Errorf("%s still sees the race: %+v", g.id, state.Race)
+			if state, _ := last[State](g); state.Phase != Lobby {
+				t.Errorf("phase = %s, want the lobby again", state.Phase)
 			}
 		}
 
 		result := b.result()
-		if result.Text != "the fox" || !result.StartedAt.Equal(startedAt) || result.Mode != DefaultMode ||
-			len(result.Lanes) != 2 || len(result.Places) != 2 || result.Places[0].Player != "bob" {
+		if want := (Script{Mode: defaultSetup.Mode, Text: "the fox"}); result.Script != want || !result.StartedAt.Equal(startedAt) ||
+			len(result.Lanes) != 2 || len(result.Places) != 2 || result.Places[0].ID != "bob" {
 			t.Fatalf("saved %+v", result)
 		}
 		seq := result.Lanes[0].Seq()
@@ -387,7 +469,7 @@ func TestTheFastestWins(t *testing.T) {
 func TestATimedRaceEndsByItself(t *testing.T) {
 	inRoom(t, func(b *bench) {
 		ada := b.join("ada")
-		b.post(Choose{Player: "ada", Mode: Mode{Activity: model.Compete, CompleteOn: model.TimeEnd, Amount: 15}})
+		b.post(Choose{Player: "ada", Setup: Setup{Mode: Mode{Activity: model.Compete, CompleteOn: model.TimeEnd, Amount: 15}}})
 		startedAt := b.race(ada)
 		time.Sleep(5 * time.Second)
 		ada.types(1, "the", startedAt)
@@ -432,7 +514,7 @@ func TestWhoComesDuringARaceWatches(t *testing.T) {
 		}
 		eve.types(1, "the fox", startedAt) // has no lane, so this means nothing
 		time.Sleep(time.Second)
-		if progress, _ := last[Progress](eve); len(progress.Lanes) != 1 || progress.Lanes[0].Player != "ada" {
+		if progress, _ := last[Progress](eve); len(progress.Lanes) != 1 || progress.Lanes[0].ID != "ada" {
 			t.Errorf("lanes = %+v, want only ada's", progress.Lanes)
 		}
 		ada.types(1, "the fox", startedAt)
@@ -490,11 +572,8 @@ func TestComingBackInTime(t *testing.T) {
 		b.post(Typed{Player: "bob", Batch: batch(2, " fox", 1500, 100)})
 		ada.types(1, "the fox", startedAt)
 		time.Sleep(ProgressEvery)
-		if places := bob.places(); len(places) != 2 || places[0].Player != "bob" || places[0].WPM < 40 {
+		if places := bob.places(); len(places) != 2 || places[0].ID != "bob" || places[0].WPM < 40 {
 			t.Fatalf("places = %+v, want bob first at the speed they typed", places)
-		}
-		if result := b.result(); !result.Lanes[1].Returned() || result.Lanes[0].Returned() {
-			t.Error("only bob's lane has to know about the break (Lane.Return)")
 		}
 	})
 }
@@ -516,9 +595,6 @@ func TestAwayWhenTheRaceStarts(t *testing.T) {
 		time.Sleep(ProgressEvery)
 		if places := ada.places(); len(places) != 2 || places[1].Place != 2 {
 			t.Fatalf("places = %+v; whoever has a seat races", places)
-		}
-		if result := b.result(); result.Lanes[1].Returned() {
-			t.Error("bob was back before the start and missed nothing")
 		}
 	})
 }
@@ -559,8 +635,8 @@ func TestTheSecondTabTakesOver(t *testing.T) {
 		if got := bob.seats(); got != everybody {
 			t.Errorf("seats = %s, want %s", got, everybody)
 		}
-		if old.read(); !old.hungUp {
-			t.Error("the first connection is still open")
+		if log := old.read(); !old.hungUp || log[len(log)-1] != (Replaced{}) {
+			t.Errorf("the first connection got %s; it must know why it ends, or it would come back", kinds(log))
 		}
 		b.post(Leave{Player: "ada", Out: old.out}) // its page closes, which must not throw out the new one
 		if ada.read(); ada.hungUp || bob.seats() != everybody {
@@ -598,7 +674,7 @@ func TestWhoStopsTypingIsOut(t *testing.T) {
 			t.Fatal("bob still had a second")
 		}
 		time.Sleep(2 * time.Second)
-		if places := bob.places(); len(places) != 2 || places[1].Player != "bob" || places[1].Place != 0 {
+		if places := bob.places(); len(places) != 2 || places[1].ID != "bob" || places[1].Place != 0 {
 			t.Errorf("places = %+v, want bob without one", places)
 		}
 		if got := ada.seats(); got != "ada bob" {
@@ -642,23 +718,6 @@ func TestASlowConnectionIsDropped(t *testing.T) {
 	})
 }
 
-func TestSavingDoesNotHoldUpTheRoom(t *testing.T) {
-	synctest.Test(t, func(t *testing.T) {
-		stored := make(chan struct{})
-		defer close(stored)
-		b := &bench{t: t}
-		b.room = New(func(Mode) string { return "the fox" }, func(Result) { <-stored }) // a database that hangs
-		go b.room.Run(t.Context())
-		ada := b.join("ada")
-		ada.types(1, "the fox", b.race(ada))
-		time.Sleep(ProgressEvery)
-		b.join("bob")
-		if got := ada.seats(); got != "ada bob" {
-			t.Errorf("seats = %s, want ada bob", got)
-		}
-	})
-}
-
 // --- 6. The end.
 
 func TestAnEmptyRoomEnds(t *testing.T) {
@@ -682,7 +741,8 @@ func TestAnEmptyRoomEnds(t *testing.T) {
 func TestShutdownHangsUp(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		ctx, stop := context.WithCancel(t.Context())
-		b := &bench{t: t, room: New(func(Mode) string { return "" }, func(Result) {})}
+		b := &bench{t: t}
+		b.room = New(b)
 		go b.room.Run(ctx)
 		ada := b.join("ada")
 		stop()
@@ -691,6 +751,203 @@ func TestShutdownHangsUp(t *testing.T) {
 		}
 		if b.room.Post(Start{Player: "ada"}) {
 			t.Error("the room still takes events")
+		}
+	})
+}
+
+// --- 7. Tickets for the runs.
+
+func TestUsersGetTicketsForTheirRuns(t *testing.T) {
+	inRoom(t, func(b *bench) {
+		kim := &guest{b: b, id: "kim", userID: pgtype.UUID{Bytes: [16]byte{1}, Valid: true}}
+		kim.connect()
+		bob := b.join("bob") // really a guest
+		ticket := func(g *guest) string { state, _ := last[State](g); return state.Ticket }
+
+		startedAt := b.race(kim)
+		if got, want := ticket(kim), ticketOf("kim").String(); got != want {
+			t.Errorf("kim's ticket = %q, want %q", got, want)
+		}
+		if got := ticket(bob); got != "" {
+			t.Errorf("bob's ticket = %q; a guest's run is not stored", got)
+		}
+		kim.drop()
+		kim.connect()
+		if ticket(kim) == "" {
+			t.Error("kim came back and lost the ticket")
+		}
+
+		time.Sleep(time.Second)
+		kim.types(1, "the fox", startedAt)
+		bob.types(1, "the fox", startedAt)
+		time.Sleep(ProgressEvery)
+		if ticket(kim) != "" {
+			t.Error("the ticket of a race that is over is still there")
+		}
+		if got := b.result().Tickets; len(got) != 1 || got["kim"] != ticketOf("kim") {
+			t.Errorf("saved with the tickets %v", got)
+		}
+	})
+}
+
+// --- 8. Quick matches.
+
+// startsIn is how long a quick match still waits.
+func (g *guest) startsIn() time.Duration {
+	g.b.t.Helper()
+	state, _ := last[State](g)
+	if state.StartsAt == nil {
+		g.b.t.Fatalf("no start is planned: %+v", state)
+	}
+	return time.Until(*state.StartsAt)
+}
+
+func TestAQuickMatchStartsByItself(t *testing.T) {
+	inQuickMatch(t, func(b *bench) {
+		ada := b.join("ada")
+		if state, _ := last[State](ada); !state.Quick || state.Host != "" || ada.startsIn() != AloneWait {
+			t.Errorf("state = %+v, want a quick match without a host in %v", state, AloneWait)
+		}
+		b.post(Start{Player: "ada"})
+		b.post(Choose{Player: "ada", Setup: words25})
+		if state, _ := last[State](ada); state.Phase != Lobby || state.Setup != quickSetup {
+			t.Errorf("state = %+v; nobody is the host", state)
+		}
+
+		time.Sleep(5 * time.Second)
+		bob := b.join("bob")
+		if got := ada.startsIn(); got != CompanyWait {
+			t.Errorf("starts in %v, want %v", got, CompanyWait)
+		}
+		time.Sleep(6 * time.Second)
+		eve := b.join("eve")
+		if got := ada.startsIn(); got != 4*time.Second {
+			t.Errorf("starts in %v; eve must not make the others wait longer", got)
+		}
+		time.Sleep(4*time.Second + ProgressEvery)
+		state, _ := last[State](eve)
+		if state.Phase != Countdown || len(state.Race.Racers) != 3 || state.StartsAt != nil {
+			t.Fatalf("state = %+v, want the countdown", state)
+		}
+		if got := b.setups(); !slices.Equal(got, []Setup{quickSetup}) {
+			t.Errorf("made a text for %+v, want %+v", got, quickSetup)
+		}
+
+		// It is over after one race.
+		time.Sleep(time.Until(state.Race.StartAt) + time.Second)
+		for _, g := range []*guest{ada, bob, eve} {
+			g.types(1, "the fox", state.Race.StartAt)
+		}
+		time.Sleep(time.Minute)
+		if state, _ := last[State](ada); state.Phase != Over || len(state.Places) != 3 || len(b.setups()) != 1 {
+			t.Errorf("state = %+v, want the results to stay", state)
+		}
+	})
+}
+
+func TestAFullQuickMatchStartsAtOnce(t *testing.T) {
+	inQuickMatch(t, func(b *bench) {
+		ada := b.join("ada")
+		for i := 1; i < MaxPlayers; i++ {
+			b.join(fmt.Sprint("friend", i))
+		}
+		time.Sleep(ProgressEvery)
+		if state, _ := last[State](ada); state.Phase != Countdown {
+			t.Errorf("phase = %s; nobody else can come", state.Phase)
+		}
+	})
+}
+
+func TestNobodyJoinsAQuickMatchThatRuns(t *testing.T) {
+	inQuickMatch(t, func(b *bench) {
+		ada, bob := b.join("ada"), b.join("bob")
+		time.Sleep(CompanyWait + ProgressEvery)
+		if late := b.join("late"); len(late.read()) != 1 || !late.hungUp {
+			t.Errorf("late got %s, want to be turned away", kinds(late.log))
+		} else {
+			last[Full](late)
+		}
+		bob.drop()
+		bob.connect() // has a seat
+		if got := ada.seats(); got != "ada bob" {
+			t.Errorf("seats = %s, want ada bob", got)
+		}
+	})
+}
+
+// fox is a recording of "the fox" that was typed in so many seconds.
+func fox(name string, seconds int64) Recording {
+	keys := batch(1, "the fox", 400, 100).Keys
+	keys[len(keys)-1].At = seconds * 1000
+	return Recording{Player: Player{ID: "recorded-" + name, Name: name, UserID: pgtype.UUID{Bytes: [16]byte{2}, Valid: true}}, Keys: keys}
+}
+
+func TestWhoIsAloneRacesRecordings(t *testing.T) {
+	inQuickMatch(t, func(b *bench) {
+		ada := b.join("ada")
+		script := Script{Mode: words25.Mode, Text: "the fox", Passage: &text.Passage{ID: "fox"}}
+		b.post(Opponents{Script: script, Recordings: []Recording{fox("kim", 2), fox("lee", 6)}})
+		time.Sleep(AloneWait + ProgressEvery)
+		state, _ := last[State](ada)
+		want := []Racer{{ID: "ada", Name: "the ada"}, {ID: "recorded-kim", Name: "kim", Recorded: true}, {ID: "recorded-lee", Name: "lee", Recorded: true}}
+		if state.Race == nil || !slices.Equal(state.Race.Racers, want) {
+			t.Fatalf("race = %+v, want %+v in it", state.Race, want)
+		}
+		if got := ada.seats(); got != "ada" {
+			t.Errorf("seats = %s; recordings need none", got)
+		}
+
+		time.Sleep(time.Until(state.Race.StartAt) + time.Second)
+		if progress, _ := last[Progress](ada); progress.Lanes[1].Position != 6 || progress.Lanes[2].Position != 6 {
+			t.Errorf("lanes = %+v, want the recordings six keys in", progress.Lanes)
+		}
+		time.Sleep(3 * time.Second)
+		ada.types(1, "the fox", state.Race.StartAt)
+		time.Sleep(3 * time.Second)
+		places := ada.places()
+		got := ""
+		for _, p := range places {
+			got += fmt.Sprintf("%d %s %.0f, ", p.Place, p.ID, p.WPM)
+		}
+		if got != "1 recorded-kim 42, 2 ada 21, 3 recorded-lee 14, " || !places[0].Recorded || places[1].Recorded {
+			t.Errorf("places = %s(%+v), want the recordings at their own speed", got, places)
+		}
+		if result := b.result(); result.Script != script || len(result.Tickets) != 0 {
+			t.Errorf("saved %+v", result)
+		}
+		if asked := b.setups(); len(asked) != 0 {
+			t.Errorf("made a text for %+v, want that of the recordings", asked)
+		}
+	})
+}
+
+func TestCompanyIsBetterThanRecordings(t *testing.T) {
+	inQuickMatch(t, func(b *bench) {
+		ada := b.join("ada")
+		b.post(Opponents{Script: Script{Mode: words25.Mode, Text: "a dog"}, Recordings: []Recording{fox("kim", 2)}})
+		b.join("bob")
+		time.Sleep(CompanyWait + ProgressEvery)
+		if state, _ := last[State](ada); state.Race == nil || len(state.Race.Racers) != 2 || state.Race.Text != "the fox" {
+			t.Errorf("race = %+v, want ada and bob on a text of their own", state.Race)
+		}
+	})
+}
+
+func TestWaitingAloneAgain(t *testing.T) {
+	inQuickMatch(t, func(b *bench) {
+		ada := b.join("ada")
+		time.Sleep(5 * time.Second)
+		b.join("bob").leave()
+		if got := ada.startsIn(); got != AloneWait-5*time.Second {
+			t.Errorf("starts in %v, want what was left before bob came", got)
+		}
+		time.Sleep(12 * time.Second)
+		eve := b.join("eve")
+		time.Sleep(5 * time.Second)
+		eve.leave() // ada has waited long enough by now
+		time.Sleep(ProgressEvery)
+		if state, _ := last[State](ada); state.Phase != Countdown || len(state.Race.Racers) != 1 {
+			t.Errorf("state = %+v, want ada to race alone", state)
 		}
 	})
 }

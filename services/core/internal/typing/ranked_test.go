@@ -243,7 +243,7 @@ func TestARetriedRankedRunStaysRanked(t *testing.T) {
 func TestModesNobodyOffers(t *testing.T) {
 	u := newFixture(t).user(t, "kim")
 	for _, mode := range []string{
-		`{}`, `{"completeOn": "textEnd", "amount": 1}`, `{"completeOn": "never", "amount": 15}`, `{"activity": "measure"}`,
+		`{}`, `{"completeOn": "textEnd", "amount": 1}`, `{"completeOn": "textEnd", "amount": 501}`, `{"completeOn": "never", "amount": 15}`, `{"activity": "measure"}`,
 	} {
 		u.wantError(400, "invalid-request", "POST", ticketsPath, []byte(mode))
 	}
@@ -253,6 +253,27 @@ func TestModesNobodyOffers(t *testing.T) {
 	} {
 		u.wantError(400, "invalid-request", "GET", boardPath+query, nil)
 	}
+}
+
+// A length that a user made up is as good as any other, but has no board.
+func TestACustomLength(t *testing.T) {
+	f := newRankedFixture(t)
+	u := f.user(t, "kim")
+	ticket := u.ticket(`{"completeOn": "textEnd", "amount": 40, "difficulty": {}}`)
+	if got := len(strings.Fields(ticket.Text)); got != 40 {
+		t.Fatalf("%d words, want 40", got)
+	}
+	u.age(ticket, 2*time.Minute)
+	run := u.submitRanked(ingesttest.Run{ID: id(1), Text: ticket.Text}, ticket.ID)
+	if run.Verdict != Accepted || !run.PersonalBest || run.Mode.Amount != 40 {
+		t.Errorf("run = %+v, flags %v", run, f.flags(t, run.ID))
+	}
+	jobstest.Wait(t, f.pool)
+	var entries int
+	if err := f.pool.QueryRow(t.Context(), "SELECT count(*) FROM leaderboard.entries").Scan(&entries); err != nil || entries != 0 {
+		t.Errorf("%d entries, %v; want none", entries, err)
+	}
+	u.wantError(400, "invalid-request", "GET", boardPath+"?completeOn=textEnd&amount=40&period=day", nil)
 }
 
 func TestTicketCleanup(t *testing.T) {

@@ -740,6 +740,730 @@
     "text": "The Mole had been working very hard all the morning, spring-cleaning his little home. First with brooms, then with dusters; then on ladders and steps and chairs, with a brush and a pail of whitewash; till he had dust in his throat and eyes, and splashes of whitewash all over his black fur, and an aching back and weary arms."
   },
   {
+    "id": "pride-and-prejudice-truth",
+    "kind": "quote",
+    "title": "Pride and Prejudice",
+    "author": "Jane Austen",
+    "text": "It is a truth universally acknowledged, that a single man in possession of a good fortune, must be in want of a wife."
+  },
+  {
+    "id": "pride-and-prejudice-reading",
+    "kind": "quote",
+    "title": "Pride and Prejudice",
+    "author": "Jane Austen",
+    "text": "I declare after all there is no enjoyment like reading! How much sooner one tires of anything than of a book!"
+  },
+  {
+    "id": "northanger-abbey-novel",
+    "kind": "quote",
+    "title": "Northanger Abbey",
+    "author": "Jane Austen",
+    "text": "The person, be it gentleman or lady, who has not pleasure in a good novel, must be intolerably stupid."
+  },
+  {
+    "id": "persuasion-smooth-water",
+    "kind": "quote",
+    "title": "Persuasion",
+    "author": "Jane Austen",
+    "text": "We none of us expect to be in smooth water all our days."
+  },
+  {
+    "id": "anna-karenina-families",
+    "kind": "quote",
+    "title": "Anna Karenina",
+    "author": "Leo Tolstoy",
+    "translator": "Constance Garnett",
+    "text": "Happy families are all alike; every unhappy family is unhappy in its own way."
+  },
+  {
+    "id": "jane-eyre-bird",
+    "kind": "quote",
+    "title": "Jane Eyre",
+    "author": "Charlotte Brontë",
+    "text": "I am no bird; and no net ensnares me; I am a free human being with an independent will, which I now exert to leave you."
+  },
+  {
+    "id": "wuthering-heights-souls",
+    "kind": "quote",
+    "title": "Wuthering Heights",
+    "author": "Emily Brontë",
+    "text": "Whatever our souls are made of, his and mine are the same; and Linton's is as different as a moonbeam from lightning, or frost from fire."
+  },
+  {
+    "id": "hound-of-the-baskervilles-obvious",
+    "kind": "quote",
+    "title": "The Hound of the Baskervilles",
+    "author": "Arthur Conan Doyle",
+    "text": "The world is full of obvious things which nobody by any chance ever observes."
+  },
+  {
+    "id": "sherlock-business",
+    "kind": "quote",
+    "title": "The Adventures of Sherlock Holmes",
+    "author": "Arthur Conan Doyle",
+    "text": "My name is Sherlock Holmes. It is my business to know what other people don't know."
+  },
+  {
+    "id": "alice-beginning",
+    "kind": "quote",
+    "title": "Alice's Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "text": "\"Begin at the beginning,\" the King said gravely, \"and go on till you come to the end: then stop.\""
+  },
+  {
+    "id": "alice-yesterday",
+    "kind": "quote",
+    "title": "Alice's Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "text": "It's no use going back to yesterday, because I was a different person then."
+  },
+  {
+    "id": "looking-glass-jam",
+    "kind": "quote",
+    "title": "Through the Looking-Glass",
+    "author": "Lewis Carroll",
+    "text": "The rule is, jam to-morrow and jam yesterday - but never jam to-day."
+  },
+  {
+    "id": "looking-glass-memory",
+    "kind": "quote",
+    "title": "Through the Looking-Glass",
+    "author": "Lewis Carroll",
+    "text": "\"It's a poor sort of memory that only works backwards,\" the Queen remarked."
+  },
+  {
+    "id": "dorian-gray-books",
+    "kind": "quote",
+    "title": "The Picture of Dorian Gray",
+    "author": "Oscar Wilde",
+    "text": "There is no such thing as a moral or an immoral book. Books are well written, or badly written. That is all."
+  },
+  {
+    "id": "dorian-gray-temptation",
+    "kind": "quote",
+    "title": "The Picture of Dorian Gray",
+    "author": "Oscar Wilde",
+    "text": "The only way to get rid of a temptation is to yield to it."
+  },
+  {
+    "id": "dorian-gray-price",
+    "kind": "quote",
+    "title": "The Picture of Dorian Gray",
+    "author": "Oscar Wilde",
+    "text": "Nowadays people know the price of everything and the value of nothing."
+  },
+  {
+    "id": "dorian-gray-talked-about",
+    "kind": "quote",
+    "title": "The Picture of Dorian Gray",
+    "author": "Oscar Wilde",
+    "text": "There is only one thing in the world worse than being talked about, and that is not being talked about."
+  },
+  {
+    "id": "importance-of-being-earnest-truth",
+    "kind": "quote",
+    "title": "The Importance of Being Earnest",
+    "author": "Oscar Wilde",
+    "text": "The truth is rarely pure and never simple. Modern life would be very tedious if it were either, and modern literature a complete impossibility!"
+  },
+  {
+    "id": "importance-of-being-earnest-diary",
+    "kind": "quote",
+    "title": "The Importance of Being Earnest",
+    "author": "Oscar Wilde",
+    "text": "I never travel without my diary. One should always have something sensational to read in the train."
+  },
+  {
+    "id": "moby-dick-laughing",
+    "kind": "quote",
+    "title": "Moby-Dick",
+    "author": "Herman Melville",
+    "text": "I know not all that may be coming, but be it what it will, I'll go to it laughing."
+  },
+  {
+    "id": "moby-dick-true-places",
+    "kind": "quote",
+    "title": "Moby-Dick",
+    "author": "Herman Melville",
+    "text": "It is not down in any map; true places never are."
+  },
+  {
+    "id": "moby-dick-cannibal",
+    "kind": "quote",
+    "title": "Moby-Dick",
+    "author": "Herman Melville",
+    "text": "Better sleep with a sober cannibal than a drunken Christian."
+  },
+  {
+    "id": "dracula-lights",
+    "kind": "quote",
+    "title": "Dracula",
+    "author": "Bram Stoker",
+    "text": "There are darknesses in life, and there are lights; you are one of the lights."
+  },
+  {
+    "id": "walden-castles",
+    "kind": "quote",
+    "title": "Walden",
+    "author": "Henry David Thoreau",
+    "text": "If you have built castles in the air, your work need not be lost; that is where they should be. Now put the foundations under them."
+  },
+  {
+    "id": "walden-desperation",
+    "kind": "quote",
+    "title": "Walden",
+    "author": "Henry David Thoreau",
+    "text": "The mass of men lead lives of quiet desperation. What is called resignation is confirmed desperation."
+  },
+  {
+    "id": "walden-clothes",
+    "kind": "quote",
+    "title": "Walden",
+    "author": "Henry David Thoreau",
+    "text": "Things do not change; we change. Sell your clothes and keep your thoughts."
+  },
+  {
+    "id": "walden-mean-life",
+    "kind": "quote",
+    "title": "Walden",
+    "author": "Henry David Thoreau",
+    "text": "However mean your life is, meet it and live it; do not shun it and call it hard names. It is not so bad as you are."
+  },
+  {
+    "id": "self-reliance-consistency",
+    "kind": "quote",
+    "title": "Self-Reliance",
+    "author": "Ralph Waldo Emerson",
+    "text": "A foolish consistency is the hobgoblin of little minds, adored by little statesmen and philosophers and divines. With consistency a great soul has simply nothing to do."
+  },
+  {
+    "id": "friendship-only-way",
+    "kind": "quote",
+    "title": "Friendship",
+    "author": "Ralph Waldo Emerson",
+    "text": "The only reward of virtue is virtue; the only way to have a friend is to be one."
+  },
+  {
+    "id": "huckleberry-finn-some-people",
+    "kind": "quote",
+    "title": "Adventures of Huckleberry Finn",
+    "author": "Mark Twain",
+    "text": "That is just the way with some people. They get down on a thing when they don't know nothing about it."
+  },
+  {
+    "id": "tom-sawyer-custom",
+    "kind": "quote",
+    "title": "The Adventures of Tom Sawyer",
+    "author": "Mark Twain",
+    "text": "Often, the less there is to justify a traditional custom, the harder it is to get rid of it."
+  },
+  {
+    "id": "great-gatsby-boats",
+    "kind": "quote",
+    "title": "The Great Gatsby",
+    "author": "F. Scott Fitzgerald",
+    "text": "So we beat on, boats against the current, borne back ceaselessly into the past."
+  },
+  {
+    "id": "anne-of-green-gables-octobers",
+    "kind": "quote",
+    "title": "Anne of Green Gables",
+    "author": "L. M. Montgomery",
+    "text": "I'm so glad I live in a world where there are Octobers. It would be terrible if we just skipped from September to November, wouldn't it?"
+  },
+  {
+    "id": "anne-of-green-gables-tomorrow",
+    "kind": "quote",
+    "title": "Anne of Green Gables",
+    "author": "L. M. Montgomery",
+    "text": "Isn't it nice to think that tomorrow is a new day with no mistakes in it yet?"
+  },
+  {
+    "id": "little-women-storms",
+    "kind": "quote",
+    "title": "Little Women",
+    "author": "Louisa May Alcott",
+    "text": "I'm not afraid of storms, for I'm learning how to sail my ship."
+  },
+  {
+    "id": "wind-in-the-willows-boats",
+    "kind": "quote",
+    "title": "The Wind in the Willows",
+    "author": "Kenneth Grahame",
+    "text": "Believe me, my young friend, there is nothing - absolute nothing - half so much worth doing as simply messing about in boats."
+  },
+  {
+    "id": "great-expectations-evidence",
+    "kind": "quote",
+    "title": "Great Expectations",
+    "author": "Charles Dickens",
+    "text": "Take nothing on its looks; take everything on evidence. There's no better rule."
+  },
+  {
+    "id": "christmas-carol-heart",
+    "kind": "quote",
+    "title": "A Christmas Carol",
+    "author": "Charles Dickens",
+    "text": "I will honour Christmas in my heart, and try to keep it all the year. I will live in the Past, the Present, and the Future."
+  },
+  {
+    "id": "middlemarch-less-difficult",
+    "kind": "quote",
+    "title": "Middlemarch",
+    "author": "George Eliot",
+    "text": "What do we live for, if it is not to make life less difficult to each other?"
+  },
+  {
+    "id": "frankenstein-steady-purpose",
+    "kind": "quote",
+    "title": "Frankenstein",
+    "author": "Mary Shelley",
+    "text": "Nothing contributes so much to tranquillise the mind as a steady purpose - a point on which the soul may fix its intellectual eye."
+  },
+  {
+    "id": "time-machine-intelligence",
+    "kind": "quote",
+    "title": "The Time Machine",
+    "author": "H. G. Wells",
+    "text": "There is no intelligence where there is no change and no need of change."
+  },
+  {
+    "id": "marcus-aurelius-ten-thousand-years",
+    "kind": "quote",
+    "title": "Meditations",
+    "author": "Marcus Aurelius",
+    "translator": "George Long",
+    "text": "Do not act as if thou wert going to live ten thousand years. Death hangs over thee. While thou livest, while it is in thy power, be good."
+  },
+  {
+    "id": "eighty-days-chance",
+    "kind": "quote",
+    "title": "Around the World in Eighty Days",
+    "author": "Jules Verne",
+    "translator": "George M. Towle",
+    "text": "The chance which now seems lost may present itself at the last moment."
+  },
+  {
+    "id": "montaigne-his-own",
+    "kind": "quote",
+    "title": "Essays",
+    "author": "Michel de Montaigne",
+    "translator": "Charles Cotton",
+    "text": "The greatest thing in the world is for a man to know that he is his own."
+  },
+  {
+    "id": "crime-and-punishment-own-way",
+    "kind": "quote",
+    "title": "Crime and Punishment",
+    "author": "Fyodor Dostoevsky",
+    "translator": "Constance Garnett",
+    "text": "To go wrong in one's own way is better than to go right in someone else's."
+  },
+  {
+    "id": "monte-cristo-wounds",
+    "kind": "quote",
+    "title": "The Count of Monte Cristo",
+    "author": "Alexandre Dumas",
+    "text": "Moral wounds have this peculiarity - they may be hidden, but they never close; always painful, always ready to bleed when touched, they remain fresh and open in the heart."
+  },
+  {
+    "id": "jekyll-and-hyde-seek",
+    "kind": "quote",
+    "title": "Strange Case of Dr Jekyll and Mr Hyde",
+    "author": "Robert Louis Stevenson",
+    "text": "\"If he be Mr. Hyde,\" he had thought, \"I shall be Mr. Seek.\""
+  },
+  {
+    "id": "jekyll-and-hyde-human-beings",
+    "kind": "quote",
+    "title": "Strange Case of Dr Jekyll and Mr Hyde",
+    "author": "Robert Louis Stevenson",
+    "text": "All human beings, as we meet them, are commingled out of good and evil: and Edward Hyde, alone in the ranks of mankind, was pure evil."
+  },
+  {
+    "id": "wizard-of-oz-home",
+    "kind": "quote",
+    "title": "The Wonderful Wizard of Oz",
+    "author": "L. Frank Baum",
+    "text": "No matter how dreary and gray our homes are, we people of flesh and blood would rather live there than in any other country, be it ever so beautiful."
+  },
+  {
+    "id": "secret-garden-rose",
+    "kind": "quote",
+    "title": "The Secret Garden",
+    "author": "Frances Hodgson Burnett",
+    "text": "Where you tend a rose, my lad, a thistle cannot grow."
+  },
+  {
+    "id": "my-antonia-memories",
+    "kind": "quote",
+    "title": "My Ántonia",
+    "author": "Willa Cather",
+    "text": "Some memories are realities, and are better than anything that can ever happen to one again."
+  },
+  {
+    "id": "riddle-of-the-ivy-travel",
+    "kind": "quote",
+    "title": "The Riddle of the Ivy",
+    "author": "G. K. Chesterton",
+    "text": "The whole object of travel is not to set foot on foreign land; it is at last to set foot on one's own country as a foreign land."
+  },
+  {
+    "id": "running-after-ones-hat-adventure",
+    "kind": "quote",
+    "title": "On Running After One's Hat",
+    "author": "G. K. Chesterton",
+    "text": "An adventure is only an inconvenience rightly considered. An inconvenience is only an adventure wrongly considered."
+  },
+  {
+    "id": "el-dorado-arrive",
+    "kind": "quote",
+    "title": "El Dorado",
+    "author": "Robert Louis Stevenson",
+    "text": "To travel hopefully is a better thing than to arrive, and the true success is to labour."
+  },
+  {
+    "id": "life-on-the-mississippi-science",
+    "kind": "quote",
+    "title": "Life on the Mississippi",
+    "author": "Mark Twain",
+    "text": "There is something fascinating about science. One gets such wholesale returns of conjecture out of such a trifling investment of fact."
+  },
+  {
+    "id": "connecticut-yankee-eyes",
+    "kind": "quote",
+    "title": "A Connecticut Yankee in King Arthur's Court",
+    "author": "Mark Twain",
+    "text": "You can't depend on your eyes when your imagination is out of focus."
+  },
+  {
+    "id": "chemical-history-of-a-candle-door",
+    "kind": "quote",
+    "title": "The Chemical History of a Candle",
+    "author": "Michael Faraday",
+    "text": "There is no better, there is no more open door by which you can enter into the study of natural philosophy, than by considering the physical phenomena of a candle."
+  },
+  {
+    "id": "age-of-innocence-novels",
+    "kind": "quote",
+    "title": "The Age of Innocence",
+    "author": "Edith Wharton",
+    "text": "We can't behave like people in novels, though, can we?"
+  },
+  {
+    "id": "tale-of-two-cities-best-of-times",
+    "kind": "quote",
+    "title": "A Tale of Two Cities",
+    "author": "Charles Dickens",
+    "text": "It was the best of times, it was the worst of times, it was the age of wisdom, it was the age of foolishness, it was the epoch of belief, it was the epoch of incredulity, it was the season of Light, it was the season of Darkness, it was the spring of hope, it was the winter of despair, we had everything before us, we had nothing before us, we were all going direct to Heaven, we were all going direct the other way - in short, the period was so far like the present period, that some of its noisiest authorities insisted on its being received, for good or for evil, in the superlative degree of comparison only."
+  },
+  {
+    "id": "war-of-the-worlds-watched",
+    "kind": "quote",
+    "title": "The War of the Worlds",
+    "author": "H. G. Wells",
+    "text": "No one would have believed in the last years of the nineteenth century that this world was being watched keenly and closely by intelligences greater than man's and yet as mortal as his own; that as men busied themselves about their various concerns they were scrutinised and studied, perhaps almost as narrowly as a man with a microscope might scrutinise the transient creatures that swarm and multiply in a drop of water. With infinite complacency men went to and fro over this globe about their little affairs, serene in their assurance of their empire over matter."
+  },
+  {
+    "id": "moby-dick-november",
+    "kind": "quote",
+    "title": "Moby-Dick",
+    "author": "Herman Melville",
+    "text": "Whenever I find myself growing grim about the mouth; whenever it is a damp, drizzly November in my soul; whenever I find myself involuntarily pausing before coffin warehouses, and bringing up the rear of every funeral I meet; and especially whenever my hypos get such an upper hand of me, that it requires a strong moral principle to prevent me from deliberately stepping into the street, and methodically knocking people's hats off - then, I account it high time to get to sea as soon as I can."
+  },
+  {
+    "id": "great-expectations-memorable-day",
+    "kind": "quote",
+    "title": "Great Expectations",
+    "author": "Charles Dickens",
+    "text": "That was a memorable day to me, for it made great changes in me. But it is the same with any life. Imagine one selected day struck out of it, and think how different its course would have been. Pause you who read this, and think for a moment of the long chain of iron or gold, of thorns or flowers, that would never have bound you, but for the formation of the first link on one memorable day."
+  },
+  {
+    "id": "walden-experiment",
+    "kind": "quote",
+    "title": "Walden",
+    "author": "Henry David Thoreau",
+    "text": "I learned this, at least, by my experiment: that if one advances confidently in the direction of his dreams, and endeavors to live the life which he has imagined, he will meet with a success unexpected in common hours. He will put some things behind, will pass an invisible boundary; new, universal, and more liberal laws will begin to establish themselves around and within him; or the old laws be expanded, and interpreted in his favor in a more liberal sense, and he will live with the license of a higher order of beings."
+  },
+  {
+    "id": "walden-awake",
+    "kind": "quote",
+    "title": "Walden",
+    "author": "Henry David Thoreau",
+    "text": "We must learn to reawaken and keep ourselves awake, not by mechanical aids, but by an infinite expectation of the dawn, which does not forsake us in our soundest sleep. I know of no more encouraging fact than the unquestionable ability of man to elevate his life by a conscious endeavor. It is something to be able to paint a particular picture, or to carve a statue, and so to make a few objects beautiful; but it is far more glorious to carve and paint the very atmosphere and medium through which we look, which morally we can do."
+  },
+  {
+    "id": "sherlock-the-woman",
+    "kind": "quote",
+    "title": "The Adventures of Sherlock Holmes",
+    "author": "Arthur Conan Doyle",
+    "text": "To Sherlock Holmes she is always the woman. I have seldom heard him mention her under any other name. In his eyes she eclipses and predominates the whole of her sex. It was not that he felt any emotion akin to love for Irene Adler. All emotions, and that one particularly, were abhorrent to his cold, precise but admirably balanced mind. He was, I take it, the most perfect reasoning and observing machine that the world has seen, but as a lover he would have placed himself in a false position."
+  },
+  {
+    "id": "pride-and-prejudice-vanity",
+    "kind": "quote",
+    "title": "Pride and Prejudice",
+    "author": "Jane Austen",
+    "text": "\"Pride,\" observed Mary, who piqued herself upon the solidity of her reflections, \"is a very common failing, I believe. By all that I have ever read, I am convinced that it is very common indeed; that human nature is particularly prone to it, and that there are very few of us who do not cherish a feeling of self-complacency on the score of some quality or other, real or imaginary. Vanity and pride are different things, though the words are often used synonymously. A person may be proud without being vain. Pride relates more to our opinion of ourselves, vanity to what we would have others think of us.\""
+  },
+  {
+    "id": "jane-eyre-soul",
+    "kind": "quote",
+    "title": "Jane Eyre",
+    "author": "Charlotte Brontë",
+    "text": "Do you think, because I am poor, obscure, plain, and little, I am soulless and heartless? You think wrong! - I have as much soul as you - and full as much heart! And if God had gifted me with some beauty and much wealth, I should have made it as hard for you to leave me, as it is now for me to leave you. I am not talking to you now through the medium of custom, conventionalities, nor even of mortal flesh - it is my spirit that addresses your spirit; just as if both had passed through the grave, and we stood at God's feet, equal - as we are!"
+  },
+  {
+    "id": "wuthering-heights-landlord",
+    "kind": "quote",
+    "title": "Wuthering Heights",
+    "author": "Emily Brontë",
+    "text": "I have just returned from a visit to my landlord - the solitary neighbour that I shall be troubled with. This is certainly a beautiful country! In all England, I do not believe that I could have fixed on a situation so completely removed from the stir of society. A perfect misanthropist's heaven: and Mr. Heathcliff and I are such a suitable pair to divide the desolation between us. A capital fellow!"
+  },
+  {
+    "id": "great-gatsby-smile",
+    "kind": "quote",
+    "title": "The Great Gatsby",
+    "author": "F. Scott Fitzgerald",
+    "text": "He smiled understandingly - much more than understandingly. It was one of those rare smiles with a quality of eternal reassurance in it, that you may come across four or five times in life. It faced - or seemed to face - the whole eternal world for an instant, and then concentrated on you with an irresistible prejudice in your favour. It understood you just so far as you wanted to be understood, believed in you as you would like to believe in yourself, and assured you that it had precisely the impression of you that, at your best, you hoped to convey."
+  },
+  {
+    "id": "great-gatsby-green-light",
+    "kind": "quote",
+    "title": "The Great Gatsby",
+    "author": "F. Scott Fitzgerald",
+    "text": "And as I sat there brooding on the old, unknown world, I thought of Gatsby's wonder when he first picked out the green light at the end of Daisy's dock. He had come a long way to this blue lawn, and his dream must have seemed so close that he could hardly fail to grasp it. He did not know that it was already behind him, somewhere back in that vast obscurity beyond the city, where the dark fields of the republic rolled on under the night."
+  },
+  {
+    "id": "christmas-carol-scrooge",
+    "kind": "quote",
+    "title": "A Christmas Carol",
+    "author": "Charles Dickens",
+    "text": "Oh! But he was a tight-fisted hand at the grind-stone, Scrooge! a squeezing, wrenching, grasping, scraping, clutching, covetous, old sinner! Hard and sharp as flint, from which no steel had ever struck out generous fire; secret, and self-contained, and solitary as an oyster. The cold within him froze his old features, nipped his pointed nose, shrivelled his cheek, stiffened his gait; made his eyes red, his thin lips blue; and spoke out shrewdly in his grating voice. A frosty rime was on his head, and on his eyebrows, and his wiry chin."
+  },
+  {
+    "id": "jekyll-and-hyde-utterson",
+    "kind": "quote",
+    "title": "Strange Case of Dr Jekyll and Mr Hyde",
+    "author": "Robert Louis Stevenson",
+    "text": "Mr. Utterson the lawyer was a man of a rugged countenance that was never lighted by a smile; cold, scanty and embarrassed in discourse; backward in sentiment; lean, long, dusty, dreary and yet somehow lovable. At friendly meetings, and when the wine was to his taste, something eminently human beaconed from his eye; something indeed which never found its way into his talk, but which spoke not only in these silent symbols of the after-dinner face, but more often and loudly in the acts of his life."
+  },
+  {
+    "id": "huckleberry-finn-stretchers",
+    "kind": "quote",
+    "title": "Adventures of Huckleberry Finn",
+    "author": "Mark Twain",
+    "text": "You don't know about me without you have read a book by the name of The Adventures of Tom Sawyer; but that ain't no matter. That book was made by Mr. Mark Twain, and he told the truth, mainly. There was things which he stretched, but mainly he told the truth. That is nothing. I never seen anybody but lied one time or another, without it was Aunt Polly, or the widow, or maybe Mary."
+  },
+  {
+    "id": "three-men-in-a-boat-lumber",
+    "kind": "quote",
+    "title": "Three Men in a Boat",
+    "author": "Jerome K. Jerome",
+    "text": "Throw the lumber over, man! Let your boat of life be light, packed with only what you need - a homely home and simple pleasures, one or two friends, worth the name, someone to love and someone to love you, a cat, a dog, and a pipe or two, enough to eat and enough to wear, and a little more than enough to drink; for thirst is a dangerous thing. You will find the boat easier to pull then, and it will not be so liable to upset, and it will not matter so much if it does upset; good, plain merchandise will stand water. You will have time to think as well as to work."
+  },
+  {
+    "id": "gullivers-travels-shore",
+    "kind": "quote",
+    "title": "Gulliver's Travels",
+    "author": "Jonathan Swift",
+    "text": "I lay down on the grass, which was very short and soft, where I slept sounder than ever I remembered to have done in my life, and, as I reckoned, about nine hours; for when I awaked, it was just day-light. I attempted to rise, but was not able to stir: for, as I happened to lie on my back, I found my arms and legs were strongly fastened on each side to the ground; and my hair, which was long and thick, tied down in the same manner. I likewise felt several slender ligatures across my body, from my arm-pits to my thighs."
+  },
+  {
+    "id": "voyage-of-the-beagle-journey",
+    "kind": "quote",
+    "title": "The Voyage of the Beagle",
+    "author": "Charles Darwin",
+    "text": "Nothing can be more improving to a young naturalist, than a journey in distant countries. It both sharpens, and partly allays that want and craving, which, as Sir J. Herschel remarks, a man experiences although every corporeal sense be fully satisfied. The excitement from the novelty of objects, and the chance of success, stimulate him to increased activity. Moreover, as a number of isolated facts soon become uninteresting, the habit of comparison leads to generalization."
+  },
+  {
+    "id": "middlemarch-unhistoric-acts",
+    "kind": "quote",
+    "title": "Middlemarch",
+    "author": "George Eliot",
+    "text": "Her finely touched spirit had still its fine issues, though they were not widely visible. Her full nature, like that river of which Cyrus broke the strength, spent itself in channels which had no great name on the earth. But the effect of her being on those around her was incalculably diffusive: for the growing good of the world is partly dependent on unhistoric acts; and that things are not so ill with you and me as they might have been, is half owing to the number who lived faithfully a hidden life, and rest in unvisited tombs."
+  },
+  {
+    "id": "call-of-the-wild-newspapers",
+    "kind": "quote",
+    "title": "The Call of the Wild",
+    "author": "Jack London",
+    "text": "Buck did not read the newspapers, or he would have known that trouble was brewing, not alone for himself, but for every tide-water dog, strong of muscle and with warm, long hair, from Puget Sound to San Diego. Because men, groping in the Arctic darkness, had found a yellow metal, and because steamship and transportation companies were booming the find, thousands of men were rushing into the Northland. These men wanted dogs, and the dogs they wanted were heavy dogs, with strong muscles by which to toil, and furry coats to protect them from the frost."
+  },
+  {
+    "id": "don-quixote-windmills",
+    "kind": "quote",
+    "title": "Don Quixote",
+    "author": "Miguel de Cervantes",
+    "translator": "John Ormsby",
+    "text": "At this point they came in sight of thirty or forty windmills that there are on that plain, and as soon as Don Quixote saw them he said to his squire, \"Fortune is arranging matters for us better than we could have shaped our desires ourselves, for look there, friend Sancho Panza, where thirty or more monstrous giants present themselves, all of whom I mean to engage in battle and slay, and with whose spoils we shall begin to make our fortunes; for this is righteous warfare, and it is God's good service to sweep so evil a breed from off the face of the earth.\""
+  },
+  {
+    "id": "marcus-aurelius-retreats",
+    "kind": "quote",
+    "title": "Meditations",
+    "author": "Marcus Aurelius",
+    "translator": "George Long",
+    "text": "Men seek retreats for themselves, houses in the country, sea-shores, and mountains; and thou too art wont to desire such things very much. But this is altogether a mark of the most common sort of men, for it is in thy power whenever thou shalt choose to retire into thyself. For nowhere either with more quiet or more freedom from trouble does a man retire than into his own soul, particularly when he has within him such thoughts that by looking into them he is immediately in perfect tranquillity; and I affirm that tranquillity is nothing else than the good ordering of the mind."
+  },
+  {
+    "id": "self-reliance-envy",
+    "kind": "quote",
+    "title": "Self-Reliance",
+    "author": "Ralph Waldo Emerson",
+    "text": "There is a time in every man's education when he arrives at the conviction that envy is ignorance; that imitation is suicide; that he must take himself for better for worse as his portion; that though the wide universe is full of good, no kernel of nourishing corn can come to him but through his toil bestowed on that plot of ground which is given to him to till. The power which resides in him is new in nature, and none but he knows what that is which he can do, nor does he know until he has tried."
+  },
+  {
+    "id": "time-machine-clever",
+    "kind": "quote",
+    "title": "The Time Machine",
+    "author": "H. G. Wells",
+    "text": "I think that at that time none of us quite believed in the Time Machine. The fact is, the Time Traveller was one of those men who are too clever to be believed: you never felt that you saw all round him; you always suspected some subtle reserve, some ingenuity in ambush, behind his lucid frankness. Had Filby shown the model and explained the matter in the Time Traveller's words, we should have shown him far less scepticism. For we should have perceived his motives: a pork-butcher could understand Filby."
+  },
+  {
+    "id": "eighty-days-habits",
+    "kind": "quote",
+    "title": "Around the World in Eighty Days",
+    "author": "Jules Verne",
+    "translator": "George M. Towle",
+    "text": "Phileas Fogg was not known to have either wife or children, which may happen to the most honest people; either relatives or near friends, which is certainly more unusual. He lived alone in his house in Saville Row, whither none penetrated. A single domestic sufficed to serve him. He breakfasted and dined at the club, at hours mathematically fixed, in the same room, at the same table, never taking his meals with other members, much less bringing a guest with him; and went home at exactly midnight, only to retire at once to bed. He never used the cosy chambers which the Reform provides for its favoured members."
+  },
+  {
+    "id": "wizard-of-oz-house",
+    "kind": "quote",
+    "title": "The Wonderful Wizard of Oz",
+    "author": "L. Frank Baum",
+    "text": "Dorothy lived in the midst of the great Kansas prairies, with Uncle Henry, who was a farmer, and Aunt Em, who was the farmer's wife. Their house was small, for the lumber to build it had to be carried by wagon many miles. There were four walls, a floor and a roof, which made one room; and this room contained a rusty looking cookstove, a cupboard for the dishes, a table, three or four chairs, and the beds. Uncle Henry and Aunt Em had a big bed in one corner, and Dorothy a little bed in another corner."
+  },
+  {
+    "id": "secret-garden-mary",
+    "kind": "quote",
+    "title": "The Secret Garden",
+    "author": "Frances Hodgson Burnett",
+    "text": "When Mary Lennox was sent to Misselthwaite Manor to live with her uncle everybody said she was the most disagreeable-looking child ever seen. It was true, too. She had a little thin face and a little thin body, thin light hair and a sour expression. Her hair was yellow, and her face was yellow because she had been born in India and had always been ill in one way or another."
+  },
+  {
+    "id": "happy-prince-statue",
+    "kind": "quote",
+    "title": "The Happy Prince",
+    "author": "Oscar Wilde",
+    "text": "High above the city, on a tall column, stood the statue of the Happy Prince. He was gilded all over with thin leaves of fine gold, for eyes he had two bright sapphires, and a large red ruby glowed on his sword-hilt. He was very much admired indeed. \"He is as beautiful as a weathercock,\" remarked one of the Town Councillors who wished to gain a reputation for having artistic tastes; \"only not quite so useful,\" he added, fearing lest people should think him unpractical, which he really was not."
+  },
+  {
+    "id": "frankenstein-dream",
+    "kind": "quote",
+    "title": "Frankenstein",
+    "author": "Mary Shelley",
+    "text": "I had worked hard for nearly two years, for the sole purpose of infusing life into an inanimate body. For this I had deprived myself of rest and health. I had desired it with an ardour that far exceeded moderation; but now that I had finished, the beauty of the dream vanished, and breathless horror and disgust filled my heart. Unable to endure the aspect of the being I had created, I rushed out of the room and continued a long time traversing my bed-chamber, unable to compose my mind to sleep."
+  },
+  {
+    "id": "looking-glass-house",
+    "kind": "quote",
+    "title": "Through the Looking-Glass",
+    "author": "Lewis Carroll",
+    "text": "\"Now, if you'll only attend, Kitty, and not talk so much, I'll tell you all my ideas about Looking-glass House. First, there's the room you can see through the glass - that's just the same as our drawing room, only the things go the other way. I can see all of it when I get upon a chair - all but the bit behind the fireplace. Oh! I do so wish I could see that bit!\""
+  },
+  {
+    "id": "tom-sawyer-fence",
+    "kind": "quote",
+    "title": "The Adventures of Tom Sawyer",
+    "author": "Mark Twain",
+    "text": "Tom appeared on the sidewalk with a bucket of whitewash and a long-handled brush. He surveyed the fence, and all gladness left him and a deep melancholy settled down upon his spirit. Thirty yards of board fence nine feet high. Life to him seemed hollow, and existence but a burden. Sighing, he dipped his brush and passed it along the topmost plank; repeated the operation; did it again; compared the insignificant whitewashed streak with the far-reaching continent of unwhitewashed fence, and sat down on a tree-box discouraged."
+  },
+  {
+    "id": "walden-deliberately",
+    "kind": "quote",
+    "title": "Walden",
+    "author": "Henry David Thoreau",
+    "text": "I went to the woods because I wished to live deliberately, to front only the essential facts of life, and see if I could not learn what it had to teach, and not, when I came to die, discover that I had not lived. I did not wish to live what was not life, living is so dear; nor did I wish to practise resignation, unless it was quite necessary. I wanted to live deep and suck out all the marrow of life, to live so sturdily and Spartan-like as to put to rout all that was not life, to cut a broad swath and shave close, to drive life into a corner, and reduce it to its lowest terms, and, if it proved to be mean, why then to get the whole and genuine meanness of it, and publish its meanness to the world; or if it were sublime, to know it by experience, and be able to give a true account of it in my next excursion."
+  },
+  {
+    "id": "war-of-the-worlds-mars",
+    "kind": "quote",
+    "title": "The War of the Worlds",
+    "author": "H. G. Wells",
+    "text": "No one gave a thought to the older worlds of space as sources of human danger, or thought of them only to dismiss the idea of life upon them as impossible or improbable. It is curious to recall some of the mental habits of those departed days. At most terrestrial men fancied there might be other men upon Mars, perhaps inferior to themselves and ready to welcome a missionary enterprise. Yet across the gulf of space, minds that are to our minds as ours are to those of the beasts that perish, intellects vast and cool and unsympathetic, regarded this earth with envious eyes, and slowly and surely drew their plans against us. And early in the twentieth century came the great disillusionment."
+  },
+  {
+    "id": "christmas-carol-ending",
+    "kind": "quote",
+    "title": "A Christmas Carol",
+    "author": "Charles Dickens",
+    "text": "Scrooge was better than his word. He did it all, and infinitely more; and to Tiny Tim, who did not die, he was a second father. He became as good a friend, as good a master, and as good a man, as the good old city knew, or any other good old city, town, or borough, in the good old world. Some people laughed to see the alteration in him, but he let them laugh, and little heeded them; for he was wise enough to know that nothing ever happened on this globe, for good, at which some people did not have their fill of laughter in the outset; and knowing that such as these would be blind anyway, he thought it quite as well that they should wrinkle up their eyes in grins, as have the malady in less attractive forms. His own heart laughed: and that was quite enough for him. He had no further intercourse with Spirits, but lived upon the Total Abstinence Principle, ever afterwards; and it was always said of him, that he knew how to keep Christmas well, if any man alive possessed the knowledge. May that be truly said of us, and all of us! And so, as Tiny Tim observed, God bless Us, Every One!"
+  },
+  {
+    "id": "treasure-island-captain",
+    "kind": "quote",
+    "title": "Treasure Island",
+    "author": "Robert Louis Stevenson",
+    "text": "I remember him as if it were yesterday, as he came plodding to the inn door, his sea-chest following behind him in a hand-barrow - a tall, strong, heavy, nut-brown man, his tarry pigtail falling over the shoulder of his soiled blue coat, his hands ragged and scarred, with black, broken nails, and the sabre cut across one cheek, a dirty, livid white. I remember him looking round the cover and whistling to himself as he did so, and then breaking out in that old sea-song that he sang so often afterwards: \"Fifteen men on the dead man's chest - Yo-ho-ho, and a bottle of rum!\" in the high, old tottering voice that seemed to have been tuned and broken at the capstan bars. Then he rapped on the door with a bit of stick like a handspike that he carried, and when my father appeared, called roughly for a glass of rum. This, when it was brought to him, he drank slowly, like a connoisseur, lingering on the taste and still looking about him at the cliffs and up at our signboard."
+  },
+  {
+    "id": "three-men-in-a-boat-diseases",
+    "kind": "quote",
+    "title": "Three Men in a Boat",
+    "author": "Jerome K. Jerome",
+    "text": "I remember going to the British Museum one day to read up the treatment for some slight ailment of which I had a touch - hay fever, I fancy it was. I got down the book, and read all I came to read; and then, in an unthinking moment, I idly turned the leaves, and began to indolently study diseases, generally. I forget which was the first distemper I plunged into - some fearful, devastating scourge, I know - and, before I had glanced half down the list of \"premonitory symptoms,\" it was borne in upon me that I had fairly got it. I sat for awhile, frozen with horror; and then, in the listlessness of despair, I again turned over the pages. I came to typhoid fever - read the symptoms - discovered that I had typhoid fever, must have had it for months without knowing it - wondered what else I had got; turned up St. Vitus's Dance - found, as I expected, that I had that too - began to get interested in my case, and determined to sift it to the bottom, and so started alphabetically - read up ague, and learnt that I was sickening for it, and that the acute stage would commence in about another fortnight."
+  },
+  {
+    "id": "huckleberry-finn-stars",
+    "kind": "quote",
+    "title": "Adventures of Huckleberry Finn",
+    "author": "Mark Twain",
+    "text": "Sometimes we'd have that whole river all to ourselves for the longest time. Yonder was the banks and the islands, across the water; and maybe a spark - which was a candle in a cabin window; and sometimes on the water you could see a spark or two - on a raft or a scow, you know; and maybe you could hear a fiddle or a song coming over from one of them crafts. It's lovely to live on a raft. We had the sky up there, all speckled with stars, and we used to lay on our backs and look up at them, and discuss about whether they was made or only just happened. Jim he allowed they was made, but I allowed they happened; I judged it would have took too long to make so many. Jim said the moon could a laid them; well, that looked kind of reasonable, so I didn't say nothing against it, because I've seen a frog lay most as many, so of course it could be done. We used to watch the stars that fell, too, and see them streak down. Jim allowed they'd got spoiled and was hove out of the nest."
+  },
+  {
+    "id": "don-quixote-gentleman",
+    "kind": "quote",
+    "title": "Don Quixote",
+    "author": "Miguel de Cervantes",
+    "translator": "John Ormsby",
+    "text": "In a village of La Mancha, the name of which I have no desire to call to mind, there lived not long since one of those gentlemen that keep a lance in the lance-rack, an old buckler, a lean hack, and a greyhound for coursing. An olla of rather more beef than mutton, a salad on most nights, scraps on Saturdays, lentils on Fridays, and a pigeon or so extra on Sundays, made away with three-quarters of his income. The rest of it went in a doublet of fine cloth and velvet breeches and shoes to match for holidays, while on week-days he made a brave figure in his best homespun. He had in his house a housekeeper past forty, a niece under twenty, and a lad for the field and market-place, who used to saddle the hack as well as handle the bill-hook. The age of this gentleman of ours was bordering on fifty; he was of a hardy habit, spare, gaunt-featured, a very early riser and a great sportsman."
+  },
+  {
+    "id": "alice-well",
+    "kind": "quote",
+    "title": "Alice's Adventures in Wonderland",
+    "author": "Lewis Carroll",
+    "text": "Either the well was very deep, or she fell very slowly, for she had plenty of time as she went down to look about her and to wonder what was going to happen next. First, she tried to look down and make out what she was coming to, but it was too dark to see anything; then she looked at the sides of the well, and noticed that they were filled with cupboards and book-shelves; here and there she saw maps and pictures hung upon pegs. She took down a jar from one of the shelves as she passed; it was labelled \"ORANGE MARMALADE\", but to her great disappointment it was empty: she did not like to drop the jar for fear of killing somebody, so managed to put it into one of the cupboards as she fell past it."
+  },
+  {
+    "id": "travels-with-a-donkey-night",
+    "kind": "quote",
+    "title": "Travels with a Donkey in the Cevennes",
+    "author": "Robert Louis Stevenson",
+    "text": "Night is a dead monotonous period under a roof; but in the open world it passes lightly, with its stars and dews and perfumes, and the hours are marked by changes in the face of Nature. What seems a kind of temporal death to people choked between walls and curtains, is only a light and living slumber to the man who sleeps afield. All night long he can hear Nature breathing deeply and freely; even as she takes her rest, she turns and smiles; and there is one stirring hour unknown to those who dwell in houses, when a wakeful influence goes abroad over the sleeping hemisphere, and all the outdoor world are on their feet. It is then that the cock first crows, not this time to announce the dawn, but like a cheerful watchman speeding the course of night. Cattle awake on the meadows; sheep break their fast on dewy hillsides, and change to a new lair among the ferns; and houseless men, who have lain down with the fowls, open their dim eyes and behold the beauty of the night."
+  },
+  {
+    "id": "wind-in-the-willows-river",
+    "kind": "quote",
+    "title": "The Wind in the Willows",
+    "author": "Kenneth Grahame",
+    "text": "The Mole was bewitched, entranced, fascinated. By the side of the river he trotted as one trots, when very small, by the side of a man who holds one spell-bound by exciting stories; and when tired at last, he sat on the bank, while the river still chattered on to him, a babbling procession of the best stories in the world, sent from the heart of the earth to be told at last to the insatiable sea. As he sat on the grass and looked across the river, a dark hole in the bank opposite, just above the water's edge, caught his eye, and dreamily he fell to considering what a nice snug dwelling-place it would make for an animal with few wants and fond of a bijou riverside residence, above flood level and remote from noise and dust. As he gazed, something bright and small seemed to twinkle down in the heart of it, vanished, then twinkled once more like a tiny star. But it could hardly be a star in such an unlikely situation; and it was too glittering and small for a glow-worm. Then, as he looked, it winked at him, and so declared itself to be an eye; and a small face began gradually to grow up round it, like a frame round a picture."
+  },
+  {
+    "id": "eighty-days-armchair",
+    "kind": "quote",
+    "title": "Around the World in Eighty Days",
+    "author": "Jules Verne",
+    "translator": "George M. Towle",
+    "text": "The mansion in Saville Row, though not sumptuous, was exceedingly comfortable. The habits of its occupant were such as to demand but little from the sole domestic, but Phileas Fogg required him to be almost superhumanly prompt and regular. On this very 2nd of October he had dismissed James Forster, because that luckless youth had brought him shaving-water at eighty-four degrees Fahrenheit instead of eighty-six; and he was awaiting his successor, who was due at the house between eleven and half-past. Phileas Fogg was seated squarely in his armchair, his feet close together like those of a grenadier on parade, his hands resting on his knees, his body straight, his head erect; he was steadily watching a complicated clock which indicated the hours, the minutes, the seconds, the days, the months, and the years. At exactly half-past eleven Mr. Fogg would, according to his daily habit, quit Saville Row, and repair to the Reform."
+  },
+  {
+    "id": "wizard-of-oz-munchkins",
+    "kind": "quote",
+    "title": "The Wonderful Wizard of Oz",
+    "author": "L. Frank Baum",
+    "text": "The cyclone had set the house down very gently - for a cyclone - in the midst of a country of marvelous beauty. There were lovely patches of greensward all about, with stately trees bearing rich and luscious fruits. Banks of gorgeous flowers were on every hand, and birds with rare and brilliant plumage sang and fluttered in the trees and bushes. A little way off was a small brook, rushing and sparkling along between green banks, and murmuring in a voice very grateful to a little girl who had lived so long on the dry, gray prairies. While she stood looking eagerly at the strange and beautiful sights, she noticed coming toward her a group of the queerest people she had ever seen. They were not as big as the grown folk she had always been used to; but neither were they very small. In fact, they seemed about as tall as Dorothy, who was a well-grown child for her age, although they were, so far as looks go, many years older."
+  },
+  {
+    "id": "call-of-the-wild-song",
+    "kind": "quote",
+    "title": "The Call of the Wild",
+    "author": "Jack London",
+    "text": "With the aurora borealis flaming coldly overhead, or the stars leaping in the frost dance, and the land numb and frozen under its pall of snow, this song of the huskies might have been the defiance of life, only it was pitched in minor key, with long-drawn wailings and half-sobs, and was more the pleading of life, the articulate travail of existence. It was an old song, old as the breed itself - one of the first songs of the younger world in a day when songs were sad. It was invested with the woe of unnumbered generations, this plaint by which Buck was so strangely stirred. When he moaned and sobbed, it was with the pain of living that was of old the pain of his wild fathers, and the fear and mystery of the cold and dark that was to them fear and mystery. And that he should be stirred by it marked the completeness with which he harked back through the ages of fire and roof to the raw beginnings of life in the howling ages."
+  },
+  {
     "id": "iks-spell-calm",
     "kind": "story",
     "title": "Spell Calm",
@@ -858,5 +1582,77 @@
     "kind": "story",
     "title": "The Honest Elevator",
     "text": "The elevator had been honest since the update. \"Fourth floor,\" it said. \"You are nervous, but your tie is straight.\" The man laughed out loud, alone between two floors. On the way down it asked how the interview went, and played his favorite song before he could answer."
+  },
+  {
+    "id": "iks-blot",
+    "kind": "story",
+    "title": "The Blot",
+    "text": "Iks was asked to paint the sea and spilled the ink instead. Everyone agreed that it was the most honest picture of a storm they had ever seen."
+  },
+  {
+    "id": "iks-yawn",
+    "kind": "story",
+    "title": "The Yawn",
+    "text": "Iks yawned in blue, the shrimp yawned in pink, and by sunset the whole reef was the color of sleep."
+  },
+  {
+    "id": "umbrella",
+    "kind": "story",
+    "title": "Umbrella",
+    "text": "He carried an umbrella every day for a year. On the one day he forgot it, she was standing in the rain with room under hers."
+  },
+  {
+    "id": "last-slice",
+    "kind": "story",
+    "title": "The Last Slice",
+    "text": "We both left the last slice for the other. In the morning the dog looked very pleased with our manners."
+  },
+  {
+    "id": "waving-post",
+    "kind": "story",
+    "title": "The Waving Post",
+    "text": "Somebody put the lost glove on a fence post, and all winter the post waved at everyone who passed."
+  },
+  {
+    "id": "polite-alarm-clock",
+    "kind": "story",
+    "title": "The Polite Alarm Clock",
+    "text": "The alarm clock apologized every morning. On Sunday it kept quiet, and was forgiven for the whole week."
+  },
+  {
+    "id": "iks-night-shift",
+    "kind": "story",
+    "title": "The Night Shift",
+    "text": "On the night of the big current the lighthouse went out, and the ships began to wander. Iks had never been brighter than a dim green lamp. But Iks swam up to the rock anyway, took one breath, and turned white, then gold, then white again, slow and even, like something that could be trusted. It is tiring to shine on purpose. By four in the morning two arms had fallen asleep. Nobody on the ships ever learned who had done it. They only noticed that the light had blinked a little that night, the way a person does who is trying to stay awake."
+  },
+  {
+    "id": "piano",
+    "kind": "story",
+    "title": "The Piano",
+    "text": "When the neighbors moved out they left the piano, because it would not fit through the door. No one could explain how it had come in. For a month it stood in the empty flat and hummed whenever a tram went by. Then the new people arrived, a nurse and her father, and on the first evening we heard one careful note through the wall, and a long silence, and the same note again. By spring it was a song. We have never told them that the whole staircase turns off the radio at eight."
+  },
+  {
+    "id": "translator",
+    "kind": "story",
+    "title": "The Translator",
+    "text": "Two old men played chess in the park every Sunday and shared no language at all. They argued all the same, loudly, with their eyebrows. One day a student sat down and offered to translate. \"He says that you cheated in October,\" she began. The other man listened, nodded, and pushed his best piece across the board into danger. \"What did that mean?\" asked the student. Both of them looked at her with great patience. \"That,\" said the first one, in slow and perfect English, \"was an apology.\""
+  },
+  {
+    "id": "sock-museum",
+    "kind": "story",
+    "title": "The Sock Museum",
+    "text": "There is a museum for single socks in the old harbor. Each one lies on a small pillow with a card: found under a bed, found on a train, found in the sleeve of a coat. Most visitors come to laugh. Then, somewhere in the third room, they grow quiet and begin to look for something. The guard says that it happens about twice a year. Somebody stops, bends down to the glass, and says, very softly, \"There you are.\""
+  },
+  {
+    "id": "iks-bottle",
+    "kind": "story",
+    "title": "The Bottle",
+    "text": "A bottle came down through the water one afternoon and landed in front of Iks. There was a letter in it, and the letter was for somebody else. \"Dear Anna,\" it said, and the rest was about a kitchen, a quarrel, and a boy who was sorry. Iks read it twice. Then Iks went to find out what a kitchen was. The crabs did not know. The old turtle had once seen one through a window, and said that it was the room where people forgive each other. So Iks pushed the cork back in, held the bottle with four arms, and swam up to where the water is warm and the waves go somewhere. It took all night. In the morning the bottle rolled onto a beach, next to a girl who was looking at the sea in an angry way. Iks did not wait to see what happened. But for weeks, whenever the tide came in from that side, it tasted a little like soup."
+  },
+  {
+    "id": "library-robot",
+    "kind": "story",
+    "title": "The Library Robot",
+    "text": "The library bought a robot to count the books, and the robot was very good at it. There were forty thousand, two hundred and six. On the second night it counted again, to be sure, and got one less. It searched under the shelves and behind the radiators. It read the names on all the cards. At last it found the missing book on a chair by the window, open, with a cup of cold tea beside it. The robot had never seen a book being used before. It stood there for a long time. In the morning the librarian found the report on her desk. \"Forty thousand, two hundred and five,\" it said, \"and one that is busy.\" She thought about correcting it, and then she pinned it to the wall."
   }
 ]

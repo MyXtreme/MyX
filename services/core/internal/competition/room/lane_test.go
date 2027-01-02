@@ -3,9 +3,11 @@ package room
 import (
 	"errors"
 	"math"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/MyXtreme/MyX/services/core/internal/typing/metrics"
 	"github.com/MyXtreme/MyX/services/core/internal/typing/model"
 )
 
@@ -90,15 +92,32 @@ func TestLateKeysCantBuySpeed(t *testing.T) {
 	}
 }
 
-func TestReturned(t *testing.T) {
-	lane := NewLane(Player{}, "the fox", twoWords)
-	lane.Return(-time.Second)
-	if lane.Returned() {
-		t.Error("before the start there was nothing to miss")
+func TestNobodyTypesThatFast(t *testing.T) {
+	text := "the quick brown fox jumps over the lazy dog"
+	words := Mode{Activity: model.Compete, CompleteOn: model.TextEnd, Amount: 9}
+	for gap, want := range map[int64]Status{10: Out, 40: Finished} { // 1200 WPM and 300
+		lane := NewLane(Player{}, text, words)
+		mustType(t, lane, batch(1, text, 0, gap), time.Duration(gap*int64(len(text)))*time.Millisecond)
+		if got := lane.State(5 * time.Second).Status; got != want {
+			t.Errorf("a key every %d ms: %s, want %s", gap, got, want)
+		}
 	}
-	lane.Return(time.Second)
-	if !lane.Returned() {
-		t.Error("the run must not go on a leaderboard")
+	timed := NewLane(Player{}, strings.Repeat(text+" ", 20), Mode{Activity: model.Compete, CompleteOn: model.TimeEnd, Amount: 5})
+	mustType(t, timed, batch(1, strings.Repeat(text+" ", 5), 0, 1), time.Second)
+	if got := timed.State(6 * time.Second).Status; got != Out {
+		t.Errorf("215 characters in 5 seconds: %s", got)
+	}
+}
+
+func TestALaneTakesOnlySoManyKeys(t *testing.T) {
+	lane := NewLane(Player{}, "the fox", twoWords)
+	mustType(t, lane, batch(1, strings.Repeat("x", metrics.MaxKeys), 0, 0), time.Second)
+	if lane.Done(time.Second) {
+		t.Error("out before the limit")
+	}
+	mustType(t, lane, batch(2, "x", 0, 0), time.Second)
+	if got := lane.State(time.Second).Status; got != Out {
+		t.Errorf("one key too many: %s, want %s", got, Out)
 	}
 }
 
@@ -131,7 +150,7 @@ func TestStandings(t *testing.T) {
 	places := Standings([]*Lane{gone, slow, lost, fast}, 13*time.Second)
 	var got []string
 	for _, p := range places {
-		got = append(got, p.Player)
+		got = append(got, p.ID)
 	}
 	if want := []string{"fast", "slow", "lost", "gone"}; len(got) != 4 || got[0] != want[0] || got[1] != want[1] || got[2] != want[2] || got[3] != want[3] {
 		t.Errorf("order = %v, want %v", got, want)

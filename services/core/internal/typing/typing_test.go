@@ -3,6 +3,7 @@ package typing
 import (
 	"bytes"
 	"compress/gzip"
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,6 +16,7 @@ import (
 	"time"
 
 	"github.com/google/go-cmp/cmp"
+	"github.com/jackc/pgx/v5/pgtype"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/redis/go-redis/v9"
 
@@ -44,6 +46,20 @@ type fixture struct {
 	accounts *identity.Service
 	runs     *Service
 	boards   *leaderboard.Service
+	races    races
+}
+
+// races stands in for competition.
+type races map[pgtype.UUID]Placing
+
+func (r races) Placings(_ context.Context, tickets []pgtype.UUID) (map[pgtype.UUID]Placing, error) {
+	found := map[pgtype.UUID]Placing{}
+	for _, ticket := range tickets {
+		if placing, ok := r[ticket]; ok {
+			found[ticket] = placing
+		}
+	}
+	return found, nil
 }
 
 func newFixture(t *testing.T) *fixture {
@@ -69,7 +85,8 @@ func buildFixture(t *testing.T, pool *pgxpool.Pool, queue jobs.Queue, client *re
 	t.Helper()
 	accounts := identity.NewService(pool, queue, mail.LogSender{}, "https://app.example")
 	boards := leaderboard.NewService(pool, queue, client, prefix, accounts)
-	runs := NewService(pool, queue, boards)
+	over := races{}
+	runs := NewService(pool, queue, boards, over)
 	guard := identity.NewHandler(accounts, ratelimit.InProcess(), false, false)
 	mux := http.NewServeMux()
 	guard.Routes(mux)
@@ -78,7 +95,7 @@ func buildFixture(t *testing.T, pool *pgxpool.Pool, queue jobs.Queue, client *re
 	t.Cleanup(server.Close)
 	return &fixture{
 		pool: pool, redis: client, prefix: prefix,
-		accounts: accounts, runs: runs, boards: boards, url: server.URL,
+		accounts: accounts, runs: runs, boards: boards, races: over, url: server.URL,
 	}
 }
 

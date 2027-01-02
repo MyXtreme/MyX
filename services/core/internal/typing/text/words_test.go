@@ -24,29 +24,3 @@ func TestTextWords(t *testing.T) {
 		}
 	}
 }
-
-func TestTypedWordsSplitsLikeJS(t *testing.T) {
-	tests := []struct {
-		typed string
-		want  []string
-	}{
-		{"", []string{""}},
-		{"a", []string{"a"}},
-		{"a ", []string{"a", ""}},
-		{"a  b", []string{"a", "", "b"}},
-		{"a\tb", []string{"a\tb"}}, // only U+0020 splits
-	}
-	for _, tt := range tests {
-		var got []string
-		for _, w := range TypedWords(jsstr.From(tt.typed)) {
-			got = append(got, w.Go())
-		}
-		if diff := cmp.Diff(tt.want, got); diff != "" {
-			t.Errorf("TypedWords(%q) mismatch (-want +got):\n%s", tt.typed, diff)
-		}
-		index, word := CurrentWord(jsstr.From(tt.typed))
-		if last := len(tt.want) - 1; index != last || word.Go() != tt.want[last] {
-			t.Errorf("CurrentWord(%q) = %d %q, want %d %q", tt.typed, index, word.Go(), last, tt.want[last])
-		}
-	}
-}

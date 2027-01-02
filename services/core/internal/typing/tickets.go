@@ -2,6 +2,7 @@ package typing
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
 	"fmt"
 	"time"
@@ -30,8 +31,10 @@ const (
 	wordsPerSecond = 10
 )
 
-// ErrUnknownMode means that no app offers the mode.
-var ErrUnknownMode = errors.New("no app offers this mode")
+var (
+	ErrInvalidMode = errors.New("no test can have this length")
+	ErrNoBoard     = errors.New("this mode has no leaderboard")
+)
 
 // Ticket is a passage for one ranked run.
 type Ticket struct {
@@ -43,14 +46,10 @@ type Ticket struct {
 // IssueTicket makes a passage for a ranked run of the mode. The run counts if
 // it comes back with the ticket, in time. Mode.Activity is ignored.
 func (s *Service) IssueTicket(ctx context.Context, userID pgtype.UUID, mode ingest.Mode) (Ticket, error) {
-	if !mode.Offered() {
-		return Ticket{}, ErrUnknownMode
+	if !mode.Valid() {
+		return Ticket{}, ErrInvalidMode
 	}
-	words, runTime := mode.Amount, time.Duration(mode.Amount)*slowestWord
-	if mode.CompleteOn == model.TimeEnd {
-		words, runTime = mode.Amount*wordsPerSecond, time.Duration(mode.Amount)*time.Second
-	}
-	passage := text.Generate(mode.Difficulty, words)
+	passage := Passage(mode)
 	id, err := s.db.CreateTicket(ctx, typingdb.CreateTicketParams{
 		UserID:       userID,
 		CompleteOn:   string(mode.CompleteOn),
@@ -59,12 +58,64 @@ func (s *Service) IssueTicket(ctx context.Context, userID pgtype.UUID, mode inge
 		Numbers:      mode.Difficulty.Numbers,
 		Uppercase:    mode.Difficulty.Uppercase,
 		Text:         passage,
-		ValidSeconds: int32((startWithin + runTime + uploadWithin).Seconds()),
+		ValidSeconds: int32((startWithin + longest(mode) + uploadWithin).Seconds()),
 	})
 	if err != nil {
 		return Ticket{}, err
 	}
 	return Ticket{ID: id.String(), Text: passage, StartWithinSeconds: int(startWithin.Seconds())}, nil
+}
+
+// longest is the time a run of the mode can take.
+func longest(mode ingest.Mode) time.Duration {
+	if mode.CompleteOn == model.TimeEnd {
+		return time.Duration(mode.Amount) * time.Second
+	}
+	return time.Duration(mode.Amount) * slowestWord
+}
+
+// RaceTickets are the tickets of one live race, whose passage everybody shares.
+type RaceTickets struct {
+	Mode ingest.Mode
+	Text string
+	// Each user's ticket. Their ids come from NewTicketID, so that the race needs
+	// no answer from the database before it starts.
+	Tickets map[pgtype.UUID]pgtype.UUID
+}
+
+// NewTicketID makes up the id of a ticket. Nobody can guess it.
+func NewTicketID() pgtype.UUID {
+	id := pgtype.UUID{Valid: true}
+	_, _ = rand.Read(id.Bytes[:])         // never fails
+	id.Bytes[6] = id.Bytes[6]&0x0f | 0x40 // what marks a random UUID (version 4)
+	id.Bytes[8] = id.Bytes[8]&0x3f | 0x80
+	return id
+}
+
+// IssueRaceTickets stores the tickets of a live race that starts now.
+func (s *Service) IssueRaceTickets(ctx context.Context, race RaceTickets) error {
+	params := typingdb.CreateRaceTicketsParams{
+		CompleteOn:   string(race.Mode.CompleteOn),
+		Amount:       int32(race.Mode.Amount),
+		Punctuation:  race.Mode.Difficulty.Punctuation,
+		Numbers:      race.Mode.Difficulty.Numbers,
+		Uppercase:    race.Mode.Difficulty.Uppercase,
+		Text:         race.Text,
+		ValidSeconds: int32((longest(race.Mode) + uploadWithin).Seconds()),
+	}
+	for userID, ticketID := range race.Tickets {
+		params.UserIds, params.Ids = append(params.UserIds, userID), append(params.Ids, ticketID)
+	}
+	return s.db.CreateRaceTickets(ctx, params)
+}
+
+// Passage makes up random words for a test of the mode.
+func Passage(mode ingest.Mode) string {
+	words := mode.Amount
+	if mode.CompleteOn == model.TimeEnd {
+		words *= wordsPerSecond
+	}
+	return text.Generate(mode.Difficulty, words)
 }
 
 // redeem uses up the user's ticket. It returns nil when there is none: unknown,
@@ -104,8 +155,8 @@ func boardOf(mode ingest.Mode) string {
 
 // Leaderboard returns the mode's board for the period, as the user sees it.
 func (s *Service) Leaderboard(ctx context.Context, userID pgtype.UUID, mode ingest.Mode, period leaderboard.Period) (leaderboard.Standings, error) {
-	if !mode.Offered() {
-		return leaderboard.Standings{}, ErrUnknownMode
+	if !mode.Ranked() {
+		return leaderboard.Standings{}, ErrNoBoard
 	}
 	return s.boards.Standings(ctx, boardOf(mode), period, userID)
 }

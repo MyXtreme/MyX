@@ -418,6 +418,9 @@ paths:
                 room:
                   type: string
                   description: the code of a friend's room, in either case; none opens a new room
+                quick:
+                  type: boolean
+                  description: into a quick match instead, with whoever is there
       responses:
         "201":
           description: issued; it opens one connection, within a minute
@@ -427,10 +430,42 @@ paths:
                 $ref: "#/components/schemas/RaceTicket"
         default:
           $ref: "#/components/responses/Error"
+  /v1/typing/settings:
+    get:
+      operationId: getTypingSettings
+      summary: what the user decided about their runs
+      responses:
+        "200":
+          description: the settings, or the defaults
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/TypingSettings"
+        default:
+          $ref: "#/components/responses/Error"
+    put:
+      operationId: putTypingSettings
+      summary: replace them
+      parameters:
+        - $ref: "#/components/parameters/Csrf"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/TypingSettings"
+      responses:
+        "204":
+          description: saved
+        default:
+          $ref: "#/components/responses/Error"
   /v1/typing/leaderboard:
     get:
       operationId: getLeaderboard
       summary: the fastest ranked runs of one mode, one per user
+      description: >-
+        Only 15, 30 and 60 seconds and 25, 50 and 100 words have a leaderboard;
+        any other length is an invalid-request.
       parameters:
         - name: period
           in: query
@@ -540,7 +575,7 @@ components:
     TypingRun:
       type: object
       description: a stored run, without its key log
-      required: [id, finishedAt, mode, verdict, personalBest, metrics]
+      required: [id, finishedAt, mode, source, race, verdict, personalBest, metrics]
       properties:
         id:
           type: string
@@ -551,6 +586,16 @@ components:
           description: by the client's clock; a future time counts as now
         mode:
           $ref: "#/components/schemas/TypingMode"
+        source:
+          description: of the quote or story it was typed on; null for random words
+          oneOf:
+            - $ref: "#/components/schemas/TextSource"
+            - type: "null"
+        race:
+          description: how it did in a live race that is over; null otherwise, or without a place
+          oneOf:
+            - $ref: "#/components/schemas/Placing"
+            - type: "null"
         verdict:
           type: string
           description: flagged runs are kept but never count as a best or for a leaderboard
@@ -572,9 +617,35 @@ components:
           $ref: "#/components/schemas/CompletionType"
         amount:
           type: integer
-          description: seconds for timeEnd, words for textEnd
+          description: seconds for timeEnd (5 to 600), words for textEnd (5 to 500)
         difficulty:
           $ref: "#/components/schemas/Difficulty"
+    TextSource:
+      type: object
+      required: [title, author]
+      properties:
+        title:
+          type: string
+        author:
+          type: string
+          description: empty for a story of our own
+    Placing:
+      type: object
+      required: [place, players]
+      properties:
+        place:
+          type: integer
+          minimum: 1
+        players:
+          type: integer
+    TypingSettings:
+      type: object
+      additionalProperties: false
+      required: [recordings]
+      properties:
+        recordings:
+          type: boolean
+          description: whether others may race the user's earlier runs; true until they say otherwise
     CompletionType:
       type: string
       enum: [timeEnd, textEnd]
@@ -607,15 +678,238 @@ components:
       properties:
         room:
           type: string
-          pattern: "^[2-9BCDFGHJKMNPQRSTVWXYZ]{6}$"
-          description: the room's code, for the link that friends get
+          pattern: "^([2-9BCDFGHJKMNPQRSTVWXYZ]{6})?$"
+          description: the room's code, for the link that friends get; empty for a quick match
         ticket:
           type: string
-          description: a secret; the first message on the connection
+          description: a secret for the first message on the connection; good for nothing else
         url:
           type: string
           format: uri
           description: the WebSocket to open
+    RaceClientMessage:
+      description: >-
+        What a browser says on the WebSocket of a race ticket, as JSON text. The
+        first message is enter, or resume after a connection broke. A player who
+        leaves closes the WebSocket with the code 1000, or 1001 as a closed tab
+        does; after any other end they may resume.
+      oneOf:
+        - type: object
+          required: [type, ticket]
+          properties:
+            type: { const: enter }
+            ticket: { type: string }
+        - type: object
+          required: [type, token]
+          properties:
+            type: { const: resume }
+            token: { type: string, description: from the welcome }
+        - type: object
+          required: [type, at]
+          properties:
+            type: { const: ping }
+            at: { type: number, description: comes back in the pong }
+        - type: object
+          description: the host chooses what is typed next
+          required: [type, setup]
+          properties:
+            type: { const: setup }
+            setup:
+              $ref: "#/components/schemas/RaceSetup"
+        - type: object
+          description: the host starts the race
+          required: [type]
+          properties:
+            type: { const: start }
+        - type: object
+          required: [type, batch]
+          properties:
+            type: { const: keys }
+            batch:
+              $ref: "#/components/schemas/RaceKeys"
+        - type: object
+          description: from a quick match on to another one
+          required: [type]
+          properties:
+            type: { const: next }
+    RaceServerMessage:
+      description: >-
+        What the server says. After refused, full and replaced it hangs up for
+        good. Whenever else it does, the browser may resume.
+      oneOf:
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: welcome }
+            data:
+              type: object
+              required: [token]
+              properties:
+                token: { type: string, description: for resume }
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: pong }
+            data:
+              type: object
+              required: [at, now]
+              properties:
+                at: { type: number }
+                now: { type: number, description: "the server's clock, in milliseconds since 1970" }
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: refused }
+            data:
+              type: object
+              required: [code]
+              properties:
+                code:
+                  type: string
+                  enum: [invalid-ticket, room-gone]
+        - type: object
+          required: [type, data]
+          properties:
+            type: { const: state }
+            data:
+              $ref: "#/components/schemas/RaceState"
+        - type: object
+          description: ten times a second while a race is on
+          required: [type, data]
+          properties:
+            type: { const: progress }
+            data:
+              type: object
+              required: [lanes]
+              properties:
+                lanes:
+                  type: array
+                  items:
+                    $ref: "#/components/schemas/RaceLane"
+        - type: object
+          description: no seat is left, or the quick match has started
+          required: [type, data]
+          properties:
+            type: { const: full }
+            data: { type: object }
+        - type: object
+          description: the same player connected again, from another tab
+          required: [type, data]
+          properties:
+            type: { const: replaced }
+            data: { type: object }
+    QuoteLength:
+      type: string
+      description: up to 30 words, up to 60, up to 120, or more
+      enum: [short, medium, long, extra-long]
+    RaceSetup:
+      type: object
+      required: [mode, quote]
+      properties:
+        mode:
+          $ref: "#/components/schemas/TypingMode"
+        quote:
+          description: a quote or story of this length instead of random words; empty for random words
+          oneOf:
+            - $ref: "#/components/schemas/QuoteLength"
+            - const: ""
+    RaceKeys:
+      type: object
+      description: what a racer typed since the last batch
+      required: [seq, keys]
+      properties:
+        seq: { type: integer, description: "from 1 in every race, one higher each time" }
+        keys:
+          type: array
+          items:
+            type: object
+            required: [key, at]
+            properties:
+              key: { type: string, description: a character or Backspace }
+              at: { type: integer, description: milliseconds since the start of the race }
+    RaceState:
+      type: object
+      description: everything about a room; it comes whenever any of it changes
+      required: [you, seq, ticket, quick, host, phase, startsAt, setup, players, race, places]
+      properties:
+        you: { type: string, description: the id of whoever gets it }
+        seq: { type: integer, description: the last batch of theirs that came }
+        ticket: { type: string, description: for the upload of their run; empty for a guest }
+        quick: { type: boolean }
+        host: { type: string, description: empty in a quick match }
+        phase:
+          type: string
+          enum: [lobby, countdown, racing, over]
+        startsAt:
+          type: [string, "null"]
+          format: date-time
+          description: when a quick match begins its countdown
+        setup:
+          $ref: "#/components/schemas/RaceSetup"
+        players:
+          type: array
+          description: longest here first
+          items:
+            type: object
+            required: [id, name, away]
+            properties:
+              id: { type: string }
+              name: { type: string }
+              away: { type: boolean, description: "dropped, and may still come back" }
+        race:
+          description: the one that is on, from its countdown to its end
+          oneOf:
+            - $ref: "#/components/schemas/RaceOn"
+            - type: "null"
+        places:
+          description: of the race before, until the next one starts
+          oneOf:
+            - type: array
+              items:
+                $ref: "#/components/schemas/RacePlace"
+            - type: "null"
+    RaceOn:
+      type: object
+      required: [mode, text, source, startAt, racers]
+      properties:
+        mode:
+          $ref: "#/components/schemas/TypingMode"
+        text: { type: string }
+        source:
+          oneOf:
+            - $ref: "#/components/schemas/TextSource"
+            - type: "null"
+        startAt: { type: string, format: date-time }
+        racers:
+          type: array
+          items:
+            $ref: "#/components/schemas/Racer"
+    Racer:
+      type: object
+      required: [id, name, recorded]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        recorded: { type: boolean, description: "not them, but an earlier run of theirs" }
+    RaceLane:
+      type: object
+      required: [id, status, position, wpm]
+      properties:
+        id: { type: string }
+        status:
+          type: string
+          enum: [typing, finished, out]
+        position: { type: integer, description: the text index of their caret }
+        wpm: { type: number }
+    RacePlace:
+      allOf:
+        - $ref: "#/components/schemas/Racer"
+        - type: object
+          required: [place, wpm, accuracy]
+          properties:
+            place: { type: integer, description: from 1; 0 for one who didn't finish }
+            wpm: { type: number }
+            accuracy: { type: number }
     LeaderboardPeriod:
       type: string
       enum: [day, week, all]
