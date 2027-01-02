@@ -95,20 +95,29 @@ export function alignWords(text: string, typed: string): WordAlignment {
 export const findCaret = (text: string, typed: string): AlignedCaret =>
   caretOf(textWords(text), typedWords(typed), text.length);
 
-function caretOf(
+const caretOf = (
   words: readonly TextWord[],
   inputs: readonly string[],
   textLength: number,
+) => {
+  const wordIndex = inputs.length - 1;
+  return caretIn(words, textLength, wordIndex, inputs[wordIndex].length);
+};
+
+/** The caret after so many letters of a word, for whoever counts them along. */
+export function caretIn(
+  words: readonly TextWord[],
+  textLength: number,
+  wordIndex: number,
+  letters: number,
 ): AlignedCaret {
   if (words.length === 0) return { textIndex: 0, extras: 0, wordIndex: 0 };
-  const wordIndex = Math.min(inputs.length - 1, words.length - 1);
-  if (inputs.length - 1 > words.length - 1) {
-    return { textIndex: textLength, extras: 0, wordIndex };
+  if (wordIndex >= words.length) {
+    return { textIndex: textLength, extras: 0, wordIndex: words.length - 1 };
   }
   const { start, end } = words[wordIndex];
-  const input = inputs[wordIndex];
   const length = end - start;
-  return input.length < length
-    ? { textIndex: start + input.length, extras: 0, wordIndex }
-    : { textIndex: end, extras: input.length - length, wordIndex };
+  return letters < length
+    ? { textIndex: start + letters, extras: 0, wordIndex }
+    : { textIndex: end, extras: letters - length, wordIndex };
 }

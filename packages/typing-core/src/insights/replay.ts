@@ -1,5 +1,5 @@
 import type { KeyAction, TypingSession } from "../model/session";
-import { alignWords } from "../text/alignWords";
+import { caretIn, textWords } from "../text/alignWords";
 
 export interface ReplayFrame {
   elapsedMs: number;
@@ -16,35 +16,42 @@ export interface ReplayAnalysis {
   frames: ReplayFrame[];
 }
 
-/** The text as it stood after every key, for the replay player. */
+/**
+ * The text as it stood after every key, for the replay player. It follows the
+ * caret from key to key: aligning the whole text again for each one would freeze
+ * the screen for seconds after a long run.
+ */
 export function analyzeReplay(session: TypingSession): ReplayAnalysis {
-  const { keyEvent } = session.body;
   const passage = session.body.text ?? "";
-  const text: string[] = [];
+  const words = textWords(passage);
   const frames: ReplayFrame[] = [];
+  let text = "";
+  /** Where in it each typed word starts; the last one is in progress. */
+  const starts = [0];
 
-  for (const event of keyEvent) {
-    // Blocked, ignored and shortcut keys never changed the text.
-    if (event.action !== "insert" && event.action !== "delete") continue;
-    const cursorIndex = Math.max(0, Math.min(event.cursorIndex, text.length));
-
-    if (event.action === "delete") {
-      if (cursorIndex > 0) text.splice(cursorIndex - 1, 1);
+  for (const { elapsedMs, key, action } of session.body.keyEvent) {
+    // Blocked, ignored and shortcut keys never changed the text. The others
+    // change it at its end.
+    if (action === "insert") {
+      text += key;
+      if (key === " ") starts.push(text.length);
+    } else if (action === "delete") {
+      const afterSpace = starts.length > 1 && starts.at(-1) === text.length;
+      if (afterSpace) starts.pop();
+      text = text.slice(0, -1);
     } else {
-      text.splice(cursorIndex, 0, event.key);
+      continue;
     }
 
-    const typed = text.join("");
+    const wordIndex = starts.length - 1;
+    const letters = text.length - starts[wordIndex];
     frames.push({
-      elapsedMs: event.elapsedMs,
-      caretTextIndex: alignWords(passage, typed).caret.textIndex,
-      cursorIndex:
-        event.action === "delete"
-          ? Math.max(0, cursorIndex - 1)
-          : cursorIndex + 1,
-      key: event.key,
-      action: event.action,
-      text: typed,
+      elapsedMs,
+      caretTextIndex: caretIn(words, passage.length, wordIndex, letters).textIndex,
+      cursorIndex: text.length,
+      key,
+      action,
+      text,
     });
   }
 
