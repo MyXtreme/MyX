@@ -47,7 +47,7 @@ beforeEach(() => {
   HTMLDialogElement.prototype.close ??= function (this: HTMLDialogElement) {
     this.removeAttribute("open");
   };
-  newest = stubSocket();
+  newest = stubSocket({ answersPings: true });
   store = makeStore(memoryPreferences());
 });
 

@@ -11,6 +11,8 @@ export class FakeSocket {
   static readonly OPEN = 1;
   /** Every connection of the test, the newest last. */
   static all: FakeSocket[] = [];
+  /** Else the app gives a connection up after 2 seconds, as on a slow computer. */
+  static answersPings = false;
 
   readyState = 0;
   readonly heard: RoomHears[] = [];
@@ -27,7 +29,11 @@ export class FakeSocket {
 
   // --- What the app does.
   send(data: string) {
-    this.heard.push(JSON.parse(data) as RoomHears);
+    const message = JSON.parse(data) as RoomHears;
+    this.heard.push(message);
+    if (message.type === "ping" && FakeSocket.answersPings) {
+      this.says({ type: "pong", data: { at: message.at, now: Date.now() } });
+    }
   }
   close(code?: number) {
     this.closedWith = code;
@@ -62,8 +68,9 @@ export class FakeSocket {
 }
 
 /** Replaces WebSocket, and returns the newest connection. */
-export function stubSocket() {
+export function stubSocket({ answersPings = false } = {}) {
   FakeSocket.all = [];
+  FakeSocket.answersPings = answersPings;
   vi.stubGlobal("WebSocket", FakeSocket);
   return () => FakeSocket.all[FakeSocket.all.length - 1];
 }
