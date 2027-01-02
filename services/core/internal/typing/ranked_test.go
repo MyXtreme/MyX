@@ -91,12 +91,12 @@ func TestRankedSignedOut(t *testing.T) {
 
 func TestARankedRunReachesTheBoard(t *testing.T) {
 	f := newRankedFixture(t)
-	iks, ada, bob := f.user(t, "iks"), f.user(t, "ada"), f.user(t, "bob")
-	if got := iks.board(board25 + "all"); got.Players != 0 || got.You != nil || got.Entries == nil {
+	kim, ada, bob := f.user(t, "kim"), f.user(t, "ada"), f.user(t, "bob")
+	if got := kim.board(board25 + "all"); got.Players != 0 || got.You != nil || got.Entries == nil {
 		t.Errorf("empty board = %+v", got)
 	}
 
-	run := iks.race(1, 150)
+	run := kim.race(1, 150)
 	if run.Verdict != Accepted || !run.PersonalBest {
 		t.Fatalf("run = %+v, flags %v", run, f.flags(t, run.ID))
 	}
@@ -105,19 +105,19 @@ func TestARankedRunReachesTheBoard(t *testing.T) {
 	jobstest.Wait(t, f.pool)
 
 	for _, period := range leaderboard.Periods {
-		got := iks.board(board25 + string(period))
-		if names(got) != "1ada 2iks" || got.Players != 2 || got.You == nil || *got.You != got.Entries[1] {
+		got := kim.board(board25 + string(period))
+		if names(got) != "1ada 2kim" || got.Players != 2 || got.You == nil || *got.You != got.Entries[1] {
 			t.Errorf("%s: %+v", period, got)
 		}
 		if diff := got.Entries[0].WPM - fastest.Metrics.Summary.WPM; diff > 0.005 || diff < -0.005 || got.Entries[0].Accuracy != 100 {
 			t.Errorf("%s: %+v, want %+v", period, got.Entries[0], fastest.Metrics.Summary)
 		}
 	}
-	if got := bob.board(board25 + "all"); got.You != nil || names(got) != "1ada 2iks" {
+	if got := bob.board(board25 + "all"); got.You != nil || names(got) != "1ada 2kim" {
 		t.Errorf("seen by bob: %+v", got)
 	}
 	// Another mode is another board.
-	if got := iks.board(board25 + "all&numbers=true"); got.Players != 0 {
+	if got := kim.board(board25 + "all&numbers=true"); got.Players != 0 {
 		t.Errorf("with numbers: %+v", got)
 	}
 
@@ -126,14 +126,14 @@ func TestARankedRunReachesTheBoard(t *testing.T) {
 	redistest.Wipe(t.Context(), t, f.redis, f.prefix)
 	bob.race(4, 120)
 	jobstest.Wait(t, f.pool)
-	if got := bob.board(board25 + "all"); names(got) != "1ada 2bob 3iks" || got.You.Rank != 2 {
+	if got := bob.board(board25 + "all"); names(got) != "1ada 2bob 3kim" || got.You.Rank != 2 {
 		t.Errorf("after the wipe: %+v", got)
 	}
 }
 
 func TestATimedRankedRun(t *testing.T) {
 	f := newRankedFixture(t)
-	u := f.user(t, "iks")
+	u := f.user(t, "kim")
 	ticket := u.ticket(`{"completeOn": "timeEnd", "amount": 15, "difficulty": {"numbers": true}}`)
 	if got := len(strings.Fields(ticket.Text)); got != 150 {
 		t.Errorf("%d words, want 150", got)
@@ -156,7 +156,7 @@ func TestATimedRankedRun(t *testing.T) {
 
 func TestRunsThatMustNotRank(t *testing.T) {
 	f := newRankedFixture(t)
-	u, other := f.user(t, "iks"), f.user(t, "ada")
+	u, other := f.user(t, "kim"), f.user(t, "ada")
 	passage := ingesttest.Words(25)
 	old := func(u *user, mode string, by time.Duration) Ticket {
 		ticket := u.ticket(mode)
@@ -218,7 +218,7 @@ func TestRunsThatMustNotRank(t *testing.T) {
 
 func TestARetriedRankedRunStaysRanked(t *testing.T) {
 	f := newRankedFixture(t)
-	u := f.user(t, "iks")
+	u := f.user(t, "kim")
 	ticket := u.ticket(words25)
 	u.age(ticket, time.Minute)
 	verdicts := make([]Verdict, 6)
@@ -241,7 +241,7 @@ func TestARetriedRankedRunStaysRanked(t *testing.T) {
 }
 
 func TestModesNobodyOffers(t *testing.T) {
-	u := newFixture(t).user(t, "iks")
+	u := newFixture(t).user(t, "kim")
 	for _, mode := range []string{
 		`{}`, `{"completeOn": "textEnd", "amount": 1}`, `{"completeOn": "never", "amount": 15}`, `{"activity": "measure"}`,
 	} {
@@ -257,7 +257,7 @@ func TestModesNobodyOffers(t *testing.T) {
 
 func TestTicketCleanup(t *testing.T) {
 	f := newFixture(t)
-	u := f.user(t, "iks")
+	u := f.user(t, "kim")
 	u.age(u.ticket(words25), time.Hour)
 	kept := u.ticket(words25)
 	if _, err := f.runs.db.DeleteExpiredTickets(t.Context()); err != nil {
@@ -274,7 +274,7 @@ func TestTicketCleanup(t *testing.T) {
 
 func TestDailyProgress(t *testing.T) {
 	f := newRankedFixture(t)
-	u := f.user(t, "iks")
+	u := f.user(t, "kim")
 	midnight := time.Date(2026, 12, 28, 0, 0, 0, 0, time.UTC)
 	slow := u.submit(ingesttest.Run{ID: id(1), EndedAt: midnight.Add(-time.Millisecond).UnixMilli(), GapMs: 200})
 	fast := u.submit(ingesttest.Run{ID: id(2), EndedAt: midnight.Add(-time.Hour).UnixMilli(), GapMs: 100})

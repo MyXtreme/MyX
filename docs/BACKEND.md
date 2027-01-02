@@ -82,7 +82,7 @@ That reuse does not need separate deployments. A part becomes its own service on
 - Session cookie: `httpOnly`, `Secure`, `SameSite=Lax`. Unsafe methods also need a CSRF header (DATA_FLOW §13).
 - Email verification and password reset use one-time tokens that are hashed and expire.
 - A user has up to two names:
-  - The **username** is public, and the only thing about a user that others ever see. It has 3–20 ASCII letters, digits or underscores and is unique whatever the case. Words that would look official, such as `admin` or `myx`, are reserved (`internal/identity/username.go`) and count as taken. Because it is public, sign-in asks for the email instead.
+  - The **username** is public, and the only thing about a user that others ever see. It has 3–20 ASCII letters, digits or underscores and is unique whatever the case. Words that would look official, such as `admin` or `myx`, are reserved (`internal/identity/username.go`) and count as taken. Words such as `settings` are not: a username never becomes an address. If users get pages of their own, those go under `/u/`, or any new page could clash with somebody's username. Because it is public, sign-in asks for the email instead.
   - The **name** is optional and private. Only `/v1/me` returns it, to the user it belongs to. No other module can ask for it: `identity.Service.Usernames` is all they get.
 - OAuth (Google, GitHub) later, as `identity.oauth_accounts`.
 

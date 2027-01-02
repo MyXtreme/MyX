@@ -196,7 +196,7 @@ func TestSignedOut(t *testing.T) {
 }
 
 func TestARunIsStoredWithTheServersNumbers(t *testing.T) {
-	u := newFixture(t).user(t, "iks")
+	u := newFixture(t).user(t, "kim")
 	session := ingesttest.Record(ingesttest.Run{ID: id(1), EndedAt: noon.UnixMilli()})
 	status, answer := u.send("POST", path, payload(t, session), true)
 	run := decode[Run](t, status, answer, 201)
@@ -228,7 +228,7 @@ func TestARunIsStoredWithTheServersNumbers(t *testing.T) {
 
 func TestARetryStoresNothingNew(t *testing.T) {
 	f := newFixture(t)
-	u := f.user(t, "iks")
+	u := f.user(t, "kim")
 	body := payload(t, ingesttest.Record(ingesttest.Run{ID: id(1)}))
 	answers := make([]string, 8)
 	var wg sync.WaitGroup
@@ -251,7 +251,7 @@ func TestARetryStoresNothingNew(t *testing.T) {
 }
 
 func TestRejectedRunsAreNotStored(t *testing.T) {
-	u := newFixture(t).user(t, "iks")
+	u := newFixture(t).user(t, "kim")
 	record := func(change func(s *model.TypingSession)) []byte {
 		s := ingesttest.Record(ingesttest.Run{})
 		change(&s)
@@ -287,7 +287,7 @@ func TestRejectedRunsAreNotStored(t *testing.T) {
 }
 
 func TestPersonalBests(t *testing.T) {
-	u := newFixture(t).user(t, "iks")
+	u := newFixture(t).user(t, "kim")
 	bests := func() (ids []string) {
 		for _, run := range u.history("").Items {
 			if run.PersonalBest {
@@ -334,7 +334,7 @@ func TestPersonalBests(t *testing.T) {
 
 func TestHistoryPages(t *testing.T) {
 	f := newFixture(t)
-	u, other := f.user(t, "iks"), f.user(t, "ada")
+	u, other := f.user(t, "kim"), f.user(t, "ada")
 	other.submit(ingesttest.Run{ID: id(99)})
 	const total = 2*historyPageSize + 3
 	for i := range total {
@@ -369,14 +369,14 @@ func TestHistoryPages(t *testing.T) {
 }
 
 func TestEmptyHistory(t *testing.T) {
-	_, answer := newFixture(t).user(t, "iks").send("GET", path, nil, false)
+	_, answer := newFixture(t).user(t, "kim").send("GET", path, nil, false)
 	if got := strings.TrimSpace(string(answer)); got != `{"items":[],"next":null}` {
 		t.Errorf("body = %s", got)
 	}
 }
 
 func TestAFutureClockCountsAsNow(t *testing.T) {
-	u := newFixture(t).user(t, "iks")
+	u := newFixture(t).user(t, "kim")
 	run := u.submit(ingesttest.Run{EndedAt: time.Now().Add(48 * time.Hour).UnixMilli()})
 	if time.Until(run.FinishedAt).Abs() > time.Minute || run.Verdict != Accepted {
 		t.Errorf("finished at %v, %s", run.FinishedAt, run.Verdict)
@@ -385,14 +385,14 @@ func TestAFutureClockCountsAsNow(t *testing.T) {
 
 func TestOtherUsersRunsAreNotFound(t *testing.T) {
 	f := newFixture(t)
-	f.user(t, "iks").submit(ingesttest.Run{ID: id(1)})
+	f.user(t, "kim").submit(ingesttest.Run{ID: id(1)})
 	ada := f.user(t, "ada")
 	ada.wantError(404, "not-found", "GET", path+"/"+id(1), nil)
 	ada.wantError(404, "not-found", "GET", path+"/nonsense", nil)
 }
 
 func TestUploadsAreLimited(t *testing.T) {
-	u := newFixture(t).user(t, "iks")
+	u := newFixture(t).user(t, "kim")
 	sent := 0
 	for ; sent < 100; sent++ {
 		if status, _ := u.send("POST", path, []byte(`{"session": {}}`), false); status == 429 {
@@ -409,7 +409,7 @@ func TestUploadsAreLimited(t *testing.T) {
 
 func TestDeletingAnAccountDeletesItsRuns(t *testing.T) {
 	f := newFixture(t)
-	f.user(t, "iks").submit(ingesttest.Run{})
+	f.user(t, "kim").submit(ingesttest.Run{})
 	if _, err := f.pool.Exec(t.Context(), "DELETE FROM identity.users"); err != nil {
 		t.Fatal(err)
 	}

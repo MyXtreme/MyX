@@ -137,7 +137,7 @@ func TestSignedOut(t *testing.T) {
 }
 
 func TestNewAccountHasNoEntries(t *testing.T) {
-	b := newFixture(t).signedUp("iks")
+	b := newFixture(t).signedUp("kim")
 	// An object, not null: clients read keys from it.
 	if got := strings.TrimSpace(b.expect(200, "", "GET", path, "")); got != `{"entries":{}}` {
 		t.Errorf("body = %s", got)
@@ -146,13 +146,13 @@ func TestNewAccountHasNoEntries(t *testing.T) {
 
 func TestSavedDocumentsReachAnotherBrowser(t *testing.T) {
 	f := newFixture(t)
-	a := f.signedUp("iks")
+	a := f.signedUp("kim")
 	changed := time.Now().Add(-time.Hour).Truncate(time.Millisecond)
 	a.put("shell.preferences", theme("dark"), changed)
 	a.put("myxtype.typingPrefs", `{"config": {"duration": 60, "difficulty": {"numbers": true}}}`, changed.Add(time.Minute))
 
 	b := f.browser()
-	b.expect(200, "", "POST", "/v1/auth/sign-in", `{"email": "iks@myx.example", "password": "correct horse battery"}`)
+	b.expect(200, "", "POST", "/v1/auth/sign-in", `{"email": "kim@myx.example", "password": "correct horse battery"}`)
 	b.wantTheme("dark")
 	entries := b.entries()
 	if len(entries) != 2 {
@@ -167,7 +167,7 @@ func TestSavedDocumentsReachAnotherBrowser(t *testing.T) {
 }
 
 func TestNewestChangeStays(t *testing.T) {
-	b := newFixture(t).signedUp("iks")
+	b := newFixture(t).signedUp("kim")
 	changed := time.Now().Add(-time.Hour)
 	b.put("shell.preferences", theme("dark"), changed)
 	b.put("shell.preferences", theme("iron-gall"), changed.Add(-time.Second)) // late, and not an error
@@ -177,7 +177,7 @@ func TestNewestChangeStays(t *testing.T) {
 }
 
 func TestNewestChangeStaysWhenWritesRace(t *testing.T) {
-	b := newFixture(t).signedUp("iks")
+	b := newFixture(t).signedUp("kim")
 	changed := time.Now().Add(-time.Hour)
 	var wg sync.WaitGroup
 	for i := range 20 {
@@ -205,7 +205,7 @@ func TestNewestChangeStaysWhenWritesRace(t *testing.T) {
 }
 
 func TestFutureChangeCountsAsNow(t *testing.T) {
-	b := newFixture(t).signedUp("iks")
+	b := newFixture(t).signedUp("kim")
 	b.put("shell.preferences", theme("dark"), time.Now().Add(24*time.Hour))
 	// A minute of slack: the database has its own clock.
 	if got := b.entries()["shell.preferences"].UpdatedAt; time.Until(got).Abs() > time.Minute {
@@ -215,18 +215,18 @@ func TestFutureChangeCountsAsNow(t *testing.T) {
 
 func TestAccountsAreSeparate(t *testing.T) {
 	f := newFixture(t)
-	iks, ada := f.signedUp("iks"), f.signedUp("ada")
-	iks.put("shell.preferences", theme("dark"), time.Now().Add(-time.Hour))
+	kim, ada := f.signedUp("kim"), f.signedUp("ada")
+	kim.put("shell.preferences", theme("dark"), time.Now().Add(-time.Hour))
 	if got := ada.entries(); len(got) != 0 {
 		t.Errorf("ada sees %v", got)
 	}
 	ada.put("shell.preferences", theme("iron-gall"), time.Now().Add(-time.Minute))
-	iks.wantTheme("dark")
+	kim.wantTheme("dark")
 	ada.wantTheme("iron-gall")
 }
 
 func TestPutRejects(t *testing.T) {
-	b := newFixture(t).signedUp("iks")
+	b := newFixture(t).signedUp("kim")
 	now := time.Now()
 	tests := []struct {
 		name, body, code string
@@ -257,7 +257,7 @@ func TestPutRejects(t *testing.T) {
 
 func TestDeletingAnAccountDeletesItsPreferences(t *testing.T) {
 	f := newFixture(t)
-	f.signedUp("iks").put("shell.preferences", theme("dark"), time.Now())
+	f.signedUp("kim").put("shell.preferences", theme("dark"), time.Now())
 	if _, err := f.pool.Exec(t.Context(), "DELETE FROM identity.users"); err != nil {
 		t.Fatal(err)
 	}
